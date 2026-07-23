@@ -1,8 +1,8 @@
 # Magic UI source provenance
 
-GT Nventionz vendors and locally owns five Magic UI source components. They
-were retrieved from the official registry on 2026-07-23 and pinned against
-the upstream `main` revision
+GT Nventionz vendors five MIT-licensed Magic UI source components. They were
+retrieved from the official registry on 2026-07-23 and pinned against the
+upstream `main` revision
 `8e5e9eb7c2a7e7ac1440f413b847d7ddb9c67e0a`.
 
 Upstream project: [magicuidesign/magicui](https://github.com/magicuidesign/magicui)

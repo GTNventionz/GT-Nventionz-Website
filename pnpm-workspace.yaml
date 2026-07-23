@@ -1,0 +1,8 @@
+packages:
+  - .
+
+overrides:
+  # Temporary security mitigations documented in
+  # docs/security/dependency-overrides.md.
+  "next>postcss": 8.5.22
+  "next>sharp": 0.35.3
