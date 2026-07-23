@@ -401,6 +401,21 @@ describe("HomePage", () => {
     expect(list).not.toHaveClass("mt-12", "md:mt-16");
   });
 
+  it("keeps the thesis stacked through tablet widths", () => {
+    renderHomepage();
+
+    const layout = screen.getByTestId("imagination-gap-layout");
+
+    expect(layout).toHaveClass(
+      "lg:grid-cols-[minmax(0,.6fr)_minmax(0,1.4fr)]",
+      "lg:gap-12",
+    );
+    expect(layout).not.toHaveClass(
+      "md:grid-cols-[minmax(0,.6fr)_minmax(0,1.4fr)]",
+      "md:gap-12",
+    );
+  });
+
   it("lets the audience gateway reflow below 360 CSS pixels", () => {
     renderHomepage();
 

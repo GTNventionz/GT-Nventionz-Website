@@ -103,9 +103,12 @@ export function ImaginationGap() {
       data-testid="imagination-gap"
       className="border-y border-border bg-surface"
     >
-      <div className={`${section} grid gap-8 md:grid-cols-[minmax(0,.6fr)_minmax(0,1.4fr)] md:gap-12`}>
+      <div
+        data-testid="imagination-gap-layout"
+        className={`${section} grid gap-8 lg:grid-cols-[minmax(0,.6fr)_minmax(0,1.4fr)] lg:gap-12`}
+      >
         <BrandThesisReveal />
-        <div className="min-w-0 max-w-3xl [overflow-wrap:anywhere] md:pt-2">
+        <div className="min-w-0 max-w-3xl [overflow-wrap:anywhere] lg:pt-2">
           <p className="text-2xl font-medium leading-[1.25] tracking-[-0.025em] sm:text-4xl">
             Technological capability is advancing faster than many people’s
             awareness of what they can create.

@@ -35,6 +35,7 @@ export function AudienceApplyLink({
     <Button asChild {...buttonProps}>
       <Link
         href={href}
+        prefetch={false}
         onClick={(event) => {
           onClick?.(event);
 

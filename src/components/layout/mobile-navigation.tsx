@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Menu } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { AudiencePathLink } from "@/components/audience/audience-path-link";
 import { useAudiencePreference } from "@/components/audience/audience-preference-provider";
 import { Button } from "@/components/ui/button";
@@ -22,9 +23,29 @@ const navigationLinkClasses =
 
 export function MobileNavigation() {
   const { applyHref } = useAudiencePreference();
+  const [open, setOpen] = useState(false);
+  const contentRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+
+    let focusFrame = 0;
+    const mountFrame = window.requestAnimationFrame(() => {
+      focusFrame = window.requestAnimationFrame(() => {
+        contentRef.current?.querySelector<HTMLElement>("a[href]")?.focus();
+      });
+    });
+
+    return () => {
+      window.cancelAnimationFrame(mountFrame);
+      window.cancelAnimationFrame(focusFrame);
+    };
+  }, [open]);
 
   return (
-    <Sheet>
+    <Sheet open={open} onOpenChange={(details) => setOpen(details.open)}>
       <SheetTrigger asChild>
         <Button
           variant="ghost"
@@ -36,7 +57,11 @@ export function MobileNavigation() {
           <Menu aria-hidden="true" />
         </Button>
       </SheetTrigger>
-      <SheetContent placement="right" data-testid="mobile-navigation">
+      <SheetContent
+        ref={contentRef}
+        placement="right"
+        data-testid="mobile-navigation"
+      >
         <SheetHeader>
           <SheetTitle>Navigate GT Nventionz</SheetTitle>
           <SheetDescription>Choose a page or begin an application.</SheetDescription>
@@ -67,7 +92,9 @@ export function MobileNavigation() {
               ))}
             <SheetClose asChild>
               <Button asChild size="xl" pill className="mt-4 min-h-11">
-                <Link href={applyHref}>Apply to build with us</Link>
+                <Link href={applyHref} prefetch={false}>
+                  Apply to build with us
+                </Link>
               </Button>
             </SheetClose>
           </nav>

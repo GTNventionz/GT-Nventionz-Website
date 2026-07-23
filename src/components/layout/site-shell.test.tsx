@@ -159,7 +159,9 @@ describe("SiteShell", () => {
     const dialog = screen.getByRole("dialog");
     expect(dialog).toBeInTheDocument();
     await waitFor(() => {
-      expect(dialog).toContainElement(document.activeElement as HTMLElement);
+      expect(
+        within(dialog).getByRole("link", { name: "Founders" }),
+      ).toHaveFocus();
     });
     expect(screen.getByRole("button", { name: "Close" })).toHaveClass(
       "min-h-11",
