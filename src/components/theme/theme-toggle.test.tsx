@@ -3,6 +3,15 @@ import userEvent from "@testing-library/user-event";
 import { ThemeToggle } from "./theme-toggle";
 
 describe("ThemeToggle", () => {
+  it("uses the full-opacity focus token for keyboard visibility", () => {
+    render(<ThemeToggle initialTheme="light" />);
+
+    expect(screen.getByTestId("theme-toggle")).toHaveClass(
+      "focus-visible:ring-[3px]",
+      "focus-visible:ring-ring",
+    );
+  });
+
   it("names its state and persists an explicit dark selection", async () => {
     const user = userEvent.setup();
     render(<ThemeToggle initialTheme="light" />);
