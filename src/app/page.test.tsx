@@ -158,21 +158,23 @@ describe("HomePage", () => {
     );
   });
 
-  it("renders the static seed-to-structure-to-two-directions field as decoration", () => {
+  it("integrates the complete seed-to-structure-to-two-directions field as decoration", () => {
     renderHomepage();
 
     const field = screen.getByTestId("possibility-field");
     expect(field.tagName).toBe("svg");
     expect(field).toHaveAttribute("data-motion", "static");
+    expect(field).toHaveAttribute("data-phase", "directed");
     expect(field).toHaveAttribute("aria-hidden", "true");
     expect(field).toHaveAttribute("focusable", "false");
     expect(field).not.toHaveAttribute("tabindex");
-    expect(field.querySelectorAll("[data-field-node]").length).toBeGreaterThan(0);
-    expect(
-      field.querySelectorAll("[data-field-connection]").length,
-    ).toBeGreaterThan(0);
-    expect(field.querySelectorAll("[data-field-direction]")).toHaveLength(2);
-    expect(field.querySelector("[data-field-seed]")).toBeInTheDocument();
+    expect(field.querySelectorAll("[data-node]").length).toBeGreaterThan(0);
+    expect(field.querySelectorAll("[data-edge]").length).toBeGreaterThan(0);
+    expect(field.querySelectorAll("[data-direction]")).toHaveLength(2);
+    expect(field.querySelector('[data-node-id="seed"]')).toBeInTheDocument();
+    expect(field.querySelectorAll('[data-complete="true"]').length).toBe(
+      field.querySelectorAll("[data-node], [data-edge]").length,
+    );
     expect(field).toHaveClass("text-ion");
   });
 

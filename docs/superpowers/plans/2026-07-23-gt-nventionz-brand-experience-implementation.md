@@ -3347,337 +3347,230 @@ git commit -s -m "fix: preserve homepage reflow at zoom" \
 - Create: `src/components/possibility/possibility-field.tsx`
 - Create: `src/components/possibility/possibility-field.test.tsx`
 - Modify: `src/components/home/homepage-sections.tsx`
+- Modify: `src/app/page.test.tsx`
 
 **Interfaces:**
-- Consumes: Motion’s `useInView`, `useMotionValue`, `useReducedMotion`, `useSpring`, and `useTransform`.
-- Produces: `PossibilityField()` with explicit `latent`, `awakened`, `formed`, and `directed` phases; two audience directions; distance-bounded node response; off-screen pause; a complete reduced-motion composition; and `data-motion="active|static"`.
+- Consumes: React state/effects/refs plus live browser capability APIs:
+  `matchMedia`, `IntersectionObserver`, `ResizeObserver`,
+  `requestAnimationFrame`, `document.visibilityState`, and the SVG
+  `getScreenCTM().inverse()` coordinate transform.
+- Produces: `PossibilityField()`, one bounded client island with explicit
+  `latent`, `awakened`, `formed`, and `directed` phases, a complete
+  static first paint, one shared ID-based graph, two audience directions,
+  continuous distance-bounded pointer response, deterministic pause/resume,
+  compact mobile density, and truthful `data-motion="active|static"`.
+- Motion is intentionally not imported by this island. The live platform
+  subscriptions provide the required unresolved/static safety and allow every
+  timer, frame, pointer listener, and observer to be suspended or cleaned up
+  without relying on a snapshot reduced-motion hook.
 
-- [ ] **Step 1: Write failing phase, direction, and reduced-motion contracts**
+- [ ] **Step 1: Write failing server, capability, phase, graph, pointer, and cleanup contracts**
 
-Create `src/components/possibility/possibility-field.test.tsx`:
+Create `src/components/possibility/possibility-field.test.tsx` before the
+production module. Use controllable media-query, intersection, resize,
+visibility, timer, animation-frame, and SVG-matrix doubles.
 
-```tsx
-import { act, render, screen } from "@testing-library/react";
-import { vi } from "vitest";
-import { PossibilityField } from "./possibility-field";
+The contract must prove behavior, not implementation-class trivia:
 
-const motionState = vi.hoisted(() => ({ reduced: true, inView: true }));
+~~~tsx
+it("server-renders a complete directed composition before JavaScript", () => {
+  const markup = renderToString(<PossibilityField />);
+  const container = document.createElement("div");
+  container.innerHTML = markup;
+  const svg = container.querySelector("svg");
 
-vi.mock("motion/react", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("motion/react")>();
-  return {
-    ...actual,
-    useReducedMotion: () => motionState.reduced,
-    useInView: () => motionState.inView,
-  };
+  expect(svg).toHaveAttribute("data-motion", "static");
+  expect(svg).toHaveAttribute("data-phase", "directed");
+  expect(svg?.querySelectorAll("[data-direction]")).toHaveLength(2);
+  expect(svg?.querySelectorAll('[data-complete="true"]').length).toBe(
+    svg?.querySelectorAll("[data-node], [data-edge]").length,
+  );
 });
 
-describe("PossibilityField", () => {
-  afterEach(() => {
-    motionState.reduced = true;
-    motionState.inView = true;
-    vi.useRealTimers();
-  });
+it("pauses phase time offscreen and resumes with the remaining delay", () => {
+  vi.useFakeTimers();
+  render(<PossibilityField />);
+  const svg = screen.getByTestId("possibility-field");
+  makeActive(svg);
 
-  it("renders the complete directed composition without motion when requested", () => {
-    render(<PossibilityField />);
-    const field = screen.getByTestId("possibility-field");
+  act(() => vi.advanceTimersByTime(100));
+  act(() => intersection.emit(svg, false));
+  act(() => vi.advanceTimersByTime(2_000));
+  expect(svg).toHaveAttribute("data-phase", "latent");
 
-    expect(field).toHaveAttribute("data-motion", "static");
-    expect(field).toHaveAttribute("data-phase", "directed");
-    expect(field.querySelectorAll("[data-node]")).toHaveLength(8);
-    expect(field.querySelectorAll("[data-path]")).toHaveLength(11);
-    expect(field.querySelectorAll("[data-direction]")).toHaveLength(2);
-  });
-
-  it("advances once through all four conceptual phases while in view", () => {
-    vi.useFakeTimers();
-    motionState.reduced = false;
-    render(<PossibilityField />);
-    const field = screen.getByTestId("possibility-field");
-
-    expect(field).toHaveAttribute("data-phase", "latent");
-    act(() => vi.advanceTimersByTime(220));
-    expect(field).toHaveAttribute("data-phase", "awakened");
-    act(() => vi.advanceTimersByTime(460));
-    expect(field).toHaveAttribute("data-phase", "formed");
-    act(() => vi.advanceTimersByTime(520));
-    expect(field).toHaveAttribute("data-phase", "directed");
-  });
+  act(() => intersection.emit(svg, true));
+  act(() => vi.advanceTimersByTime(139));
+  expect(svg).toHaveAttribute("data-phase", "latent");
+  act(() => vi.advanceTimersByTime(1));
+  expect(svg).toHaveAttribute("data-phase", "awakened");
 });
-```
+~~~
 
-- [ ] **Step 2: Run the test and verify the custom field is absent**
+Also cover:
 
-Run: `pnpm test -- src/components/possibility/possibility-field.test.tsx`
+- hydration preserves the same complete directed server element and content;
+- unresolved, reduced-motion, and coarse-pointer states remain complete/static;
+- live reduced-motion and fine/coarse changes update safely;
+- all four phases run once, then rest;
+- hidden-document pause and deterministic resume;
+- one passive pointer listener and one rAF-coalesced update;
+- a finite continuous falloff, zero at center and outer radius, capped at 10;
+- moving nodes and every connected edge share the same computed endpoints;
+- SVG matrix conversion handles letterboxing, zero size, and singular matrices;
+- resize clears stale influence and cancels pending frames;
+- duplicate component instances have unique gradient and marker IDs;
+- compact mobile counts are bounded and hidden edges reference hidden nodes;
+- unmount disconnects observers/listeners and cancels timers/frames;
+- the SVG is decorative, unfocusable, and has two contrast-safe directions;
+- homepage copy, links, fold/reflow, one-H1, and shell-owned-main contracts remain.
 
-Expected: FAIL because `possibility-field.tsx` does not exist.
-
-- [ ] **Step 3: Implement the responsive four-state visual as one bounded client island**
-
-Create `src/components/possibility/possibility-field.tsx`:
-
-```tsx
-"use client";
-
-import { useEffect, useRef, useState, type PointerEvent } from "react";
-import {
-  motion,
-  type MotionValue,
-  useInView,
-  useMotionValue,
-  useReducedMotion,
-  useSpring,
-  useTransform,
-} from "motion/react";
-
-type FieldPhase = "latent" | "awakened" | "formed" | "directed";
-type FieldPoint = { x: number; y: number };
-
-const PHASE_INDEX: Record<FieldPhase, number> = {
-  latent: 0,
-  awakened: 1,
-  formed: 2,
-  directed: 3,
-};
-
-const NEXT_PHASE: Record<Exclude<FieldPhase, "directed">, FieldPhase> = {
-  latent: "awakened",
-  awakened: "formed",
-  formed: "directed",
-};
-
-const PHASE_DELAY: Record<Exclude<FieldPhase, "directed">, number> = {
-  latent: 220,
-  awakened: 460,
-  formed: 520,
-};
-
-const nodes = [
-  [104, 210], [190, 122], [286, 182], [382, 92],
-  [472, 196], [344, 302], [486, 380], [566, 246],
-] as const;
-
-const paths = [
-  { d: "M104 210L190 122", revealAt: 1 },
-  { d: "M104 210L286 182", revealAt: 1 },
-  { d: "M190 122L286 182", revealAt: 1 },
-  { d: "M286 182L382 92", revealAt: 2 },
-  { d: "M286 182L344 302", revealAt: 2 },
-  { d: "M382 92L472 196", revealAt: 2 },
-  { d: "M344 302L472 196", revealAt: 2 },
-  { d: "M344 302L486 380", revealAt: 2 },
-  { d: "M472 196L566 246", revealAt: 2 },
-  { d: "M566 246L642 174", revealAt: 3, direction: "founder" },
-  { d: "M566 246L642 326", revealAt: 3, direction: "business" },
-] as const;
-
-function ResponsiveNode({
-  cx,
-  cy,
-  index,
-  instant,
-  interactive,
-  pointer,
-  visible,
-}: {
-  cx: number;
-  cy: number;
-  index: number;
-  instant: boolean;
-  interactive: boolean;
-  pointer: MotionValue<FieldPoint>;
-  visible: boolean;
-}) {
-  const rawX = useTransform(pointer, ({ x, y }) => {
-    if (!interactive) return 0;
-    const dx = x - cx;
-    const dy = y - cy;
-    const distance = Math.hypot(dx, dy);
-    const strength = Math.max(0, 1 - distance / 145);
-    return distance === 0 ? 0 : (dx / distance) * strength * 10;
-  });
-  const rawY = useTransform(pointer, ({ x, y }) => {
-    if (!interactive) return 0;
-    const dx = x - cx;
-    const dy = y - cy;
-    const distance = Math.hypot(dx, dy);
-    const strength = Math.max(0, 1 - distance / 145);
-    return distance === 0 ? 0 : (dy / distance) * strength * 10;
-  });
-  const x = useSpring(rawX, { stiffness: 150, damping: 24 });
-  const y = useSpring(rawY, { stiffness: 150, damping: 24 });
-
-  return (
-    <motion.circle
-      data-node={index}
-      cx={cx}
-      cy={cy}
-      r={index === 0 ? 7 : 5}
-      fill="var(--background)"
-      stroke="var(--ion)"
-      strokeWidth="3"
-      initial={false}
-      animate={{ scale: visible ? 1 : 0, opacity: visible ? 1 : 0 }}
-      style={{ x, y }}
-      transition={{ duration: instant ? 0 : 0.35 }}
-    />
-  );
-}
-
-export function PossibilityField() {
-  const ref = useRef<SVGSVGElement>(null);
-  const reduced = useReducedMotion();
-  const inView = useInView(ref, { amount: 0.2 });
-  const pointer = useMotionValue<FieldPoint>({ x: -1000, y: -1000 });
-  const [phase, setPhase] = useState<FieldPhase>("latent");
-  const active = Boolean(inView && !reduced);
-  const phaseIndex = PHASE_INDEX[phase];
-
-  useEffect(() => {
-    if (reduced) {
-      setPhase("directed");
-      return;
-    }
-    if (!inView || phase === "directed") return;
-
-    const currentPhase: Exclude<FieldPhase, "directed"> = phase;
-    const timeout = window.setTimeout(
-      () => setPhase(NEXT_PHASE[currentPhase]),
-      PHASE_DELAY[currentPhase],
-    );
-    return () => window.clearTimeout(timeout);
-  }, [inView, phase, reduced]);
-
-  useEffect(() => {
-    if (!active) pointer.set({ x: -1000, y: -1000 });
-  }, [active, pointer]);
-
-  function influence(event: PointerEvent<SVGSVGElement>) {
-    if (!active || !ref.current) return;
-    const box = ref.current.getBoundingClientRect();
-    pointer.set({
-      x: ((event.clientX - box.left) / box.width) * 680,
-      y: ((event.clientY - box.top) / box.height) * 500,
-    });
-  }
-
-  return (
-    <motion.svg
-      ref={ref}
-      data-testid="possibility-field"
-      data-motion={active ? "active" : "static"}
-      data-phase={phase}
-      aria-hidden="true"
-      viewBox="0 0 680 500"
-      onPointerMove={influence}
-      onPointerLeave={() => pointer.set({ x: -1000, y: -1000 })}
-      className="aspect-[1.18] w-full overflow-visible rounded-[2rem] border border-border bg-surface-alt/45 p-4"
-    >
-      <defs>
-        <radialGradient id="field-energy">
-          <stop offset="0" stopColor="var(--ion)" stopOpacity=".34" />
-          <stop offset="1" stopColor="var(--ion)" stopOpacity="0" />
-        </radialGradient>
-        <marker
-          id="field-arrow"
-          markerHeight="8"
-          markerWidth="8"
-          orient="auto"
-          refX="7"
-          refY="4"
-        >
-          <path d="M0 0L8 4L0 8Z" fill="var(--ion)" />
-        </marker>
-      </defs>
-      <motion.circle
-        cx="286"
-        cy="182"
-        r="152"
-        fill="url(#field-energy)"
-        initial={false}
-        animate={{ opacity: phaseIndex >= 1 ? 1 : 0.18 }}
-        transition={{ duration: reduced ? 0 : 0.4 }}
-      />
-      {paths.map((path, index) => {
-        const visible = phaseIndex >= path.revealAt;
-        return (
-        <motion.path
-          key={path.d}
-          data-path={index}
-          data-direction={"direction" in path ? path.direction : undefined}
-          d={path.d}
-          fill="none"
-          markerEnd={"direction" in path ? "url(#field-arrow)" : undefined}
-          stroke="var(--ion)"
-          strokeWidth="1.5"
-          initial={false}
-          animate={{
-            pathLength: visible ? 1 : 0,
-            opacity: visible ? (path.revealAt === 1 ? 0.72 : 0.46) : 0,
-          }}
-          transition={{
-            duration: reduced ? 0 : 0.55,
-            delay: reduced ? 0 : index * 0.035,
-            ease: [0.16, 1, 0.3, 1],
-          }}
-        />
-        );
-      })}
-      {nodes.map(([cx, cy], index) => {
-        const visible =
-          phaseIndex >= 2 || (phaseIndex === 1 && index <= 2) || index === 0;
-        return (
-        <ResponsiveNode
-          key={`${cx}-${cy}`}
-          cx={cx}
-          cy={cy}
-          index={index}
-          instant={Boolean(reduced)}
-          interactive={active}
-          pointer={pointer}
-          visible={visible}
-        />
-        );
-      })}
-    </motion.svg>
-  );
-}
-```
-
-- [ ] **Step 4: Replace the static hero field with the custom component**
-
-Add:
-
-```ts
-import { PossibilityField } from "@/components/possibility/possibility-field";
-```
-
-Replace the `data-testid="possibility-field"` static `<div />` in `HomeHero` with:
-
-```tsx
-<PossibilityField />
-```
-
-- [ ] **Step 5: Verify static parity, homepage integration, and checks**
+- [ ] **Step 2: Run the test and witness the feature-absent RED**
 
 Run:
 
-```bash
-pnpm test -- src/components/possibility/possibility-field.test.tsx src/app/page.test.tsx
+~~~bash
+pnpm exec vitest run src/components/possibility/possibility-field.test.tsx \
+  --no-file-parallelism
+~~~
+
+Expected: FAIL because `./possibility-field` does not exist. This is the
+intentional RED evidence. Do not create production code before this failure is
+observed.
+
+- [ ] **Step 3: Implement one shared graph and safe SVG math**
+
+Create `src/components/possibility/possibility-field.tsx` with `"use client"`.
+
+Use one node collection and one edge collection. Every edge stores source and
+target node IDs. Render paths from the current computed positions, never from
+fixed geometry:
+
+~~~tsx
+const sourcePoint = safeNodePosition(source, offsets);
+const targetPoint = safeNodePosition(target, offsets);
+
+<path
+  data-edge={edge.id}
+  data-source={edge.source}
+  data-target={edge.target}
+  d={"M" + sourcePoint.x + " " + sourcePoint.y
+    + "L" + targetPoint.x + " " + targetPoint.y}
+/>
+~~~
+
+Use a bounded sinusoidal falloff so the response is continuous and calm:
+
+~~~ts
+const distance = Math.hypot(dx, dy);
+if (!Number.isFinite(distance) || distance <= 0 || distance >= radius) {
+  return { x: 0, y: 0 };
+}
+const magnitude = Math.min(
+  cap,
+  Math.max(0, Math.sin((Math.PI * distance) / radius) * cap),
+);
+~~~
+
+Reject non-finite input, zero dimensions, missing matrices, and singular
+inverses. Convert client coordinates with the SVG matrix:
+
+~~~ts
+const matrix = svg.getScreenCTM();
+const point = svg.createSVGPoint();
+point.x = clientX;
+point.y = clientY;
+const transformed = point.matrixTransform(matrix.inverse());
+~~~
+
+Do not use a bounding-box ratio. The bounding box is only a zero-size guard.
+
+- [ ] **Step 4: Implement safe capability resolution and the finite reveal**
+
+Server render and the initial client state are `directed/static`, with every
+node and edge marked complete and visibly rendered. After effects subscribe,
+start the reveal exactly once only when all four gates are explicitly true:
+
+~~~ts
+const active =
+  reduced === false &&
+  finePointer === true &&
+  documentVisible === true &&
+  inView === true;
+~~~
+
+Treat every `null` capability as static. Subscribe to both media queries and
+their live changes. Observe intersection and document visibility. Store the
+remaining phase delay on cleanup and resume from that delay when active work is
+allowed again.
+
+The phases change finite emphasis only. The complete graph remains underneath
+through `latent`, `awakened`, `formed`, and `directed`; there is no
+blank or latent composition. After `directed`, do not schedule another phase
+timer. Keep the low-emphasis base edge opacity at or above the token-backed
+3:1 graphical-contrast floor in both themes.
+
+Attach `pointermove` directly to the SVG only while active, with
+`{ passive: true }`. Store only the latest client point and schedule at most
+one requestAnimationFrame. Ease the shared offset map toward its target with a
+bounded finite factor and stop scheduling when every node is within the settle
+threshold. Nodes and ID-derived edges therefore move together rather than
+using independent springs. A passive `pointerleave` reset prevents stale
+offsets. Cancel the frame and clear influence on pointer leave, inactivity,
+resize, or unmount.
+
+Use `useId()` to scope gradient and marker IDs. Mark secondary nodes and every
+edge attached to them `hidden sm:block` so the compact graph remains coherent
+rather than merely cropped.
+
+- [ ] **Step 5: Integrate the island without widening the client boundary**
+
+Keep `page.tsx` and `homepage-sections.tsx` server rendered. Import
+`PossibilityField` and replace only the Task 7 `StaticPossibilityField`
+inside `HomeHero`.
+
+Update the homepage test to assert the new anatomy while preserving exact
+approved copy, five native links and destinations, zoom/fold classes, one H1,
+no nested main, and shell-owned main.
+
+- [ ] **Step 6: Verify serial behavior, production output, and bundle cost**
+
+Run:
+
+~~~bash
+pnpm exec vitest run \
+  src/components/possibility/possibility-field.test.tsx \
+  src/app/page.test.tsx \
+  --no-file-parallelism
+pnpm exec vitest run --no-file-parallelism
 pnpm typecheck
 pnpm lint
-```
+pnpm build
+git diff --check
+~~~
 
-Expected: reduced motion renders the complete directed composition with all 8 nodes, 11 paths, and 2 audience directions; the active field advances once through all four named phases; homepage regression passes.
+Inspect `.next/static/chunks` and the build manifests. Report the emitted
+client chunks that contain `PossibilityField`, their raw and gzip sizes, and
+the net route-client cost relative to the pre-Task-8 production build when that
+baseline is available.
 
-- [ ] **Step 6: Commit the signature possibility field**
+Expected: the focused and full serial suites pass; the server/static graph is
+complete; two directions remain; active capability advances once through all
+four phases; the homepage contract remains intact; typecheck, lint, build, and
+diff check pass. Do not claim browser acceptance. The controller owns
+responsive, both-theme, reduced-motion, touch/coarse, offscreen, focus,
+contrast, overflow, and visual browser gates.
 
-```bash
-git add src/components/possibility src/components/home/homepage-sections.tsx
+- [ ] **Step 7: Commit the signature possibility field**
+
+~~~bash
+git add \
+  src/components/possibility \
+  src/components/home/homepage-sections.tsx \
+  src/app/page.test.tsx \
+  docs/superpowers/plans/2026-07-23-gt-nventionz-brand-experience-implementation.md
 git commit -s -m "feat: add four-phase possibility field" \
   -m "Commit-Message-Assisted-by: Claude (via Claude Code)"
-```
+~~~
 
 ### Task 9: Add the restrained Magic UI motion layer and subtle global interactive grid
 

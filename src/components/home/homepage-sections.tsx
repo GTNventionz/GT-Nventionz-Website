@@ -2,6 +2,7 @@ import { ArrowUpRight } from "lucide-react";
 import { AudienceApplyLink } from "@/components/audience/audience-apply-link";
 import { AudienceGateway } from "@/components/audience/audience-gateway";
 import { AudiencePathLink } from "@/components/audience/audience-path-link";
+import { PossibilityField } from "@/components/possibility/possibility-field";
 import { Button } from "@/components/ui/button";
 import { audiences } from "@/content/audiences";
 import { brand } from "@/content/brand";
@@ -26,85 +27,6 @@ const coordinate =
 
 function ArrowIcon() {
   return <ArrowUpRight aria-hidden="true" size={18} strokeWidth={1.75} />;
-}
-
-export function StaticPossibilityField() {
-  return (
-    <svg
-      data-testid="possibility-field"
-      data-motion="static"
-      aria-hidden="true"
-      focusable="false"
-      viewBox="0 0 640 560"
-      className="aspect-[8/7] w-full text-ion"
-    >
-      <rect
-        x="1"
-        y="1"
-        width="638"
-        height="558"
-        rx="42"
-        className="fill-surface stroke-border"
-      />
-
-      <g className="fill-none stroke-foreground opacity-10">
-        <path d="M80 120H560" />
-        <path d="M80 280H560" />
-        <path d="M80 440H560" />
-        <path d="M160 72V488" />
-        <path d="M320 72V488" />
-        <path d="M480 72V488" />
-      </g>
-
-      <g
-        data-field-connection
-        className="fill-none stroke-current opacity-65"
-        strokeWidth="2"
-      >
-        <path d="M116 280C164 280 178 214 226 214" />
-        <path d="M116 280C164 280 178 346 226 346" />
-        <path d="M226 214L320 164L414 214" />
-        <path d="M226 346L320 396L414 346" />
-        <path d="M226 214L226 346" />
-        <path d="M320 164V396" />
-        <path d="M414 214V346" />
-      </g>
-
-      <g className="fill-none stroke-foreground" strokeWidth="2.5">
-        <path
-          data-field-direction
-          d="M414 214C470 214 488 158 548 158"
-        />
-        <path
-          data-field-direction
-          d="M414 346C470 346 488 402 548 402"
-        />
-      </g>
-
-      <g className="fill-surface-alt stroke-foreground" strokeWidth="2">
-        <path d="M226 214L320 164L414 214L414 346L320 396L226 346Z" />
-        <path d="M226 214L320 280L414 214" />
-        <path d="M226 346L320 280L414 346" />
-      </g>
-
-      <g className="fill-background stroke-current" strokeWidth="3">
-        <circle data-field-node cx="226" cy="214" r="10" />
-        <circle data-field-node cx="226" cy="346" r="10" />
-        <circle data-field-node cx="320" cy="164" r="10" />
-        <circle data-field-node cx="320" cy="280" r="12" />
-        <circle data-field-node cx="320" cy="396" r="10" />
-        <circle data-field-node cx="414" cy="214" r="10" />
-        <circle data-field-node cx="414" cy="346" r="10" />
-        <circle data-field-node cx="548" cy="158" r="11" />
-        <circle data-field-node cx="548" cy="402" r="11" />
-      </g>
-
-      <g data-field-seed>
-        <circle cx="116" cy="280" r="26" className="fill-ion opacity-15" />
-        <circle cx="116" cy="280" r="8" className="fill-ion" />
-      </g>
-    </svg>
-  );
 }
 
 export function HomeHero() {
@@ -165,7 +87,7 @@ export function HomeHero() {
       </div>
 
       <div className="mx-auto w-full min-w-0 max-w-[38rem] xl:justify-self-end">
-        <StaticPossibilityField />
+        <PossibilityField />
       </div>
     </section>
   );
