@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { primaryRoutes } from "@/content/site";
 import {
   Sheet,
   SheetBody,
@@ -13,13 +14,6 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-
-const routes = [
-  ["Founders", "/for-founders"],
-  ["Businesses", "/for-businesses"],
-  ["How We Create", "/how-we-create"],
-  ["About", "/about"],
-] as const;
 
 const navigationLinkClasses =
   "min-h-11 border-b border-border py-3 text-xl font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring";
@@ -45,13 +39,18 @@ export function MobileNavigation() {
         </SheetHeader>
         <SheetBody>
           <nav aria-label="Mobile navigation" className="grid gap-2 pt-6">
-            {routes.map(([label, href]) => (
-              <SheetClose asChild key={href}>
-                <Link href={href} className={navigationLinkClasses}>
-                  {label}
-                </Link>
-              </SheetClose>
-            ))}
+            {primaryRoutes
+              .filter((route) => route.href !== "/apply")
+              .map((route) => (
+                <SheetClose asChild key={route.href}>
+                  <Link
+                    href={route.href}
+                    className={navigationLinkClasses}
+                  >
+                    {route.label}
+                  </Link>
+                </SheetClose>
+              ))}
             <SheetClose asChild>
               <Button asChild size="xl" pill className="mt-4 min-h-11">
                 <Link href="/apply">Apply to build with us</Link>

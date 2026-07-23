@@ -1,11 +1,6 @@
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
-
-const supporting = [
-  ["Privacy", "/privacy"],
-  ["Terms", "/terms"],
-  ["Accessibility", "/accessibility"],
-] as const;
+import { supportingRoutes } from "@/content/site";
 
 export function SiteFooter() {
   return (
@@ -21,13 +16,13 @@ export function SiteFooter() {
           aria-label="Supporting navigation"
           className="flex flex-wrap gap-6 text-sm"
         >
-          {supporting.map(([label, href]) => (
+          {supportingRoutes.map((route) => (
             <Link
-              key={href}
-              href={href}
+              key={route.href}
+              href={route.href}
               className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm outline-none hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring"
             >
-              {label}
+              {route.label}
             </Link>
           ))}
         </nav>

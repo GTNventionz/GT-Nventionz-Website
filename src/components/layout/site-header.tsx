@@ -2,15 +2,9 @@ import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Button } from "@/components/ui/button";
+import { primaryRoutes } from "@/content/site";
 import type { Theme } from "@/lib/theme";
 import { MobileNavigation } from "./mobile-navigation";
-
-const routes = [
-  ["Founders", "/for-founders"],
-  ["Businesses", "/for-businesses"],
-  ["How We Create", "/how-we-create"],
-  ["About", "/about"],
-] as const;
 
 const navigationLinkClasses =
   "inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm text-sm font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring";
@@ -34,15 +28,17 @@ export function SiteHeader({ initialTheme }: { initialTheme: Theme }) {
           data-testid="desktop-navigation"
           className="hidden items-center gap-6 lg:flex"
         >
-          {routes.map(([label, href]) => (
-            <Link
-              key={href}
-              href={href}
-              className={navigationLinkClasses}
-            >
-              {label}
-            </Link>
-          ))}
+          {primaryRoutes
+            .filter((route) => route.href !== "/apply")
+            .map((route) => (
+              <Link
+                key={route.href}
+                href={route.href}
+                className={navigationLinkClasses}
+              >
+                {route.label}
+              </Link>
+            ))}
         </nav>
         <ThemeToggle initialTheme={initialTheme} />
         <Button asChild size="xl" pill className="hidden min-h-11 lg:inline-flex">

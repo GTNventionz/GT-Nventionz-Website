@@ -29,6 +29,16 @@ describe("SiteShell", () => {
       "min-h-11",
       "min-w-11",
     );
+    expect(screen.queryByRole("link", { name: "Possibilities" })).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Founders" }),
+    ).toHaveAttribute("href", "/for-founders");
+    expect(
+      screen.getByRole("link", { name: "Businesses" }),
+    ).toHaveAttribute("href", "/for-businesses");
+    expect(
+      screen.getByRole("link", { name: "How We Create" }),
+    ).toHaveAttribute("href", "/how-we-create");
     expect(screen.getByTestId("site-main")).toContainElement(
       screen.getByRole("heading", { name: "Page title" }),
     );

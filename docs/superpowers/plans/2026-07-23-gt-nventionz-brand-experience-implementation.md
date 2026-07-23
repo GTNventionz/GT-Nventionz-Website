@@ -10,6 +10,32 @@
 
 ## Global Constraints
 
+### Truthfulness decision, 23 July 2026
+
+The approved design specification and Godstime's supplied statements are the
+only public content source. Illustrative implementation copy does not become
+approved merely because it appears in this plan.
+
+- Preserve the brand foundation, complete audience capability lists, outcome
+  descriptions, and five-stage process descriptions verbatim.
+- Process outputs are `string | null` and every launch value is `null`. Every
+  Task 6, 7, and 9 process renderer must use
+  `stage.output ? <p>...</p> : null`; no empty element or `Output:` label may
+  render for a missing output.
+- Founder content is limited to the approved `conviction`,
+  `directResponsibility`, and `projectSelectivity` facts.
+  `collaboratorSelection` and `portrait` remain `null` until supplied.
+- `possibilitySignals` launches as an empty readonly array. Publication requires
+  an approved entry, one of the four runtime statuses, non-blank public strings,
+  all three non-sensitive verification booleans, and two distinct slugs after
+  trimming and case normalisation.
+- Privacy, terms, and accessibility are independently reviewed page records.
+  Legal launch approval requires every reviewed fact, non-blank processor name,
+  all three page approvals, and all three non-blank page bodies.
+- `/possibilities` remains absent from `primaryRoutes` and the route itself must
+  call `notFound()` while the publication gate is closed. The homepage omits
+  the Possibility Signal section when no approved founding concept exists.
+
 - The first visit renders Porcelain Cobalt light mode even when the operating system prefers dark mode.
 - An explicit `light` or `dark` selection persists in the essential `gt-theme` cookie and is rendered by the server without a theme flash.
 - Porcelain Cobalt tokens are exactly: background `#F4F7FB`, foreground `#071B33`, surface `#FFFFFF`, surface-alt `#E8EEF8`, primary `#164FB8`, primary-hover `#0E3E98`, ion `#4D88FF`, muted `#53647D`, border `rgba(7, 27, 51, 0.15)`, focus `#4D88FF`.
@@ -70,9 +96,9 @@ src/
 │   ├── brand.ts                      # approved purpose, mission, vision, motto
 │   ├── audiences.ts                  # founder/business messages and needs
 │   ├── outcomes.ts                   # three creation outcome systems
-│   ├── process.ts                    # five creation stages and outputs
+│   ├── process.ts                    # five creation stages and nullable outputs
 │   ├── founder.ts                    # verified founder-only facts
-│   ├── possibilities.ts              # statuses, evidence gates, launch concept
+│   ├── possibilities.ts              # statuses, non-sensitive evidence gates, empty launch set
 │   ├── legal.ts                      # explicit review status and nullable approved facts
 │   └── site.ts                       # primary/supporting route definitions
 ├── lib/
@@ -1192,6 +1218,7 @@ git commit -s -m "feat: add accessible Shark site shell" \
 
 **Files:**
 - Create: `src/content/brand.ts`
+- Create: `src/content/brand-content.test.ts`
 - Create: `src/content/audiences.ts`
 - Create: `src/content/outcomes.ts`
 - Create: `src/content/process.ts`
@@ -1205,95 +1232,45 @@ git commit -s -m "feat: add accessible Shark site shell" \
 
 **Interfaces:**
 - Consumes: only approved statements from the design specification.
-- Produces: `brand`, `audiences`, `outcomes`, `creationProcess`, `founder`, `PossibilityStatus`, `PossibilitySignal`, `possibilitySignals`, `isPublishablePossibility`, `canPublishPossibilities`, `LegalReviewStatus`, `LegalContent`, `legalContent`, `hasApprovedLegalContent`, `SiteRoute`, `primaryRoutes`, and `supportingRoutes`.
+- Produces: `brand`, `audiences`, `outcomes`, `CreationProcessStage`, `creationProcess`, `Founder`, `founder`, `PossibilityStatus`, `PossibilityVerification`, `PossibilitySignal`, `possibilitySignals`, `isPossibilityStatus`, `isPublishablePossibility`, `canPublishPossibilities`, `LegalReviewStatus`, `LegalPage`, `LegalContent`, `legalContent`, `hasApprovedLegalContent`, `SiteHref`, `SiteRoute`, `primaryRoutes`, and `supportingRoutes`.
 
-- [ ] **Step 1: Write failing content gate tests**
+- [ ] **Step 1: Write failing exact-copy and publication-gate tests**
 
-Create `src/content/possibilities.test.ts`:
+Create `src/content/brand-content.test.ts` and lock the complete `brand` object,
+both complete ordered audience capability lists, all three outcome records, all
+five process descriptions with `output: null`, and the corrected founder field
+names and nullable values. Copy every expected string from the approved design
+specification verbatim.
 
-```ts
-import {
-  canPublishPossibilities,
-  isPublishablePossibility,
-  type PossibilitySignal,
-} from "./possibilities";
+Create `src/content/possibilities.test.ts` with a fully verified helper and
+prove all of these boundaries:
 
-const concept = (slug: string): PossibilitySignal => ({
-  slug,
-  title: slug,
-  status: "Studio Concept",
-  summary: "A verified studio concept.",
-  relationship: "Created by GT Nventionz.",
-  approved: true,
-});
+- only `Studio Concept`, `Prototype`, `In Development`, and `Client Work` pass
+  `isPossibilityStatus`;
+- `isPublishablePossibility` accepts `unknown` and safely rejects null,
+  non-objects, unrecognised runtime statuses, unapproved entries, whitespace-only
+  public strings, and missing or false verification flags;
+- one verified entry and two unverified entries keep the route closed;
+- two verified entries with distinct slugs open the supplied-data gate;
+- slugs that differ only by surrounding whitespace or case count once;
+- the exported launch array is empty and `canPublishPossibilities()` is false.
 
-describe("Possibility Signal gates", () => {
-  it("requires publication evidence for Client Work", () => {
-    const clientWork: PossibilitySignal = {
-      ...concept("client-work"),
-      status: "Client Work",
-    };
+Create `src/content/legal.test.ts` with a complete approved fixture. Prove the
+fixture passes, while every null or whitespace-only factual field, an empty
+processor list, any blank processor name, each missing page approval, and each
+null or whitespace-only page body fails. Assert the launch object has all facts
+null, processors empty, all page records unapproved with null bodies, and the
+default gate false.
 
-    expect(isPublishablePossibility(clientWork)).toBe(false);
-    expect(
-      isPublishablePossibility({
-        ...clientWork,
-        publicationEvidence: ["Written client publication approval"],
-      }),
-    ).toBe(true);
-  });
-
-  it("requires two approved publishable entries before enabling the route", () => {
-    expect(canPublishPossibilities([concept("one")])).toBe(false);
-    expect(canPublishPossibilities([concept("one"), concept("two")])).toBe(true);
-  });
-});
-```
-
-Create `src/content/site.test.ts`:
-
-```ts
-import { primaryRoutes, supportingRoutes } from "./site";
-
-describe("site routes", () => {
-  it("keeps conversion and supporting routes directly reachable", () => {
-    expect(primaryRoutes.map((route) => route.href)).toEqual([
-      "/for-founders",
-      "/for-businesses",
-      "/how-we-create",
-      "/about",
-      "/apply",
-    ]);
-    expect(supportingRoutes.map((route) => route.href)).toEqual([
-      "/privacy",
-      "/terms",
-      "/accessibility",
-    ]);
-  });
-});
-```
-
-Create `src/content/legal.test.ts`:
-
-```ts
-import { hasApprovedLegalContent, legalContent } from "./legal";
-
-describe("legal content review gate", () => {
-  it("keeps launch-blocking facts explicit instead of inventing them", () => {
-    expect(legalContent.reviewStatus).toBe("unapproved");
-    expect(legalContent.controllerName).toBeNull();
-    expect(legalContent.controllerContact).toBeNull();
-    expect(legalContent.lawfulBasis).toBeNull();
-    expect(legalContent.retentionPeriod).toBeNull();
-    expect(legalContent.accessibilityContact).toBeNull();
-    expect(hasApprovedLegalContent()).toBe(false);
-  });
-});
-```
+Create `src/content/site.test.ts` and assert the exact primary/supporting href
+order plus the absence of `/possibilities` while the empty launch gate is
+closed. Extend `site-shell.test.tsx` to keep direct routes, closed-gate
+navigation, focus restoration, visible focus classes, and 44px target classes
+under regression coverage.
 
 - [ ] **Step 2: Run tests and verify the content modules are missing**
 
-Run: `pnpm test -- src/content/possibilities.test.ts src/content/legal.test.ts src/content/site.test.ts`
+Run: `pnpm test -- src/content/brand-content.test.ts src/content/possibilities.test.ts src/content/legal.test.ts src/content/site.test.ts src/components/layout/site-shell.test.tsx`
 
 Expected: FAIL because the typed content modules do not exist.
 
@@ -1331,9 +1308,13 @@ export const audiences = {
     message:
       "You bring the insight. We help shape, validate, design, build, launch, and evolve the product.",
     needs: [
-      "Sharpen the problem and intended impact",
-      "Define and validate a viable first product",
-      "Design, build, launch, and learn from real use",
+      "sharpen the problem and intended impact",
+      "define a viable first product",
+      "validate assumptions",
+      "create brand and product experience",
+      "build the software",
+      "launch and learn",
+      "improve the product after real use",
     ],
   },
   business: {
@@ -1344,9 +1325,12 @@ export const audiences = {
     message:
       "Turn the business you have built into a digital experience and operating system ready for what comes next.",
     needs: [
-      "Establish or improve a digital presence",
-      "Replace fragmented processes with coherent systems",
-      "Use AI where it creates practical value",
+      "establish or improve their digital presence",
+      "launch ecommerce and online services",
+      "replace fragmented processes with coherent systems",
+      "build custom web or mobile software",
+      "use AI where it creates practical value",
+      "evolve their digital capability over time",
     ],
   },
 } as const;
@@ -1361,21 +1345,21 @@ export const outcomes = [
     index: "01",
     title: "Digital Presence",
     description:
-      "Brand sites, company websites, ecommerce, and bringing valuable businesses online.",
+      "Brand sites, company websites, ecommerce, and bringing businesses online.",
   },
   {
     id: "software-products",
     index: "02",
     title: "Software Products",
     description:
-      "MVPs, web applications, mobile products, platforms, and focused internal systems.",
+      "MVPs, web applications, mobile products, platforms, and internal systems.",
   },
   {
     id: "ai-enabled-innovation",
     index: "03",
     title: "AI-Enabled Innovation",
     description:
-      "Intelligent features, automation, integrations, and practical AI-native opportunities.",
+      "Intelligent features, automation, integrations, and AI-native product opportunities.",
   },
 ] as const;
 ```
@@ -1383,30 +1367,38 @@ export const outcomes = [
 Create `src/content/process.ts`:
 
 ```ts
-export const creationProcess = [
+export interface CreationProcessStage {
+  id: string;
+  index: string;
+  title: string;
+  description: string;
+  output: string | null;
+}
+
+export const creationProcess: readonly CreationProcessStage[] = [
   {
     id: "discover",
     index: "01",
     title: "Discover",
     description:
       "Understand the person, problem, opportunity, users, evidence, constraints, and intended impact.",
-    output: "Opportunity brief and evidence map",
+    output: null,
   },
   {
     id: "define",
     index: "02",
     title: "Define",
     description:
-      "Select the right outcome, scope, architecture, success measures, and launch boundary.",
-    output: "Validated scope and product direction",
+      "Select the right outcome, scope, architecture, measures of success, and launch boundary.",
+    output: null,
   },
   {
     id: "design",
     index: "03",
     title: "Design",
     description:
-      "Create the brand, experience, interface, prototype, and evidence needed before full construction.",
-    output: "Testable product and experience design",
+      "Create the brand, experience, interface, prototype, and validation evidence needed before full construction.",
+    output: null,
   },
   {
     id: "build",
@@ -1414,7 +1406,7 @@ export const creationProcess = [
     title: "Build",
     description:
       "Implement, integrate, test, harden, and prepare the product for real use.",
-    output: "Launch-ready digital product",
+    output: null,
   },
   {
     id: "evolve",
@@ -1422,25 +1414,35 @@ export const creationProcess = [
     title: "Evolve",
     description:
       "Observe real behaviour, learn, improve, and expand deliberately.",
-    output: "Evidence-led improvement roadmap",
+    output: null,
   },
-] as const;
+];
 ```
 
 Create `src/content/founder.ts`:
 
 ```ts
-export const founder = {
+export interface Founder {
+  name: string;
+  role: string;
+  conviction: string;
+  directResponsibility: string;
+  projectSelectivity: string;
+  collaboratorSelection: string | null;
+  portrait: string | null;
+}
+
+export const founder: Founder = {
   name: "Godstime",
   role: "Founder, GT Nventionz",
-  statement:
-    "GT Nventionz began with a belief that technology should not leave people watching the future from the sidelines. My role is to help serious ideas become thoughtful, useful digital realities.",
-  accountability:
-    "Godstime is directly responsible for selected engagements and brings in specialists only when their expertise serves the work.",
-  selection:
-    "GT Nventionz accepts projects selectively so each engagement receives meaningful founder attention.",
+  conviction:
+    "Technology expands what is possible. Inspiration helps people see their place within those possibilities.",
+  directResponsibility:
+    "Godstime is the founder and person directly responsible for selected engagements.",
+  projectSelectivity: "GT Nventionz accepts projects selectively.",
+  collaboratorSelection: null,
   portrait: null,
-} as const;
+};
 ```
 
 - [ ] **Step 4: Add an explicit legal-review contract with no invented facts**
@@ -1449,6 +1451,11 @@ Create `src/content/legal.ts`:
 
 ```ts
 export type LegalReviewStatus = "unapproved" | "approved";
+
+export interface LegalPage {
+  approved: boolean;
+  body: string | null;
+}
 
 export interface LegalContent {
   reviewStatus: LegalReviewStatus;
@@ -1460,6 +1467,9 @@ export interface LegalContent {
   rightsContact: string | null;
   accessibilityContact: string | null;
   reviewedAt: string | null;
+  privacyNotice: LegalPage;
+  terms: LegalPage;
+  accessibilityStatement: LegalPage;
 }
 
 export const legalContent: LegalContent = {
@@ -1472,30 +1482,46 @@ export const legalContent: LegalContent = {
   rightsContact: null,
   accessibilityContact: null,
   reviewedAt: null,
+  privacyNotice: { approved: false, body: null },
+  terms: { approved: false, body: null },
+  accessibilityStatement: { approved: false, body: null },
 };
+
+function isNonBlankString(value: string | null): value is string {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+function isApprovedPage(page: LegalPage): boolean {
+  return page.approved === true && isNonBlankString(page.body);
+}
 
 export function hasApprovedLegalContent(
   content: LegalContent = legalContent,
 ): boolean {
   return (
     content.reviewStatus === "approved" &&
-    Boolean(
-      content.controllerName &&
-        content.controllerContact &&
-        content.lawfulBasis &&
-        content.processors.length > 0 &&
-        content.retentionPeriod &&
-        content.rightsContact &&
-        content.accessibilityContact &&
-        content.reviewedAt,
-    )
+    isNonBlankString(content.controllerName) &&
+    isNonBlankString(content.controllerContact) &&
+    isNonBlankString(content.lawfulBasis) &&
+    content.processors.length > 0 &&
+    content.processors.every((processor) => isNonBlankString(processor)) &&
+    isNonBlankString(content.retentionPeriod) &&
+    isNonBlankString(content.rightsContact) &&
+    isNonBlankString(content.accessibilityContact) &&
+    isNonBlankString(content.reviewedAt) &&
+    isApprovedPage(content.privacyNotice) &&
+    isApprovedPage(content.terms) &&
+    isApprovedPage(content.accessibilityStatement)
   );
 }
 ```
 
-This contract is intentionally incomplete at the end of Plan 1. Plan 2 replaces only these nullable fields with Godstime-approved facts. The final launch gate must remain red while `hasApprovedLegalContent()` is false.
+This contract is intentionally incomplete at the end of Plan 1. Plan 2 replaces
+only these nullable facts and page records with independently reviewed,
+Godstime-approved content. The final launch gate must remain red while
+`hasApprovedLegalContent()` is false.
 
-- [ ] **Step 5: Add exact status validation and the honest launch concept**
+- [ ] **Step 5: Add exact runtime status validation and an empty launch set**
 
 Create `src/content/possibilities.ts`:
 
@@ -1509,6 +1535,12 @@ export const POSSIBILITY_STATUSES = [
 
 export type PossibilityStatus = (typeof POSSIBILITY_STATUSES)[number];
 
+export interface PossibilityVerification {
+  relationshipVerified: boolean;
+  claimsVerified: boolean;
+  publicationAuthorised: boolean;
+}
+
 export interface PossibilitySignal {
   slug: string;
   title: string;
@@ -1516,31 +1548,52 @@ export interface PossibilitySignal {
   summary: string;
   relationship: string;
   approved: boolean;
-  publicationEvidence?: readonly string[];
+  verification: PossibilityVerification;
 }
 
-export const possibilitySignals: readonly PossibilitySignal[] = [
-  {
-    slug: "adaptive-digital-experiences",
-    title: "Adaptive digital experiences",
-    status: "Studio Concept",
-    summary:
-      "The founding exploration behind GT Nventionz: digital experiences whose design can respond and improve as thoughtfully as their content.",
-    relationship: "Founding GT Nventionz concept.",
-    approved: true,
-  },
-];
+export const possibilitySignals: readonly PossibilitySignal[] = [];
 
-export function isPublishablePossibility(signal: PossibilitySignal): boolean {
-  if (!signal.approved) return false;
-  if (signal.status !== "Client Work") return true;
-  return Boolean(signal.publicationEvidence?.length);
+export function isPossibilityStatus(
+  value: unknown,
+): value is PossibilityStatus {
+  return (
+    typeof value === "string" &&
+    POSSIBILITY_STATUSES.some((status) => status === value)
+  );
+}
+
+function isNonBlankString(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+export function isPublishablePossibility(value: unknown): boolean {
+  if (typeof value !== "object" || value === null) return false;
+
+  const signal = value as Partial<PossibilitySignal>;
+  const verification = signal.verification;
+
+  return (
+    signal.approved === true &&
+    isPossibilityStatus(signal.status) &&
+    isNonBlankString(signal.slug) &&
+    isNonBlankString(signal.title) &&
+    isNonBlankString(signal.summary) &&
+    isNonBlankString(signal.relationship) &&
+    verification?.relationshipVerified === true &&
+    verification.claimsVerified === true &&
+    verification.publicationAuthorised === true
+  );
 }
 
 export function canPublishPossibilities(
   signals: readonly PossibilitySignal[] = possibilitySignals,
 ): boolean {
-  return signals.filter(isPublishablePossibility).length >= 2;
+  const slugs = new Set(
+    signals
+      .filter(isPublishablePossibility)
+      .map((signal) => signal.slug.trim().toLowerCase()),
+  );
+  return slugs.size >= 2;
 }
 ```
 
@@ -1549,8 +1602,19 @@ Create `src/content/site.ts`:
 ```ts
 import { canPublishPossibilities } from "./possibilities";
 
+export type SiteHref =
+  | "/for-founders"
+  | "/for-businesses"
+  | "/how-we-create"
+  | "/about"
+  | "/possibilities"
+  | "/apply"
+  | "/privacy"
+  | "/terms"
+  | "/accessibility";
+
 export interface SiteRoute {
-  href: string;
+  href: SiteHref;
   label: string;
   description: string;
 }
@@ -1594,17 +1658,17 @@ export const supportingRoutes: readonly SiteRoute[] = [
   {
     href: "/privacy",
     label: "Privacy",
-    description: "How application information is handled.",
+    description: "Privacy notice and review status.",
   },
   {
     href: "/terms",
     label: "Terms",
-    description: "Website and engagement boundaries.",
+    description: "Website terms and review status.",
   },
   {
     href: "/accessibility",
     label: "Accessibility",
-    description: "Accessibility intent and feedback.",
+    description: "Accessibility statement and review status.",
   },
 ];
 ```
@@ -1626,7 +1690,7 @@ Delete both local `routes` declarations. In `site-header.tsx`, replace the route
     <Link
       key={route.href}
       href={route.href}
-      className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className={navigationLinkClasses}
     >
       {route.label}
     </Link>
@@ -1642,7 +1706,7 @@ In `mobile-navigation.tsx`, replace the route loop with:
     <SheetClose asChild key={route.href}>
       <Link
         href={route.href}
-        className="min-h-11 border-b border-border py-3 text-xl font-medium"
+        className={navigationLinkClasses}
       >
         {route.label}
       </Link>
@@ -1663,7 +1727,7 @@ Replace the local `supporting` declaration and loop with:
   <Link
     key={route.href}
     href={route.href}
-    className="inline-flex min-h-11 items-center hover:text-primary"
+    className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm outline-none hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring"
   >
     {route.label}
   </Link>
@@ -1675,7 +1739,7 @@ Replace the local `supporting` declaration and loop with:
 Run:
 
 ```bash
-pnpm test -- src/content/possibilities.test.ts src/content/legal.test.ts src/content/site.test.ts src/components/layout/site-shell.test.tsx
+pnpm test -- src/content/brand-content.test.ts src/content/possibilities.test.ts src/content/legal.test.ts src/content/site.test.ts src/components/layout/site-shell.test.tsx
 pnpm typecheck
 pnpm lint
 ```
@@ -1685,7 +1749,7 @@ Expected: publication gates, the explicit unapproved legal-content gate, and the
 - [ ] **Step 8: Commit the typed content foundation**
 
 ```bash
-git add src/content src/components/layout
+git add src/content src/components/layout docs/superpowers/plans/2026-07-23-gt-nventionz-brand-experience-implementation.md
 git commit -s -m "feat: add verified brand content contracts" \
   -m "Commit-Message-Assisted-by: Claude (via Claude Code)"
 ```
@@ -2036,6 +2100,7 @@ git commit -s -m "feat: persist founder and business pathways" \
 
 **Files:**
 - Create: `src/components/shared/editorial-page.tsx`
+- Create: `src/components/shared/legal-review-page.tsx`
 - Create: `src/app/for-founders/page.tsx`
 - Create: `src/app/for-businesses/page.tsx`
 - Create: `src/app/how-we-create/page.tsx`
@@ -2057,20 +2122,34 @@ Create `src/app/static-routes.test.tsx`:
 
 ```tsx
 import { render, screen } from "@testing-library/react";
+import { vi } from "vitest";
 import { AudiencePreferenceProvider } from "@/components/audience/audience-preference-provider";
 import AboutPage from "./about/page";
 import AccessibilityPage from "./accessibility/page";
 import ForBusinessesPage from "./for-businesses/page";
 import ForFoundersPage from "./for-founders/page";
 import HowWeCreatePage from "./how-we-create/page";
+import PossibilitiesPage from "./possibilities/page";
 import PrivacyPage from "./privacy/page";
 import TermsPage from "./terms/page";
+
+const navigation = vi.hoisted(() => ({
+  notFound: vi.fn(() => {
+    throw new Error("NEXT_NOT_FOUND");
+  }),
+}));
+
+vi.mock("next/navigation", () => ({ notFound: navigation.notFound }));
 
 function renderRoute(route: React.ReactNode) {
   return render(<AudiencePreferenceProvider>{route}</AudiencePreferenceProvider>);
 }
 
 describe("narrative routes", () => {
+  afterEach(() => {
+    navigation.notFound.mockClear();
+  });
+
   it.each([
     [<ForFoundersPage />, "Build the product your idea deserves."],
     [<ForBusinessesPage />, "Make your business a stronger digital reality."],
@@ -2082,6 +2161,29 @@ describe("narrative routes", () => {
   ])("renders one clear page heading", (page, heading) => {
     renderRoute(page);
     expect(screen.getByRole("heading", { level: 1, name: heading })).toBeInTheDocument();
+  });
+
+  it("keeps the empty Possibilities launch state inaccessible", () => {
+    expect(() => renderRoute(<PossibilitiesPage />)).toThrow("NEXT_NOT_FOUND");
+    expect(navigation.notFound).toHaveBeenCalledOnce();
+    expect(screen.queryByText("Possibility Signals")).not.toBeInTheDocument();
+  });
+
+  it("omits both output elements and labels for null process outputs", () => {
+    const { container } = renderRoute(<HowWeCreatePage />);
+    expect(screen.queryByText(/^Output:/)).not.toBeInTheDocument();
+    expect(container.querySelector("[data-process-output]")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [<PrivacyPage />, "Privacy"],
+    [<TermsPage />, "Terms"],
+    [<AccessibilityPage />, "Accessibility"],
+  ])("renders only the approved neutral review notice for %s", (page, heading) => {
+    renderRoute(page);
+    expect(screen.getByRole("heading", { level: 1, name: heading })).toBeInTheDocument();
+    expect(screen.getByText("This page is under review and is not approved for production launch.")).toBeInTheDocument();
+    expect(screen.queryByText(/controller|processor|jurisdiction|feedback contact/i)).not.toBeInTheDocument();
   });
 });
 ```
@@ -2246,7 +2348,11 @@ export default function HowWeCreatePage() {
       {creationProcess.map((stage) => (
         <EditorialSection key={stage.id} title={`${stage.index} · ${stage.title}`}>
           <p>{stage.description}</p>
-          <p className="font-medium text-foreground">Output: {stage.output}</p>
+          {stage.output ? (
+            <p data-process-output className="font-medium text-foreground">
+              Output: {stage.output}
+            </p>
+          ) : null}
         </EditorialSection>
       ))}
     </EditorialPage>
@@ -2273,9 +2379,12 @@ export default function AboutPage() {
         <p>{brand.vision}</p>
       </EditorialSection>
       <EditorialSection title={`${founder.name}, ${founder.role}`}>
-        <p>{founder.statement}</p>
-        <p>{founder.accountability}</p>
-        <p>{founder.selection}</p>
+        <p>{founder.conviction}</p>
+        <p>{founder.directResponsibility}</p>
+        <p>{founder.projectSelectivity}</p>
+        {founder.collaboratorSelection ? (
+          <p>{founder.collaboratorSelection}</p>
+        ) : null}
       </EditorialSection>
       <EditorialSection title="Where it began">
         <p>
@@ -2291,148 +2400,81 @@ export default function AboutPage() {
 
 - [ ] **Step 6: Add truthful supporting pages and branded recovery**
 
+Create `src/components/shared/legal-review-page.tsx`:
+
+```tsx
+import { EditorialPage } from "./editorial-page";
+import {
+  hasApprovedLegalContent,
+  type LegalPage,
+} from "@/content/legal";
+
+const APPROVED_REVIEW_PENDING_NOTICE = {
+  approved: true,
+  body: "This page is under review and is not approved for production launch.",
+} as const;
+
+export function LegalReviewPage({
+  title,
+  page,
+}: {
+  title: "Privacy" | "Terms" | "Accessibility";
+  page: LegalPage;
+}) {
+  const body =
+    hasApprovedLegalContent() && page.approved && page.body?.trim()
+      ? page.body
+      : APPROVED_REVIEW_PENDING_NOTICE.approved
+        ? APPROVED_REVIEW_PENDING_NOTICE.body
+        : null;
+
+  return (
+    <EditorialPage eyebrow="Information" title={title} introduction={body ?? ""}>
+      {null}
+    </EditorialPage>
+  );
+}
+```
+
+The neutral fallback is the only approved blocked-state copy. Do not add
+application-processing, legal, controller, jurisdiction, rights, or
+accessibility claims before the corresponding page record and complete legal
+contract are independently approved.
+
 Create `src/app/privacy/page.tsx`:
 
 ```tsx
-import { EditorialPage, EditorialSection } from "@/components/shared/editorial-page";
-import { hasApprovedLegalContent, legalContent } from "@/content/legal";
+import { LegalReviewPage } from "@/components/shared/legal-review-page";
+import { legalContent } from "@/content/legal";
 
 export default function PrivacyPage() {
-  const approved = hasApprovedLegalContent();
-
-  return (
-    <EditorialPage
-      eyebrow="Information"
-      title="Privacy"
-      introduction={
-        approved
-          ? "How GT Nventionz handles information submitted through project applications."
-          : "The final GT Nventionz privacy notice is under review and is not approved for production launch."
-      }
-    >
-      <EditorialSection title="Application information">
-        <p>
-          An application may include your name, email, organisation, relevant URL, project
-          summary, intended impact, outcomes, stage, budget range, timing, referral source, and
-          privacy consent.
-        </p>
-      </EditorialSection>
-      <EditorialSection title="How it is used">
-        <p>
-          Application information is used to assess fit, communicate about the opportunity,
-          prevent abuse, and maintain an accurate record of the submission. Application answers
-          are not sent to analytics.
-        </p>
-      </EditorialSection>
-      <EditorialSection title={approved ? "Controller, retention, and rights" : "Review status"}>
-        {approved ? (
-          <>
-            <p>Controller: {legalContent.controllerName}</p>
-            <p>Controller contact: {legalContent.controllerContact}</p>
-            <p>Lawful basis: {legalContent.lawfulBasis}</p>
-            <p>Processors: {legalContent.processors.join(", ")}</p>
-            <p>Retention: {legalContent.retentionPeriod}</p>
-            <p>Rights contact: {legalContent.rightsContact}</p>
-          </>
-        ) : (
-          <p>
-            Controller identity, contact details, lawful basis, processors, retention, and the
-            rights-request route still require Godstime’s approval. The website must not launch
-            until those facts are supplied and reviewed. Do not use the project application for a
-            privacy-rights request.
-          </p>
-        )}
-      </EditorialSection>
-    </EditorialPage>
-  );
+  return <LegalReviewPage title="Privacy" page={legalContent.privacyNotice} />;
 }
 ```
 
 Create `src/app/terms/page.tsx`:
 
 ```tsx
-import { EditorialPage, EditorialSection } from "@/components/shared/editorial-page";
-import { hasApprovedLegalContent } from "@/content/legal";
+import { LegalReviewPage } from "@/components/shared/legal-review-page";
+import { legalContent } from "@/content/legal";
 
 export default function TermsPage() {
-  const approved = hasApprovedLegalContent();
-
-  return (
-    <EditorialPage
-      eyebrow="Information"
-      title="Terms"
-      introduction="Using this website or submitting an application does not create a client relationship, quote, commitment, or guarantee of engagement."
-    >
-      <EditorialSection title="Website information">
-        <p>
-          Website content explains GT Nventionz’s current purpose, capabilities, and process. It
-          is general information and is not legal, financial, or professional advice.
-        </p>
-      </EditorialSection>
-      <EditorialSection title="Applications">
-        <p>
-          GT Nventionz reviews opportunities selectively. A project begins only after both parties
-          agree written scope, responsibilities, commercial terms, and applicable legal terms.
-        </p>
-      </EditorialSection>
-      <EditorialSection title="Intellectual property">
-        <p>
-          Website branding and original content belong to their lawful owners. Project ownership
-          and licences are defined only in the written agreement for that engagement.
-        </p>
-      </EditorialSection>
-      {!approved && (
-        <EditorialSection title="Review status">
-          <p>
-            Final legal-entity, jurisdiction, and contact details remain under review. These
-            boundaries are a product draft, not approved launch copy; production remains blocked
-            until Godstime reviews the completed terms.
-          </p>
-        </EditorialSection>
-      )}
-    </EditorialPage>
-  );
+  return <LegalReviewPage title="Terms" page={legalContent.terms} />;
 }
 ```
 
 Create `src/app/accessibility/page.tsx`:
 
 ```tsx
-import { EditorialPage, EditorialSection } from "@/components/shared/editorial-page";
-import { hasApprovedLegalContent, legalContent } from "@/content/legal";
+import { LegalReviewPage } from "@/components/shared/legal-review-page";
+import { legalContent } from "@/content/legal";
 
 export default function AccessibilityPage() {
-  const approved = hasApprovedLegalContent();
-
   return (
-    <EditorialPage
-      eyebrow="Information"
+    <LegalReviewPage
       title="Accessibility"
-      introduction="GT Nventionz is building this experience toward WCAG 2.2 AA so ambition and access reinforce each other."
-    >
-      <EditorialSection title="What the experience supports">
-        <p>
-          Semantic navigation, keyboard access, visible focus, reduced-motion parity, text
-          resizing, zoom, labelled controls, useful errors, and contrast in both colour themes
-          are release requirements.
-        </p>
-      </EditorialSection>
-      <EditorialSection title="Feedback">
-        {approved ? (
-          <p>
-            If any part of the experience creates a barrier, contact{" "}
-            {legalContent.accessibilityContact}. Include the route and the barrier encountered; no
-            sensitive medical information is needed.
-          </p>
-        ) : (
-          <p>
-            The dedicated accessibility-feedback contact is still being verified. Production
-            remains blocked until a real route is published. Do not use the project application as
-            a substitute for accessibility feedback.
-          </p>
-        )}
-      </EditorialSection>
-    </EditorialPage>
+      page={legalContent.accessibilityStatement}
+    />
   );
 }
 ```
@@ -2511,7 +2553,13 @@ pnpm lint
 pnpm build
 ```
 
-Expected: seven route tests pass; the legal and accessibility routes truthfully expose their unapproved launch status without inventing a contact route; the route list excludes `/possibilities`; build completes and lists the server-rendered narrative routes plus the not-found boundary. Because the root reads the explicit theme cookie, these routes are dynamically rendered rather than prerendered.
+Expected: the narrative headings pass; a null process output renders neither an
+element nor an `Output:` label; the default Possibilities route calls
+`notFound()` and renders no Possibilities content; each legal route renders only
+the approved neutral review notice; the route list excludes `/possibilities`;
+and the build lists the server-rendered narrative routes plus the not-found
+boundary. Because the root reads the explicit theme cookie, these routes are
+dynamically rendered rather than prerendered.
 
 - [ ] **Step 9: Commit the complete narrative route set**
 
@@ -2530,7 +2578,7 @@ git commit -s -m "feat: add founder-led narrative website routes" \
 
 **Interfaces:**
 - Consumes: approved brand, audience, outcome, process, founder, and Possibility Signal content; `AudienceGateway`; `AudienceApplyLink`.
-- Produces: stable IDs `home-hero`, `possibility-field`, `hero-founder-path`, `hero-business-path`, `imagination-gap`, `audience-gateway`, `outcome-systems`, `creation-process`, `founder-accountability`, `possibility-signal`, and `final-application-cta`.
+- Produces: stable IDs `home-hero`, `possibility-field`, `hero-founder-path`, `hero-business-path`, `imagination-gap`, `audience-gateway`, `outcome-systems`, `creation-process`, `founder-accountability`, conditionally `possibility-signal`, and `final-application-cta`.
 
 - [ ] **Step 1: Write the failing homepage journey test**
 
@@ -2557,8 +2605,11 @@ describe("HomePage", () => {
     expect(screen.getByTestId("hero-business-path")).toHaveClass("min-h-12");
     expect(screen.getByTestId("outcome-systems")).toHaveTextContent("AI-Enabled Innovation");
     expect(screen.getByTestId("creation-process")).toHaveTextContent("Evolve");
+    expect(screen.queryByText(/^Output:/)).not.toBeInTheDocument();
+    expect(document.querySelector("[data-process-output]")).not.toBeInTheDocument();
     expect(screen.getByTestId("founder-accountability")).toHaveTextContent("Godstime");
-    expect(screen.getByTestId("possibility-signal")).toHaveTextContent("Studio Concept");
+    expect(screen.queryByTestId("possibility-signal")).not.toBeInTheDocument();
+    expect(screen.queryByText("Studio Concept")).not.toBeInTheDocument();
     expect(screen.getByTestId("final-application-cta")).toHaveTextContent("Apply to build with us");
   });
 });
@@ -2584,7 +2635,10 @@ import { audiences } from "@/content/audiences";
 import { brand } from "@/content/brand";
 import { founder } from "@/content/founder";
 import { outcomes } from "@/content/outcomes";
-import { possibilitySignals } from "@/content/possibilities";
+import {
+  isPublishablePossibility,
+  possibilitySignals,
+} from "@/content/possibilities";
 import { creationProcess } from "@/content/process";
 
 const section = "mx-auto max-w-[90rem] px-5 py-20 md:px-8 md:py-28";
@@ -2680,7 +2734,11 @@ export function CreationProcess() {
             <p className="font-mono text-xs text-primary">{stage.index}</p>
             <h3 className="mt-8 text-2xl font-medium">{stage.title}</h3>
             <p className="mt-4 text-sm leading-6 text-muted-foreground">{stage.description}</p>
-            <p className="mt-6 text-sm font-medium">{stage.output}</p>
+            {stage.output ? (
+              <p data-process-output className="mt-6 text-sm font-medium">
+                Output: {stage.output}
+              </p>
+            ) : null}
           </li>
         ))}
       </ol>
@@ -2689,22 +2747,35 @@ export function CreationProcess() {
 }
 
 export function TrustAndPossibility() {
-  const signal = possibilitySignals[0];
+  const signal = possibilitySignals.find(
+    (entry) =>
+      entry.status === "Studio Concept" &&
+      isPublishablePossibility(entry),
+  );
+
   return (
-    <div className={`${section} grid gap-6 lg:grid-cols-2`}>
+    <div className={`${section} grid gap-6 ${signal ? "lg:grid-cols-2" : ""}`}>
       <section data-testid="founder-accountability" className="rounded-[2rem] border border-border bg-surface p-8 md:p-12">
         <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">Founder accountability</p>
         <h2 className="mt-6 text-4xl font-medium">{founder.name}</h2>
         <p className="mt-2 text-muted-foreground">{founder.role}</p>
-        <p className="mt-8 max-w-xl text-lg leading-8">{founder.statement}</p>
-        <p className="mt-6 text-sm leading-6 text-muted-foreground">{founder.accountability}</p>
+        <p className="mt-8 max-w-xl text-lg leading-8">{founder.conviction}</p>
+        <p className="mt-6 text-sm leading-6 text-muted-foreground">{founder.directResponsibility}</p>
+        <p className="mt-6 text-sm leading-6 text-muted-foreground">{founder.projectSelectivity}</p>
+        {founder.collaboratorSelection ? (
+          <p className="mt-6 text-sm leading-6 text-muted-foreground">
+            {founder.collaboratorSelection}
+          </p>
+        ) : null}
       </section>
-      <section data-testid="possibility-signal" className="rounded-[2rem] border border-border bg-surface-alt p-8 md:p-12">
-        <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">{signal.status}</p>
-        <h2 className="mt-6 text-4xl font-medium">{signal.title}</h2>
-        <p className="mt-8 max-w-xl text-lg leading-8 text-muted-foreground">{signal.summary}</p>
-        <p className="mt-8 text-sm font-medium">{signal.relationship}</p>
-      </section>
+      {signal ? (
+        <section data-testid="possibility-signal" className="rounded-[2rem] border border-border bg-surface-alt p-8 md:p-12">
+          <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">{signal.status}</p>
+          <h2 className="mt-6 text-4xl font-medium">{signal.title}</h2>
+          <p className="mt-8 max-w-xl text-lg leading-8 text-muted-foreground">{signal.summary}</p>
+          <p className="mt-8 text-sm font-medium">{signal.relationship}</p>
+        </section>
+      ) : null}
     </div>
   );
 }
@@ -3465,7 +3536,11 @@ Make these exact replacements:
         <p className="font-mono text-xs text-primary">{stage.index}</p>
         <h3 className="mt-8 text-2xl font-medium">{stage.title}</h3>
         <p className="mt-4 text-sm leading-6 text-muted-foreground">{stage.description}</p>
-        <p className="mt-6 text-sm font-medium">{stage.output}</p>
+        {stage.output ? (
+          <p data-process-output className="mt-6 text-sm font-medium">
+            Output: {stage.output}
+          </p>
+        ) : null}
       </li>
     ))}
   </ol>
@@ -3493,7 +3568,10 @@ pnpm lint
 pnpm build
 ```
 
-Expected: reduced-motion tests report `static`; the active grid uses two patterns and no more than three rectangles; no pointer movement triggers a React cell-array render; homepage content remains unchanged; all checks exit 0.
+Expected: reduced-motion tests report `static`; the active grid uses two
+patterns and no more than three rectangles; no pointer movement triggers a
+React cell-array render; the homepage still omits the empty Possibility Signal
+section and every null process output element and label; all checks exit 0.
 
 - [ ] **Step 7: Commit the restrained Magic UI layer**
 
