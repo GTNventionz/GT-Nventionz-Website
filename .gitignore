@@ -1,0 +1,8 @@
+.DS_Store
+.superpowers/
+.next/
+node_modules/
+.vercel/
+.env*
+!.env.example
+
