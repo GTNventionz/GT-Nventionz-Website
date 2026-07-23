@@ -350,6 +350,28 @@ describe("PossibilityField", () => {
     ).toContain("r 360ms");
   });
 
+  it("paints both glow layers behind contrast-safe base and emphasis graph strokes", () => {
+    render(<PossibilityField />);
+    const svg = field();
+    const energy = svg.querySelector("[data-emphasis-energy]");
+    const base = svg.querySelector('[data-layer="base"]');
+    const baseEdge = base?.querySelector(
+      "[data-edge]:not([data-direction])",
+    );
+    const emphasisEdge = svg.querySelector(
+      "[data-emphasis-edge]:not([data-emphasis-direction])",
+    );
+
+    expect(
+      energy?.compareDocumentPosition(base as Node) ??
+        Node.DOCUMENT_POSITION_PRECEDING,
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(baseEdge).toHaveAttribute("stroke", "var(--muted)");
+    expect(baseEdge).toHaveAttribute("opacity", "0.8");
+    expect(emphasisEdge).toHaveAttribute("stroke", "var(--primary)");
+    expect(emphasisEdge).toHaveAttribute("opacity", "0");
+  });
+
   it("keeps unresolved, reduced, and coarse capability states complete and static", () => {
     render(<PossibilityField />);
     const svg = field();

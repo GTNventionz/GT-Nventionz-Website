@@ -144,14 +144,31 @@ describe("Possibility Field runtime SVG tokens", () => {
   );
 
   it.each([":root", 'html[data-theme="dark"]'])(
-    "keeps the complete low-emphasis graph above 3:1 in %s",
+    "keeps base and emphasis graph strokes above 3:1 at the fully layered glow center in %s",
     (selector) => {
       const theme = declarationBlock(selector);
       const surface = customProperty(theme, "surface");
+      const ion = customProperty(theme, "ion");
       const muted = customProperty(theme, "muted");
-      const renderedStroke = compositeHex(muted, surface, 0.72);
+      const primary = customProperty(theme, "primary");
+      const baseGlowCenter = compositeHex(ion, surface, 0.26 * 0.54);
+      const fullyLayeredGlowCenter = compositeHex(
+        ion,
+        baseGlowCenter,
+        0.26 * 0.46,
+      );
+      const renderedBaseStroke = compositeHex(
+        muted,
+        fullyLayeredGlowCenter,
+        0.8,
+      );
 
-      expect(contrastRatio(renderedStroke, surface)).toBeGreaterThanOrEqual(3);
+      expect(
+        contrastRatio(renderedBaseStroke, fullyLayeredGlowCenter),
+      ).toBeGreaterThanOrEqual(3);
+      expect(
+        contrastRatio(primary, fullyLayeredGlowCenter),
+      ).toBeGreaterThanOrEqual(3);
     },
   );
 });

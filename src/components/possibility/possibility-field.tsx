@@ -573,13 +573,24 @@ export function PossibilityField() {
         rx="42"
         className="fill-surface stroke-border"
       />
-      <circle
-        cx="316"
-        cy="250"
-        r="188"
-        fill={`url(#${glowId})`}
-        opacity="0.54"
-      />
+      <g data-layer="energy" pointerEvents="none">
+        <circle
+          cx="316"
+          cy="250"
+          r="188"
+          fill={`url(#${glowId})`}
+          opacity="0.54"
+        />
+        <circle
+          data-emphasis-energy
+          cx="316"
+          cy="250"
+          r="188"
+          fill={`url(#${glowId})`}
+          opacity={showEmphasis && phaseIndex >= 1 ? 0.46 : 0}
+          style={{ transition }}
+        />
+      </g>
 
       <g data-layer="base">
         <g fill="none" strokeLinecap="round" strokeLinejoin="round">
@@ -603,7 +614,7 @@ export function PossibilityField() {
                 d={`M${sourcePoint.x} ${sourcePoint.y}L${targetPoint.x} ${targetPoint.y}`}
                 stroke={direction ? "var(--foreground)" : "var(--muted)"}
                 strokeWidth={direction ? 2.5 : 1.75}
-                opacity={direction ? 1 : 0.72}
+                opacity={direction ? 1 : 0.8}
                 markerEnd={direction ? `url(#${arrowId})` : undefined}
                 className={
                   edge.mobile === "hidden" ? "hidden sm:block" : undefined
@@ -645,16 +656,6 @@ export function PossibilityField() {
         data-emphasis-phase={showEmphasis ? phase : "none"}
         pointerEvents="none"
       >
-        <circle
-          data-emphasis-energy
-          cx="316"
-          cy="250"
-          r="188"
-          fill={`url(#${glowId})`}
-          opacity={showEmphasis && phaseIndex >= 1 ? 0.46 : 0}
-          style={{ transition }}
-        />
-
         <g fill="none" strokeLinecap="round" strokeLinejoin="round">
           {FIELD_EDGES.map((edge) => {
             const source = NODE_BY_ID.get(edge.source);
@@ -672,7 +673,7 @@ export function PossibilityField() {
                 data-emphasis-direction={edge.direction}
                 data-mobile={edge.mobile}
                 d={`M${sourcePoint.x} ${sourcePoint.y}L${targetPoint.x} ${targetPoint.y}`}
-                stroke={direction ? "var(--foreground)" : "var(--ion)"}
+                stroke={direction ? "var(--foreground)" : "var(--primary)"}
                 strokeWidth={direction ? 3.25 : 3}
                 opacity={visible ? 1 : 0}
                 className={
@@ -696,9 +697,9 @@ export function PossibilityField() {
                 cx={position.x}
                 cy={position.y}
                 r={node.radius + (visible && !node.terminal ? 1.5 : 0)}
-                fill="var(--ion)"
+                fill="var(--primary)"
                 stroke={
-                  node.terminal ? "var(--foreground)" : "var(--ion)"
+                  node.terminal ? "var(--foreground)" : "var(--primary)"
                 }
                 strokeWidth={node.terminal ? 3 : 2.5}
                 opacity={visible ? 1 : 0}

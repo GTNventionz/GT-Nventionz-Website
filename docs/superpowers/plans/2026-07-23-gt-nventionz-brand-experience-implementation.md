@@ -3512,12 +3512,18 @@ tokens such as `var(--muted)`, never Tailwind-only aliases such as
 latent seed only after all safe gates resolve. This prevents the complete
 server frame from flashing bright and then reversing to a dim latent graph.
 
-The phases change finite emphasis only. The complete base remains underneath
+Paint the base and emphasis energy circles before every graph layer so no
+translucent glow can wash out an already-rendered stroke. Model contrast at
+the fully layered gradient center in paint order, not against the plain
+surface. Base non-direction strokes use `var(--muted)` at `0.8`; opaque phase
+emphasis uses the stronger theme-aware `var(--primary)`. Both must retain at
+least 3:1 against the combined base-plus-emphasis center in both themes.
+
+The phases change finite emphasis only. The complete base remains visible
 through `latent`, `awakened`, `formed`, and `directed`; there is no blank or
 latent composition. Include SVG radius in the finite transition so emphasized
 circles do not jump in size. After `directed`, do not schedule another phase
-timer. Keep the low-emphasis base edge opacity at or above the token-backed
-3:1 graphical-contrast floor in both themes.
+timer.
 
 Attach `pointermove` directly to the SVG only while active, with
 `{ passive: true }`. Store only the latest client point and schedule at most
