@@ -13,7 +13,7 @@ const routes = [
 ] as const;
 
 const navigationLinkClasses =
-  "inline-flex min-h-11 items-center rounded-sm text-sm font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring";
+  "inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm text-sm font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring";
 
 export function SiteHeader({ initialTheme }: { initialTheme: Theme }) {
   return (

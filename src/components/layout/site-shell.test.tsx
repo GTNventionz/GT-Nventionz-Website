@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { SiteShell } from "./site-shell";
 
@@ -21,6 +21,14 @@ describe("SiteShell", () => {
     expect(screen.getByTestId("mobile-navigation-trigger")).toHaveAccessibleName(
       "Open navigation",
     );
+    expect(screen.getByRole("link", { name: "About" })).toHaveClass(
+      "min-h-11",
+      "min-w-11",
+    );
+    expect(screen.getByRole("link", { name: "Terms" })).toHaveClass(
+      "min-h-11",
+      "min-w-11",
+    );
     expect(screen.getByTestId("site-main")).toContainElement(
       screen.getByRole("heading", { name: "Page title" }),
     );
@@ -41,7 +49,11 @@ describe("SiteShell", () => {
     trigger.focus();
     await user.keyboard("[Enter]");
 
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toBeInTheDocument();
+    await waitFor(() => {
+      expect(dialog).toContainElement(document.activeElement as HTMLElement);
+    });
     expect(screen.getByRole("button", { name: "Close" })).toHaveClass(
       "min-h-11",
       "min-w-11",
@@ -51,6 +63,9 @@ describe("SiteShell", () => {
     );
 
     await user.keyboard("[Escape]");
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(trigger).toHaveFocus();
+    });
   });
 });

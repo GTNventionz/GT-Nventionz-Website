@@ -8,10 +8,15 @@ interface LogoProps {
 
 export function Logo({ className = "", preloadTheme }: LogoProps) {
   return (
-    <span className={`relative inline-block aspect-[132/101] ${className}`}>
+    <span
+      role="img"
+      aria-label="GT Nventionz"
+      className={`relative inline-block aspect-[132/101] ${className}`}
+    >
       <Image
         src="/brand/gt-nventionz-logo-light.svg"
-        alt="GT Nventionz"
+        alt=""
+        aria-hidden="true"
         fill
         preload={preloadTheme === "light"}
         sizes="132px"
