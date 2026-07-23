@@ -2,6 +2,12 @@ import { ArrowUpRight } from "lucide-react";
 import { AudienceApplyLink } from "@/components/audience/audience-apply-link";
 import { AudienceGateway } from "@/components/audience/audience-gateway";
 import { AudiencePathLink } from "@/components/audience/audience-path-link";
+import {
+  ApplicationBoundary,
+  BrandHeroHeading,
+  BrandProcessBeam,
+  BrandThesisReveal,
+} from "@/components/motion/brand-motion";
 import { PossibilityField } from "@/components/possibility/possibility-field";
 import { Button } from "@/components/ui/button";
 import { audiences } from "@/content/audiences";
@@ -41,9 +47,7 @@ export function HomeHero() {
         >
           {brand.motto}
         </p>
-        <h1 className="mt-3 min-w-0 max-w-[9ch] break-words text-[clamp(2rem,14vw,5.75rem)] font-medium leading-[0.92] tracking-[-0.055em] min-[360px]:mt-5 min-[360px]:leading-[0.88] min-[360px]:tracking-[-0.065em] xl:text-[clamp(6.5rem,8vw,8.5rem)] [@media(max-height:32rem)]:mt-1! [@media(max-height:32rem)]:text-[clamp(2rem,8vw,3.25rem)]! [@media(max-height:32rem)]:leading-[0.88]!">
-          The future needs creators.
-        </h1>
+        <BrandHeroHeading />
         <p className="mt-4 max-w-2xl text-[clamp(1rem,4vw,1.25rem)] leading-[1.55] text-muted-foreground min-[360px]:mt-6 md:mt-8 [@media(max-height:32rem)]:mt-2! [@media(max-height:32rem)]:leading-[1.4]!">
           GT Nventionz awakens people to what is possible and helps them turn
           ambitious ideas into meaningful digital reality.
@@ -100,7 +104,7 @@ export function ImaginationGap() {
       className="border-y border-border bg-surface"
     >
       <div className={`${section} grid gap-8 md:grid-cols-[minmax(0,.6fr)_minmax(0,1.4fr)] md:gap-12`}>
-        <h2 className={sectionHeading}>The Imagination Gap</h2>
+        <BrandThesisReveal />
         <div className="min-w-0 max-w-3xl [overflow-wrap:anywhere] md:pt-2">
           <p className="text-2xl font-medium leading-[1.25] tracking-[-0.025em] sm:text-4xl">
             Technological capability is advancing faster than many people’s
@@ -164,27 +168,29 @@ export function CreationProcess() {
   return (
     <section data-testid="creation-process" className={section}>
       <h2 className={sectionHeading}>The Creation Process</h2>
-      <ol className="mt-12 grid border-l border-t border-border md:mt-16 md:grid-cols-2 xl:grid-cols-5">
-        {creationProcess.map((stage) => (
-          <li
-            key={stage.id}
-            className="relative min-h-72 border-b border-r border-border bg-surface p-6 md:p-7 md:last:col-span-2 xl:last:col-span-1"
-          >
-            <p className={coordinate}>{stage.index}</p>
-            <h3 className="mt-10 [overflow-wrap:anywhere] text-3xl font-medium tracking-[-0.03em]">
-              {stage.title}
-            </h3>
-            <p className="mt-5 text-sm leading-6 text-muted-foreground">
-              {stage.description}
-            </p>
-            {stage.output ? (
-              <p data-process-output className="mt-6 text-sm font-medium">
-                {stage.output}
+      <BrandProcessBeam>
+        <ol className="grid border-l border-t border-border md:grid-cols-2 xl:grid-cols-5">
+          {creationProcess.map((stage) => (
+            <li
+              key={stage.id}
+              className="relative min-h-72 border-b border-r border-border bg-surface p-6 md:p-7 md:last:col-span-2 xl:last:col-span-1"
+            >
+              <p className={coordinate}>{stage.index}</p>
+              <h3 className="mt-10 [overflow-wrap:anywhere] text-3xl font-medium tracking-[-0.03em]">
+                {stage.title}
+              </h3>
+              <p className="mt-5 text-sm leading-6 text-muted-foreground">
+                {stage.description}
               </p>
-            ) : null}
-          </li>
-        ))}
-      </ol>
+              {stage.output ? (
+                <p data-process-output className="mt-6 text-sm font-medium">
+                  {stage.output}
+                </p>
+              ) : null}
+            </li>
+          ))}
+        </ol>
+      </BrandProcessBeam>
     </section>
   );
 }
@@ -259,7 +265,7 @@ export function FinalApplicationCta() {
       data-testid="final-application-cta"
       className="border-t border-border bg-foreground text-background"
     >
-      <div className={`${section} py-20 md:py-28`}>
+      <ApplicationBoundary className={`${section} py-20 md:py-28`}>
         <h2 className="max-w-6xl [overflow-wrap:anywhere] text-4xl font-medium leading-[1.04] tracking-[-0.045em] max-[359px]:text-3xl sm:text-6xl xl:text-7xl">
           You do not need to know every technical answer. You need a meaningful
           opportunity and the willingness to build it properly.
@@ -272,7 +278,7 @@ export function FinalApplicationCta() {
           Apply to build with us
           <ArrowIcon />
         </AudienceApplyLink>
-      </div>
+      </ApplicationBoundary>
     </section>
   );
 }

@@ -392,9 +392,13 @@ describe("HomePage", () => {
   it("keeps the five-stage layout two-column at md and five-column at xl", () => {
     renderHomepage();
 
-    expect(
-      within(screen.getByTestId("creation-process")).getByRole("list"),
-    ).toHaveClass("md:grid-cols-2", "xl:grid-cols-5");
+    const process = screen.getByTestId("creation-process");
+    const beam = within(process).getByTestId("brand-process-beam");
+    const list = within(process).getByRole("list");
+
+    expect(beam).toHaveClass("mt-12", "md:mt-16");
+    expect(list).toHaveClass("md:grid-cols-2", "xl:grid-cols-5");
+    expect(list).not.toHaveClass("mt-12", "md:mt-16");
   });
 
   it("lets the audience gateway reflow below 360 CSS pixels", () => {
