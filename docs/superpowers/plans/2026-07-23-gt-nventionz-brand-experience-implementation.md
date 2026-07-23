@@ -2888,42 +2888,92 @@ git commit -s -m "feat: add truthful narrative routes" \
 - Create: `src/components/home/homepage-sections.tsx`
 - Replace: `src/app/page.tsx`
 - Replace: `src/app/page.test.tsx`
+- Modify: `docs/superpowers/plans/2026-07-23-gt-nventionz-brand-experience-implementation.md`
 
 **Interfaces:**
 - Consumes: approved brand, audience, outcome, process, founder, and Possibility Signal content; `AudienceGateway`; `AudienceApplyLink`.
-- Produces: stable IDs `home-hero`, `possibility-field`, `hero-founder-path`, `hero-business-path`, `imagination-gap`, `audience-gateway`, `outcome-systems`, `creation-process`, `founder-accountability`, conditionally `possibility-signal`, and `final-application-cta`.
+- Produces: stable IDs `home-hero`, `possibility-field`, `hero-founder-path`, `hero-business-path`, `imagination-gap`, `audience-gateway-section`, `audience-gateway`, `outcome-systems`, `creation-process`, `founder-accountability`, conditionally `possibility-signal`, and `final-application-cta`.
 
 - [ ] **Step 1: Write the failing homepage journey test**
 
-Replace `src/app/page.test.tsx` with:
+Replace `src/app/page.test.tsx` with a comprehensive contract suite. The
+following examples are the minimum assertions; the committed suite also locks
+ordered outcome/process content, the static SVG anatomy, practical targets,
+responsive class contracts, and every nullable omission:
 
 ```tsx
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { AudiencePreferenceProvider } from "@/components/audience/audience-preference-provider";
-import HomePage from "./page";
+import { HomepageSections } from "@/components/home/homepage-sections";
+import { SiteShell } from "@/components/layout/site-shell";
+import type { PossibilitySignal } from "@/content/possibilities";
 
 describe("HomePage", () => {
-  it("moves from belief to two paths, outcomes, process, trust, and commitment", () => {
+  it("preserves approved copy, hierarchy, links, and launch omissions", () => {
     render(
       <AudiencePreferenceProvider>
-        <HomePage />
+        <HomepageSections signals={[]} />
       </AudiencePreferenceProvider>,
     );
 
-    expect(screen.getByTestId("home-hero")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "The future needs creators." })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "The Imagination Gap" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Choose Your Path" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "What We Help Create" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "The Creation Process" })).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(document.querySelector("main")).not.toBeInTheDocument();
     expect(screen.getByTestId("hero-founder-path")).toHaveAttribute("href", "/for-founders");
     expect(screen.getByTestId("hero-business-path")).toHaveAttribute("href", "/for-businesses");
-    expect(screen.getByTestId("hero-founder-path")).toHaveClass("min-h-12");
-    expect(screen.getByTestId("hero-business-path")).toHaveClass("min-h-12");
-    expect(screen.getByTestId("outcome-systems")).toHaveTextContent("AI-Enabled Innovation");
-    expect(screen.getByTestId("creation-process")).toHaveTextContent("Evolve");
     expect(screen.queryByText(/^Output:/)).not.toBeInTheDocument();
     expect(document.querySelector("[data-process-output]")).not.toBeInTheDocument();
-    expect(screen.getByTestId("founder-accountability")).toHaveTextContent("Godstime");
+    expect(document.querySelector("[data-founder-collaborator]")).not.toBeInTheDocument();
+    expect(document.querySelector("[data-founder-portrait]")).not.toBeInTheDocument();
     expect(screen.queryByTestId("possibility-signal")).not.toBeInTheDocument();
-    expect(screen.queryByText("Studio Concept")).not.toBeInTheDocument();
-    expect(screen.getByTestId("final-application-cta")).toHaveTextContent("Apply to build with us");
+    expect(screen.queryByText(/coming soon|portfolio/i)).not.toBeInTheDocument();
+  });
+
+  it("renders a nonessential static seed-to-structure-to-two-directions SVG", () => {
+    render(<AudiencePreferenceProvider><HomepageSections /></AudiencePreferenceProvider>);
+    const field = screen.getByTestId("possibility-field");
+    expect(field.tagName).toBe("svg");
+    expect(field).toHaveAttribute("data-motion", "static");
+    expect(field).toHaveAttribute("aria-hidden", "true");
+    expect(field).toHaveAttribute("focusable", "false");
+    expect(field.querySelectorAll("[data-field-node]").length).toBeGreaterThan(0);
+    expect(field.querySelectorAll("[data-field-connection]").length).toBeGreaterThan(0);
+    expect(field.querySelectorAll("[data-field-direction]")).toHaveLength(2);
+  });
+
+  it("shows only an injected verified Studio Concept", () => {
+    const verifiedConcept = {
+      slug: "directed-possibility",
+      title: "Directed Possibility",
+      status: "Studio Concept",
+      summary: "A verified exploration of one possible digital direction.",
+      relationship: "Created by GT Nventionz as a studio concept.",
+      approved: true,
+      verification: {
+        relationshipVerified: true,
+        claimsVerified: true,
+        publicationAuthorised: true,
+      },
+    } satisfies PossibilitySignal;
+
+    const { rerender } = render(
+      <AudiencePreferenceProvider>
+        <HomepageSections signals={[{ ...verifiedConcept, approved: false }]} />
+      </AudiencePreferenceProvider>,
+    );
+    expect(screen.queryByTestId("possibility-signal")).not.toBeInTheDocument();
+
+    rerender(
+      <AudiencePreferenceProvider>
+        <HomepageSections signals={[verifiedConcept]} />
+      </AudiencePreferenceProvider>,
+    );
+    expect(screen.getByTestId("possibility-signal")).toHaveTextContent("Studio Concept");
+    expect(within(screen.getByTestId("possibility-signal")).getByText("Studio Concept")).toHaveClass("text-foreground");
   });
 });
 ```
@@ -2951,6 +3001,7 @@ import { outcomes } from "@/content/outcomes";
 import {
   isPublishablePossibility,
   possibilitySignals,
+  type PossibilitySignal,
 } from "@/content/possibilities";
 import { creationProcess } from "@/content/process";
 
@@ -2958,7 +3009,7 @@ const section = "mx-auto max-w-[90rem] px-5 py-20 md:px-8 md:py-28";
 
 export function HomeHero() {
   return (
-    <section data-testid="home-hero" className={`${section} grid min-h-[calc(100svh-5rem)] items-center gap-10 lg:grid-cols-[1.05fr_.95fr]`}>
+    <section data-testid="home-hero" className={`${section} grid min-h-[calc(100svh-5rem)] grid-cols-1 items-center gap-10 xl:grid-cols-[minmax(0,1.08fr)_minmax(24rem,.92fr)]`}>
       <div className="relative z-10">
         <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">{brand.motto}</p>
         <h1 className="mt-6 max-w-5xl text-6xl font-medium leading-[.9] sm:text-7xl lg:text-[clamp(5rem,8vw,8.5rem)]">
@@ -2994,12 +3045,23 @@ export function HomeHero() {
           </Button>
         </div>
       </div>
-      <div
+      <svg
         data-testid="possibility-field"
         data-motion="static"
         aria-hidden="true"
-        className="aspect-square rounded-[2rem] border border-border bg-surface-alt/50"
-      />
+        focusable="false"
+        viewBox="0 0 640 560"
+        className="aspect-[8/7] w-full text-ion"
+      >
+        <circle data-field-seed cx="116" cy="280" r="8" className="fill-ion" />
+        <g data-field-connection className="fill-none stroke-current">
+          <path d="M116 280C164 280 178 214 226 214" />
+          <path d="M116 280C164 280 178 346 226 346" />
+        </g>
+        <circle data-field-node cx="320" cy="280" r="12" />
+        <path data-field-direction d="M414 214C470 214 488 158 548 158" />
+        <path data-field-direction d="M414 346C470 346 488 402 548 402" />
+      </svg>
     </section>
   );
 }
@@ -3007,12 +3069,14 @@ export function HomeHero() {
 export function ImaginationGap() {
   return (
     <section data-testid="imagination-gap" className={`${section} border-y border-border`}>
-      <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">The imagination gap</p>
-      <h2 className="mt-7 max-w-6xl text-4xl font-medium leading-tight sm:text-6xl">
-        Technology is expanding what people can create faster than most people can imagine their place within it.
+      <h2 className="max-w-6xl text-4xl font-medium leading-tight sm:text-6xl">
+        The Imagination Gap
       </h2>
+      <p className="mt-8 max-w-3xl text-2xl font-medium leading-9">
+        Technological capability is advancing faster than many people’s awareness of what they can create.
+      </p>
       <p className="mt-8 max-w-2xl text-lg leading-8 text-muted-foreground">
-        The answer is not more spectacle. It is inspiration that restores agency, followed by a practical path from possibility to positive impact.
+        {brand.philosophy}
       </p>
     </section>
   );
@@ -3021,8 +3085,7 @@ export function ImaginationGap() {
 export function OutcomeSystems() {
   return (
     <section data-testid="outcome-systems" className={section}>
-      <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">What we help create</p>
-      <h2 className="mt-6 max-w-4xl text-4xl font-medium sm:text-6xl">Three outcomes. One creation partner.</h2>
+      <h2 className="max-w-4xl text-4xl font-medium sm:text-6xl">What We Help Create</h2>
       <div className="mt-14 grid border-t border-border md:grid-cols-3">
         {outcomes.map((outcome) => (
           <article key={outcome.id} className="border-b border-border py-8 md:min-h-72 md:border-r md:px-7 md:last:border-r-0">
@@ -3039,9 +3102,8 @@ export function OutcomeSystems() {
 export function CreationProcess() {
   return (
     <section data-testid="creation-process" className={`${section} bg-surface`}>
-      <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">How we create</p>
-      <h2 className="mt-6 max-w-3xl text-4xl font-medium sm:text-6xl">From insight to an evolving reality.</h2>
-      <ol className="mt-14 grid gap-4 lg:grid-cols-5">
+      <h2 className="max-w-3xl text-4xl font-medium sm:text-6xl">The Creation Process</h2>
+      <ol className="mt-14 grid gap-4 md:grid-cols-2 xl:grid-cols-5">
         {creationProcess.map((stage) => (
           <li key={stage.id} className="rounded-3xl border border-border bg-background p-6">
             <p className="font-mono text-xs text-primary">{stage.index}</p>
@@ -3059,8 +3121,12 @@ export function CreationProcess() {
   );
 }
 
-export function TrustAndPossibility() {
-  const signal = possibilitySignals.find(
+export function TrustAndPossibility({
+  signals = possibilitySignals,
+}: {
+  signals?: readonly PossibilitySignal[];
+}) {
+  const signal = signals.find(
     (entry) =>
       entry.status === "Studio Concept" &&
       isPublishablePossibility(entry),
@@ -3075,15 +3141,10 @@ export function TrustAndPossibility() {
         <p className="mt-8 max-w-xl text-lg leading-8">{founder.conviction}</p>
         <p className="mt-6 text-sm leading-6 text-muted-foreground">{founder.directResponsibility}</p>
         <p className="mt-6 text-sm leading-6 text-muted-foreground">{founder.projectSelectivity}</p>
-        {founder.collaboratorSelection ? (
-          <p className="mt-6 text-sm leading-6 text-muted-foreground">
-            {founder.collaboratorSelection}
-          </p>
-        ) : null}
       </section>
       {signal ? (
         <section data-testid="possibility-signal" className="rounded-[2rem] border border-border bg-surface-alt p-8 md:p-12">
-          <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">{signal.status}</p>
+          <p className="text-xs font-medium uppercase tracking-[0.2em] text-foreground">{signal.status}</p>
           <h2 className="mt-6 text-4xl font-medium">{signal.title}</h2>
           <p className="mt-8 max-w-xl text-lg leading-8 text-muted-foreground">{signal.summary}</p>
           <p className="mt-8 text-sm font-medium">{signal.relationship}</p>
@@ -3098,7 +3159,7 @@ export function FinalApplicationCta() {
     <section data-testid="final-application-cta" className={`${section} pb-28`}>
       <div className="relative overflow-hidden rounded-[2.5rem] border border-border bg-surface p-8 md:p-16">
         <h2 className="max-w-5xl text-4xl font-medium leading-tight sm:text-6xl">
-          You do not need every technical answer. You need a meaningful opportunity and the willingness to build it properly.
+          You do not need to know every technical answer. You need a meaningful opportunity and the willingness to build it properly.
         </h2>
         <AudienceApplyLink size="xl" pill className="mt-10 min-h-11">
           Apply to build with us
@@ -3108,18 +3169,22 @@ export function FinalApplicationCta() {
   );
 }
 
-export function HomepageSections() {
+export function HomepageSections({
+  signals = possibilitySignals,
+}: {
+  signals?: readonly PossibilitySignal[];
+}) {
   return (
     <>
       <HomeHero />
       <ImaginationGap />
-      <section className={section}>
-        <p className="mb-6 text-xs font-medium uppercase tracking-[0.2em] text-primary">Choose your path</p>
+      <section data-testid="audience-gateway-section" className={section}>
+        <h2 className="mb-6 text-4xl font-medium sm:text-6xl">Choose Your Path</h2>
         <AudienceGateway />
       </section>
       <OutcomeSystems />
       <CreationProcess />
-      <TrustAndPossibility />
+      <TrustAndPossibility signals={signals} />
       <FinalApplicationCta />
     </>
   );
@@ -3136,23 +3201,36 @@ export default function HomePage() {
 }
 ```
 
-- [ ] **Step 4: Run homepage, type, lint, and build checks**
+- [ ] **Step 4: Run focused, full, type, lint, build, and browser checks**
 
 Run:
 
 ```bash
-pnpm test -- src/app/page.test.tsx
+pnpm exec vitest run src/app/page.test.tsx
+pnpm test
 pnpm typecheck
 pnpm lint
 pnpm build
 ```
 
-Expected: homepage journey test passes; all checks exit 0; the first action remains visible at common laptop and mobile viewport heights.
+Expected: the comprehensive homepage contract and full suite pass; typecheck,
+lint, and production build exit 0.
+
+Then use browser control to inspect `390x844`, `768x1024`, `1024x768`, and
+`1440x900` in Porcelain Cobalt and Midnight Cobalt. At every viewport, verify
+the first hero action is inside the initial viewport, all five homepage links
+have visible full-opacity keyboard focus, the static field has visible nodes
+and connections, and the page has no horizontal overflow. Repeat at 200% zoom
+and with reduced motion. Automated DOM tests do not satisfy this gate. If
+browser control is unavailable, record the gate as pending for the controller
+without claiming viewport, theme, focus, zoom, contrast, overflow, or
+reduced-motion acceptance.
 
 - [ ] **Step 5: Commit the motion-independent homepage**
 
 ```bash
-git add src/components/home src/app/page.tsx src/app/page.test.tsx
+git add src/components/home src/app/page.tsx src/app/page.test.tsx \
+  docs/superpowers/plans/2026-07-23-gt-nventionz-brand-experience-implementation.md
 git commit -s -m "feat: compose responsive conversion homepage" \
   -m "Commit-Message-Assisted-by: Claude (via Claude Code)"
 ```

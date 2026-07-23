@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { HomepageSections } from "@/components/home/homepage-sections";
 import { brand } from "@/content/brand";
 
 export const metadata: Metadata = {
@@ -7,9 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function HomePage() {
-  return (
-    <section>
-      <h1>The future needs creators.</h1>
-    </section>
-  );
+  return <HomepageSections />;
 }
