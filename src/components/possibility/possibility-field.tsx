@@ -382,6 +382,7 @@ export function PossibilityField() {
   const documentVisible = useDocumentVisible();
   const inView = useFieldInView(svgRef);
   const [phase, setPhase] = useState<FieldPhase>("directed");
+  const [revealComplete, setRevealComplete] = useState(false);
   const [offsets, setOffsets] = useState<Readonly<Record<string, NodeOffset>>>(
     {},
   );
@@ -438,6 +439,7 @@ export function PossibilityField() {
       remainingDelayRef.current = null;
       const next = NEXT_PHASE[currentPhase];
       phaseRef.current = next;
+      if (next === "directed") setRevealComplete(true);
       setPhase(next);
     }, delay);
 
@@ -528,8 +530,10 @@ export function PossibilityField() {
   useEffect(() => cancelFrame, [cancelFrame]);
 
   const transition = active
-    ? "opacity 360ms cubic-bezier(.16,1,.3,1), stroke-width 360ms cubic-bezier(.16,1,.3,1), fill 360ms cubic-bezier(.16,1,.3,1)"
+    ? "opacity 360ms cubic-bezier(.16,1,.3,1), stroke-width 360ms cubic-bezier(.16,1,.3,1), fill 360ms cubic-bezier(.16,1,.3,1), r 360ms cubic-bezier(.16,1,.3,1)"
     : "none";
+  const showEmphasis =
+    revealComplete || (phase !== "directed" && active);
 
   return (
     <svg
@@ -574,71 +578,138 @@ export function PossibilityField() {
         cy="250"
         r="188"
         fill={`url(#${glowId})`}
-        opacity={phaseIndex >= 1 ? 1 : 0.54}
-        style={{ transition }}
+        opacity="0.54"
       />
 
-      <g fill="none" strokeLinecap="round" strokeLinejoin="round">
-        {FIELD_EDGES.map((edge) => {
-          const source = NODE_BY_ID.get(edge.source);
-          const target = NODE_BY_ID.get(edge.target);
-          if (!source || !target) return null;
-          const sourcePoint = safeNodePosition(source, offsets);
-          const targetPoint = safeNodePosition(target, offsets);
-          const emphasized = phaseIndex >= edge.revealAt;
-          const direction = Boolean(edge.direction);
+      <g data-layer="base">
+        <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+          {FIELD_EDGES.map((edge) => {
+            const source = NODE_BY_ID.get(edge.source);
+            const target = NODE_BY_ID.get(edge.target);
+            if (!source || !target) return null;
+            const sourcePoint = safeNodePosition(source, offsets);
+            const targetPoint = safeNodePosition(target, offsets);
+            const direction = Boolean(edge.direction);
 
-          return (
-            <path
-              key={edge.id}
-              data-edge={edge.id}
-              data-complete="true"
-              data-source={edge.source}
-              data-target={edge.target}
-              data-mobile={edge.mobile}
-              data-direction={edge.direction}
-              d={`M${sourcePoint.x} ${sourcePoint.y}L${targetPoint.x} ${targetPoint.y}`}
-              stroke={
-                direction ? "var(--foreground)" : "var(--muted-foreground)"
-              }
-              strokeWidth={direction ? (emphasized ? 3 : 2.25) : emphasized ? 2.4 : 1.5}
-              opacity={direction ? 1 : emphasized ? 0.9 : 0.72}
-              markerEnd={direction ? `url(#${arrowId})` : undefined}
-              className={edge.mobile === "hidden" ? "hidden sm:block" : undefined}
-              style={{ transition }}
-            />
-          );
-        })}
+            return (
+              <path
+                key={edge.id}
+                data-edge={edge.id}
+                data-complete="true"
+                data-source={edge.source}
+                data-target={edge.target}
+                data-mobile={edge.mobile}
+                data-direction={edge.direction}
+                d={`M${sourcePoint.x} ${sourcePoint.y}L${targetPoint.x} ${targetPoint.y}`}
+                stroke={direction ? "var(--foreground)" : "var(--muted)"}
+                strokeWidth={direction ? 2.5 : 1.75}
+                opacity={direction ? 1 : 0.72}
+                markerEnd={direction ? `url(#${arrowId})` : undefined}
+                className={
+                  edge.mobile === "hidden" ? "hidden sm:block" : undefined
+                }
+              />
+            );
+          })}
+        </g>
+
+        <g>
+          {FIELD_NODES.map((node) => {
+            const position = safeNodePosition(node, offsets);
+            return (
+              <circle
+                key={node.id}
+                data-node={node.id}
+                data-node-id={node.id}
+                data-complete="true"
+                data-mobile={node.mobile}
+                data-offset-x={position.x - node.x}
+                data-offset-y={position.y - node.y}
+                cx={position.x}
+                cy={position.y}
+                r={node.radius}
+                fill="var(--background)"
+                stroke={node.terminal ? "var(--foreground)" : "var(--muted)"}
+                strokeWidth={node.terminal ? 3 : 2}
+                className={
+                  node.mobile === "hidden" ? "hidden sm:block" : undefined
+                }
+              />
+            );
+          })}
+        </g>
       </g>
 
-      <g>
-        {FIELD_NODES.map((node) => {
-          const position = safeNodePosition(node, offsets);
-          const emphasized = phaseIndex >= node.revealAt;
-          return (
-            <circle
-              key={node.id}
-              data-node={node.id}
-              data-node-id={node.id}
-              data-complete="true"
-              data-mobile={node.mobile}
-              data-offset-x={position.x - node.x}
-              data-offset-y={position.y - node.y}
-              cx={position.x}
-              cy={position.y}
-              r={node.radius + (emphasized && !node.terminal ? 1.5 : 0)}
-              fill={emphasized ? "var(--ion)" : "var(--background)"}
-              stroke={
-                node.terminal
-                  ? "var(--foreground)"
-                  : "var(--muted-foreground)"
-              }
-              strokeWidth={node.terminal ? 3 : emphasized ? 2.5 : 2}
-              className={node.mobile === "hidden" ? "hidden sm:block" : undefined}
-              style={{ transition }}
-            />
-          );
-        })}
+      <g
+        data-layer="emphasis"
+        data-emphasis-phase={showEmphasis ? phase : "none"}
+        pointerEvents="none"
+      >
+        <circle
+          data-emphasis-energy
+          cx="316"
+          cy="250"
+          r="188"
+          fill={`url(#${glowId})`}
+          opacity={showEmphasis && phaseIndex >= 1 ? 0.46 : 0}
+          style={{ transition }}
+        />
+
+        <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+          {FIELD_EDGES.map((edge) => {
+            const source = NODE_BY_ID.get(edge.source);
+            const target = NODE_BY_ID.get(edge.target);
+            if (!source || !target) return null;
+            const sourcePoint = safeNodePosition(source, offsets);
+            const targetPoint = safeNodePosition(target, offsets);
+            const visible = showEmphasis && phaseIndex >= edge.revealAt;
+            const direction = Boolean(edge.direction);
+
+            return (
+              <path
+                key={edge.id}
+                data-emphasis-edge={edge.id}
+                data-emphasis-direction={edge.direction}
+                data-mobile={edge.mobile}
+                d={`M${sourcePoint.x} ${sourcePoint.y}L${targetPoint.x} ${targetPoint.y}`}
+                stroke={direction ? "var(--foreground)" : "var(--ion)"}
+                strokeWidth={direction ? 3.25 : 3}
+                opacity={visible ? 1 : 0}
+                className={
+                  edge.mobile === "hidden" ? "hidden sm:block" : undefined
+                }
+                style={{ transition }}
+              />
+            );
+          })}
+        </g>
+
+        <g>
+          {FIELD_NODES.map((node) => {
+            const position = safeNodePosition(node, offsets);
+            const visible = showEmphasis && phaseIndex >= node.revealAt;
+            return (
+              <circle
+                key={node.id}
+                data-emphasis-node={node.id}
+                data-mobile={node.mobile}
+                cx={position.x}
+                cy={position.y}
+                r={node.radius + (visible && !node.terminal ? 1.5 : 0)}
+                fill="var(--ion)"
+                stroke={
+                  node.terminal ? "var(--foreground)" : "var(--ion)"
+                }
+                strokeWidth={node.terminal ? 3 : 2.5}
+                opacity={visible ? 1 : 0}
+                className={
+                  node.mobile === "hidden" ? "hidden sm:block" : undefined
+                }
+                style={{ transition }}
+              />
+            );
+          })}
+        </g>
       </g>
     </svg>
   );

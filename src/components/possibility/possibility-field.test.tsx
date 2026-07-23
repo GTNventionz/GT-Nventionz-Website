@@ -306,6 +306,50 @@ describe("PossibilityField", () => {
     container.remove();
   });
 
+  it("keeps the complete base visually stable while finite emphasis starts latent", () => {
+    vi.useFakeTimers();
+    render(<PossibilityField />);
+    const svg = field() as unknown as SVGSVGElement;
+    const baseEdge = svg.querySelector(
+      '[data-layer="base"] [data-edge]',
+    );
+    const emphasis = svg.querySelector('[data-layer="emphasis"]');
+    const basePresentation = {
+      opacity: baseEdge?.getAttribute("opacity"),
+      stroke: baseEdge?.getAttribute("stroke"),
+      strokeWidth: baseEdge?.getAttribute("stroke-width"),
+    };
+
+    expect(emphasis).toHaveAttribute("data-emphasis-phase", "none");
+    expect(
+      svg.querySelectorAll('[data-emphasis-node][opacity="0"]'),
+    ).toHaveLength(svg.querySelectorAll("[data-emphasis-node]").length);
+    expect(
+      svg.querySelectorAll('[data-emphasis-edge][opacity="0"]'),
+    ).toHaveLength(svg.querySelectorAll("[data-emphasis-edge]").length);
+
+    makeActive(svg);
+
+    expect(svg).toHaveAttribute("data-phase", "latent");
+    expect(emphasis).toHaveAttribute("data-emphasis-phase", "latent");
+    expect({
+      opacity: baseEdge?.getAttribute("opacity"),
+      stroke: baseEdge?.getAttribute("stroke"),
+      strokeWidth: baseEdge?.getAttribute("stroke-width"),
+    }).toEqual(basePresentation);
+    expect(
+      svg.querySelectorAll('[data-emphasis-node]:not([opacity="0"])'),
+    ).toHaveLength(1);
+    expect(
+      svg.querySelectorAll('[data-emphasis-edge]:not([opacity="0"])'),
+    ).toHaveLength(0);
+    expect(
+      svg
+        .querySelector<SVGCircleElement>('[data-emphasis-node="seed"]')
+        ?.style.transition,
+    ).toContain("r 360ms");
+  });
+
   it("keeps unresolved, reduced, and coarse capability states complete and static", () => {
     render(<PossibilityField />);
     const svg = field();
@@ -637,7 +681,7 @@ describe("PossibilityField", () => {
       expect(direction).toHaveAttribute("marker-end");
     }
     for (const edge of baseEdges) {
-      expect(edge).toHaveAttribute("stroke", "var(--muted-foreground)");
+      expect(edge).toHaveAttribute("stroke", "var(--muted)");
       expect(Number(edge.getAttribute("opacity"))).toBeGreaterThanOrEqual(0.72);
     }
   });

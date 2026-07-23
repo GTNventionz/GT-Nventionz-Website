@@ -3348,6 +3348,7 @@ git commit -s -m "fix: preserve homepage reflow at zoom" \
 - Create: `src/components/possibility/possibility-field.test.tsx`
 - Modify: `src/components/home/homepage-sections.tsx`
 - Modify: `src/app/page.test.tsx`
+- Modify: `src/app/theme-tokens.test.ts`
 
 **Interfaces:**
 - Consumes: React state/effects/refs plus live browser capability APIs:
@@ -3409,6 +3410,7 @@ it("pauses phase time offscreen and resumes with the remaining delay", () => {
 Also cover:
 
 - hydration preserves the same complete directed server element and content;
+- every raw SVG `var(--token)` resolves in both runtime theme blocks;
 - unresolved, reduced-motion, and coarse-pointer states remain complete/static;
 - live reduced-motion and fine/coarse changes update safely;
 - all four phases run once, then rest;
@@ -3503,9 +3505,17 @@ their live changes. Observe intersection and document visibility. Store the
 remaining phase delay on cleanup and resume from that delay when active work is
 allowed again.
 
-The phases change finite emphasis only. The complete graph remains underneath
-through `latent`, `awakened`, `formed`, and `directed`; there is no
-blank or latent composition. After `directed`, do not schedule another phase
+Render the composition as two synchronized layers from the same node and edge
+model. The immutable base layer is always complete and uses declared runtime
+tokens such as `var(--muted)`, never Tailwind-only aliases such as
+`var(--muted-foreground)`. The initially hidden emphasis layer begins with the
+latent seed only after all safe gates resolve. This prevents the complete
+server frame from flashing bright and then reversing to a dim latent graph.
+
+The phases change finite emphasis only. The complete base remains underneath
+through `latent`, `awakened`, `formed`, and `directed`; there is no blank or
+latent composition. Include SVG radius in the finite transition so emphasized
+circles do not jump in size. After `directed`, do not schedule another phase
 timer. Keep the low-emphasis base edge opacity at or above the token-backed
 3:1 graphical-contrast floor in both themes.
 
@@ -3539,6 +3549,7 @@ Run:
 ~~~bash
 pnpm exec vitest run \
   src/components/possibility/possibility-field.test.tsx \
+  src/app/theme-tokens.test.ts \
   src/app/page.test.tsx \
   --no-file-parallelism
 pnpm exec vitest run --no-file-parallelism
@@ -3567,6 +3578,7 @@ git add \
   src/components/possibility \
   src/components/home/homepage-sections.tsx \
   src/app/page.test.tsx \
+  src/app/theme-tokens.test.ts \
   docs/superpowers/plans/2026-07-23-gt-nventionz-brand-experience-implementation.md
 git commit -s -m "feat: add four-phase possibility field" \
   -m "Commit-Message-Assisted-by: Claude (via Claude Code)"

@@ -5,6 +5,13 @@ const stylesheet = readFileSync(
   resolve(process.cwd(), "src/app/globals.css"),
   "utf8",
 );
+const possibilityFieldSource = readFileSync(
+  resolve(
+    process.cwd(),
+    "src/components/possibility/possibility-field.tsx",
+  ),
+  "utf8",
+);
 
 function declarationBlock(selector: string): string {
   const escapedSelector = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -59,6 +66,35 @@ function contrastRatio(first: string, second: string): number {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
+function compositeHex(
+  foreground: string,
+  background: string,
+  opacity: number,
+): string {
+  const foregroundChannels = foreground
+    .replace("#", "")
+    .match(/.{2}/g)
+    ?.map((channel) => Number.parseInt(channel, 16));
+  const backgroundChannels = background
+    .replace("#", "")
+    .match(/.{2}/g)
+    ?.map((channel) => Number.parseInt(channel, 16));
+
+  if (!foregroundChannels || !backgroundChannels) {
+    throw new Error("Expected six-digit foreground and background colours");
+  }
+
+  return `#${foregroundChannels
+    .map((channel, index) =>
+      Math.round(
+        channel * opacity + backgroundChannels[index] * (1 - opacity),
+      )
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`;
+}
+
 describe("Ion action theme tokens", () => {
   it("exports named Tailwind colours for the action foreground and hover state", () => {
     const theme = declarationBlock("@theme inline");
@@ -84,6 +120,38 @@ describe("Ion action theme tokens", () => {
       expect(
         contrastRatio(customProperty(theme, "ion-hover"), foreground),
       ).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+});
+
+describe("Possibility Field runtime SVG tokens", () => {
+  it.each([":root", 'html[data-theme="dark"]'])(
+    "declares every raw CSS custom property referenced by SVG presentation values in %s",
+    (selector) => {
+      const theme = declarationBlock(selector);
+      const referencedTokens = [
+        ...possibilityFieldSource.matchAll(/var\(--([a-z-]+)\)/g),
+      ].map((match) => match[1]);
+
+      expect(referencedTokens.length).toBeGreaterThan(0);
+      for (const token of new Set(referencedTokens)) {
+        expect(
+          customProperty(theme, token),
+          `var(--${token}) must resolve in ${selector}`,
+        ).toMatch(/^#[\da-f]{6}$/i);
+      }
+    },
+  );
+
+  it.each([":root", 'html[data-theme="dark"]'])(
+    "keeps the complete low-emphasis graph above 3:1 in %s",
+    (selector) => {
+      const theme = declarationBlock(selector);
+      const surface = customProperty(theme, "surface");
+      const muted = customProperty(theme, "muted");
+      const renderedStroke = compositeHex(muted, surface, 0.72);
+
+      expect(contrastRatio(renderedStroke, surface)).toBeGreaterThanOrEqual(3);
     },
   );
 });
