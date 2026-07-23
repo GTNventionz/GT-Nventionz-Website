@@ -2298,7 +2298,31 @@ git commit -s -m "feat: persist founder and business pathways" \
 
 ### Task 6: Implement every server-rendered narrative route and the gated Possibilities route
 
+The route truthfulness and accessibility correction is binding for this task:
+
+- `SiteShell` owns the only `<main>` landmark. The Task 6 homepage placeholder
+  remains a non-main section with its approved H1.
+- Route H1s are the two approved audience headlines, `How We Create`,
+  `About GT Nventionz`, and the three supporting route names.
+- Founder and business routes render only their approved message, complete
+  capability list, and an `Apply to build with us` CTA with an explicit
+  audience query.
+- Process and About routes render only exact content contract fields. Null
+  outputs, collaborator selection, and portrait fields render nothing.
+- Each legal page uses only its own approved flag and non-blank body. The
+  aggregate legal gate remains a separate production launch check. A blocked
+  page says only `This content is not approved for publication.`
+- The default Possibilities route calls `notFound()`. Its pure view accepts
+  injected verified signals for isolated rendering tests.
+- Every route exports truthful page-specific metadata and remains a synchronous
+  Server Component. Supporting route descriptions are
+  `Application-data processing, retention, and contact rights.`,
+  `Website and engagement boundaries.`, and
+  `Accessibility intent and feedback route.`
+
 **Files:**
+- Modify: `src/app/page.tsx`
+- Modify: `src/app/page.test.tsx`
 - Create: `src/components/shared/editorial-page.tsx`
 - Create: `src/components/shared/legal-review-page.tsx`
 - Create: `src/app/for-founders/page.tsx`
@@ -2324,20 +2348,31 @@ Create `src/app/static-routes.test.tsx`:
 import { render, screen } from "@testing-library/react";
 import { vi } from "vitest";
 import { AudiencePreferenceProvider } from "@/components/audience/audience-preference-provider";
+import { SiteShell } from "@/components/layout/site-shell";
+import { LegalReviewPage } from "@/components/shared/legal-review-page";
+import { audiences } from "@/content/audiences";
+import { hasApprovedLegalContent } from "@/content/legal";
+import type { PossibilitySignal } from "@/content/possibilities";
 import AboutPage from "./about/page";
 import AccessibilityPage from "./accessibility/page";
 import ForBusinessesPage from "./for-businesses/page";
 import ForFoundersPage from "./for-founders/page";
 import HowWeCreatePage from "./how-we-create/page";
-import PossibilitiesPage from "./possibilities/page";
+import NotFound from "./not-found";
+import PossibilitiesPage, { PossibilitiesView } from "./possibilities/page";
 import PrivacyPage from "./privacy/page";
 import TermsPage from "./terms/page";
 
-const navigation = vi.hoisted(() => ({
-  notFound: vi.fn(() => {
-    throw new Error("NEXT_NOT_FOUND");
-  }),
-}));
+const navigation = vi.hoisted(() => {
+  const sentinel = { kind: "local-not-found-sentinel" };
+
+  return {
+    sentinel,
+    notFound: vi.fn((): never => {
+      throw sentinel;
+    }),
+  };
+});
 
 vi.mock("next/navigation", () => ({ notFound: navigation.notFound }));
 
@@ -2345,28 +2380,72 @@ function renderRoute(route: React.ReactNode) {
   return render(<AudiencePreferenceProvider>{route}</AudiencePreferenceProvider>);
 }
 
+const verifiedPossibility = (slug: string): PossibilitySignal => ({
+  slug,
+  title: `Verified ${slug}`,
+  status: "Studio Concept",
+  summary: `Verified summary for ${slug}.`,
+  relationship: "Created by GT Nventionz.",
+  approved: true,
+  verification: {
+    relationshipVerified: true,
+    claimsVerified: true,
+    publicationAuthorised: true,
+  },
+});
+
 describe("narrative routes", () => {
   afterEach(() => {
     navigation.notFound.mockClear();
   });
 
   it.each([
-    [<ForFoundersPage />, "Build the product your idea deserves."],
-    [<ForBusinessesPage />, "Make your business a stronger digital reality."],
-    [<HowWeCreatePage />, "From possibility to meaningful reality."],
-    [<AboutPage />, "Technology should make more people capable."],
+    [<ForFoundersPage />, audiences.founder.headline],
+    [<ForBusinessesPage />, audiences.business.headline],
+    [<HowWeCreatePage />, "How We Create"],
+    [<AboutPage />, "About GT Nventionz"],
     [<PrivacyPage />, "Privacy"],
     [<TermsPage />, "Terms"],
     [<AccessibilityPage />, "Accessibility"],
-  ])("renders one clear page heading", (page, heading) => {
+  ])("renders exactly one approved page heading", (page, heading) => {
     renderRoute(page);
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     expect(screen.getByRole("heading", { level: 1, name: heading })).toBeInTheDocument();
   });
 
-  it("keeps the empty Possibilities launch state inaccessible", () => {
-    expect(() => renderRoute(<PossibilitiesPage />)).toThrow("NEXT_NOT_FOUND");
+  it("keeps SiteShell as the only main landmark", () => {
+    render(<SiteShell initialTheme="light"><ForFoundersPage /></SiteShell>);
+    expect(screen.getAllByRole("main")).toHaveLength(1);
+  });
+
+  it.each([
+    [<ForFoundersPage />, "/apply?audience=founder"],
+    [<ForBusinessesPage />, "/apply?audience=business"],
+  ])("renders the exact path-specific CTA", (page, href) => {
+    renderRoute(page);
+    expect(screen.getByRole("link", { name: "Apply to build with us" }))
+      .toHaveAttribute("href", href);
+  });
+
+  it("uses framework notFound control flow for the closed default route", () => {
+    let thrown: unknown;
+    try {
+      PossibilitiesPage();
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toBe(navigation.sentinel);
     expect(navigation.notFound).toHaveBeenCalledOnce();
-    expect(screen.queryByText("Possibility Signals")).not.toBeInTheDocument();
+  });
+
+  it("renders the pure view from two injected verified fixtures", () => {
+    render(
+      <PossibilitiesView
+        signals={[verifiedPossibility("one"), verifiedPossibility("two")]}
+      />,
+    );
+    expect(screen.getByRole("heading", { level: 1, name: "Possibilities" }))
+      .toBeInTheDocument();
   });
 
   it("omits both output elements and labels for null process outputs", () => {
@@ -2379,18 +2458,37 @@ describe("narrative routes", () => {
     [<PrivacyPage />, "Privacy"],
     [<TermsPage />, "Terms"],
     [<AccessibilityPage />, "Accessibility"],
-  ])("renders only the approved neutral review notice for %s", (page, heading) => {
+  ])("renders only the factual blocked status for %s", (page, heading) => {
     renderRoute(page);
     expect(screen.getByRole("heading", { level: 1, name: heading })).toBeInTheDocument();
-    expect(screen.getByText("This page is under review and is not approved for production launch.")).toBeInTheDocument();
+    expect(screen.getByText("This content is not approved for publication.")).toBeInTheDocument();
     expect(screen.queryByText(/controller|processor|jurisdiction|feedback contact/i)).not.toBeInTheDocument();
   });
+
+  it("publishes one independently approved legal page without the aggregate gate", () => {
+    expect(hasApprovedLegalContent()).toBe(false);
+    render(
+      <LegalReviewPage
+        title="Privacy"
+        page={{ approved: true, body: "Approved privacy body." }}
+      />,
+    );
+    expect(screen.getByText("Approved privacy body.")).toBeInTheDocument();
+  });
+
+  it("gives the branded not-found boundary exactly one H1", () => {
+    render(<NotFound />);
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+  });
+
+  // Also assert every route metadata export, article root, approved capability
+  // list, founder nullable-field omission, and synchronous component result.
 });
 ```
 
 - [ ] **Step 2: Run the route tests and verify the route modules are absent**
 
-Run: `pnpm test -- src/app/static-routes.test.tsx`
+Run: `pnpm exec vitest run src/app/static-routes.test.tsx src/app/page.test.tsx`
 
 Expected: FAIL because the narrative route files do not exist.
 
@@ -2402,10 +2500,10 @@ Create `src/components/shared/editorial-page.tsx`:
 import type { ReactNode } from "react";
 
 interface EditorialPageProps {
-  eyebrow: string;
+  eyebrow?: string;
   title: string;
-  introduction: string;
-  children: ReactNode;
+  introduction?: string;
+  children?: ReactNode;
 }
 
 export function EditorialPage({
@@ -2417,15 +2515,19 @@ export function EditorialPage({
   return (
     <article className="relative mx-auto max-w-[90rem] px-5 py-20 md:px-8 md:py-28">
       <header className="max-w-4xl">
-        <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">{eyebrow}</p>
+        {eyebrow ? (
+          <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">{eyebrow}</p>
+        ) : null}
         <h1 className="mt-6 text-5xl font-medium leading-[0.96] sm:text-6xl lg:text-8xl">
           {title}
         </h1>
-        <p className="mt-8 max-w-2xl text-lg leading-8 text-muted-foreground md:text-xl">
-          {introduction}
-        </p>
+        {introduction ? (
+          <p className="mt-8 max-w-2xl text-lg leading-8 text-muted-foreground md:text-xl">
+            {introduction}
+          </p>
+        ) : null}
       </header>
-      <div className="mt-20 grid gap-8">{children}</div>
+      {children ? <div className="mt-20 grid gap-8">{children}</div> : null}
     </article>
   );
 }
@@ -2454,7 +2556,7 @@ Create `src/app/for-founders/page.tsx`:
 
 ```tsx
 import { AudienceApplyLink } from "@/components/audience/audience-apply-link";
-import { EditorialPage, EditorialSection } from "@/components/shared/editorial-page";
+import { EditorialPage } from "@/components/shared/editorial-page";
 import { audiences } from "@/content/audiences";
 
 export default function ForFoundersPage() {
@@ -2463,27 +2565,19 @@ export default function ForFoundersPage() {
   return (
     <EditorialPage
       eyebrow={content.eyebrow}
-      title="Build the product your idea deserves."
+      title={content.headline}
       introduction={content.message}
     >
-      <EditorialSection title="Where we begin">
-        <p>
-          You do not need a finished brief or every technical answer. You need a meaningful
-          opportunity, evidence worth examining, and the willingness to make deliberate choices.
-        </p>
-      </EditorialSection>
-      <EditorialSection title="What we do together">
-        <ul className="grid gap-3">
-          {content.needs.map((need) => <li key={need}>{need}</li>)}
-        </ul>
-      </EditorialSection>
+      <ul className="grid gap-3">
+        {content.needs.map((need) => <li key={need}>{need}</li>)}
+      </ul>
       <AudienceApplyLink
         audience="founder"
         className="min-h-11 w-fit"
         size="xl"
         pill
       >
-        Apply with an idea
+        Apply to build with us
       </AudienceApplyLink>
     </EditorialPage>
   );
@@ -2494,7 +2588,7 @@ Create `src/app/for-businesses/page.tsx`:
 
 ```tsx
 import { AudienceApplyLink } from "@/components/audience/audience-apply-link";
-import { EditorialPage, EditorialSection } from "@/components/shared/editorial-page";
+import { EditorialPage } from "@/components/shared/editorial-page";
 import { audiences } from "@/content/audiences";
 
 export default function ForBusinessesPage() {
@@ -2503,27 +2597,19 @@ export default function ForBusinessesPage() {
   return (
     <EditorialPage
       eyebrow={content.eyebrow}
-      title="Make your business a stronger digital reality."
+      title={content.headline}
       introduction={content.message}
     >
-      <EditorialSection title="Where we begin">
-        <p>
-          We start with the business you have, the customers you serve, and the processes that
-          create or obstruct value. Technology follows the opportunity rather than leading it.
-        </p>
-      </EditorialSection>
-      <EditorialSection title="What we do together">
-        <ul className="grid gap-3">
-          {content.needs.map((need) => <li key={need}>{need}</li>)}
-        </ul>
-      </EditorialSection>
+      <ul className="grid gap-3">
+        {content.needs.map((need) => <li key={need}>{need}</li>)}
+      </ul>
       <AudienceApplyLink
         audience="business"
         className="min-h-11 w-fit"
         size="xl"
         pill
       >
-        Apply with a business
+        Apply to build with us
       </AudienceApplyLink>
     </EditorialPage>
   );
@@ -2541,16 +2627,14 @@ import { creationProcess } from "@/content/process";
 export default function HowWeCreatePage() {
   return (
     <EditorialPage
-      eyebrow="How we create"
-      title="From possibility to meaningful reality."
-      introduction="One end-to-end partnership, five deliberate stages, and a decision gate before unnecessary complexity is allowed to grow."
+      title="How We Create"
     >
       {creationProcess.map((stage) => (
         <EditorialSection key={stage.id} title={`${stage.index} · ${stage.title}`}>
           <p>{stage.description}</p>
           {stage.output ? (
             <p data-process-output className="font-medium text-foreground">
-              Output: {stage.output}
+              {stage.output}
             </p>
           ) : null}
         </EditorialSection>
@@ -2563,6 +2647,7 @@ export default function HowWeCreatePage() {
 Create `src/app/about/page.tsx`:
 
 ```tsx
+import Image from "next/image";
 import { EditorialPage, EditorialSection } from "@/components/shared/editorial-page";
 import { brand } from "@/content/brand";
 import { founder } from "@/content/founder";
@@ -2570,20 +2655,18 @@ import { founder } from "@/content/founder";
 export default function AboutPage() {
   return (
     <EditorialPage
-      eyebrow="About GT Nventionz"
-      title="Technology should make more people capable."
+      title="About GT Nventionz"
       introduction={brand.purpose}
     >
-      <EditorialSection title="The conviction">
-        <p>{brand.philosophy}</p>
-        <p>{brand.vision}</p>
-      </EditorialSection>
       <EditorialSection title={`${founder.name}, ${founder.role}`}>
         <p>{founder.conviction}</p>
         <p>{founder.directResponsibility}</p>
         <p>{founder.projectSelectivity}</p>
         {founder.collaboratorSelection ? (
           <p>{founder.collaboratorSelection}</p>
+        ) : null}
+        {founder.portrait ? (
+          <Image src={founder.portrait} alt={founder.name} fill />
         ) : null}
       </EditorialSection>
     </EditorialPage>
@@ -2596,43 +2679,48 @@ export default function AboutPage() {
 Create `src/components/shared/legal-review-page.tsx`:
 
 ```tsx
+import type { LegalPage } from "@/content/legal";
 import { EditorialPage } from "./editorial-page";
-import {
-  hasApprovedLegalContent,
-  type LegalPage,
-} from "@/content/legal";
 
-const APPROVED_REVIEW_PENDING_NOTICE = {
-  approved: true,
-  body: "This page is under review and is not approved for production launch.",
-} as const;
+const BLOCKED_STATUS = "This content is not approved for publication.";
+const ENGAGEMENT_BOUNDARY =
+  "A submission is an application for review, not an implied commitment, quote, or guaranteed engagement.";
+
+function isReviewedFact(value: string | null): value is string {
+  return typeof value === "string" && value.trim().length > 0;
+}
 
 export function LegalReviewPage({
   title,
   page,
+  facts = [],
+  includeEngagementBoundary = false,
 }: {
   title: "Privacy" | "Terms" | "Accessibility";
   page: LegalPage;
+  facts?: readonly (string | null)[];
+  includeEngagementBoundary?: boolean;
 }) {
-  const body =
-    hasApprovedLegalContent() && page.approved && page.body?.trim()
-      ? page.body
-      : APPROVED_REVIEW_PENDING_NOTICE.approved
-        ? APPROVED_REVIEW_PENDING_NOTICE.body
-        : null;
+  const body = page.approved && page.body?.trim() ? page.body : null;
 
   return (
-    <EditorialPage eyebrow="Information" title={title} introduction={body ?? ""}>
-      {null}
+    <EditorialPage title={title} introduction={body ?? BLOCKED_STATUS}>
+      {body ? (
+        <>
+          {facts.filter(isReviewedFact).map((fact) => <p key={fact}>{fact}</p>)}
+          {includeEngagementBoundary ? <p>{ENGAGEMENT_BOUNDARY}</p> : null}
+        </>
+      ) : null}
     </EditorialPage>
   );
 }
 ```
 
-The neutral fallback is the only approved blocked-state copy. Do not add
+The factual fallback is the only approved blocked-state copy. Do not add
 application-processing, legal, controller, jurisdiction, rights, or
 accessibility claims before the corresponding page record and complete legal
-contract are independently approved.
+contract are independently approved. Do not call `hasApprovedLegalContent()`
+from this view; that function remains the aggregate production gate.
 
 Create `src/app/privacy/page.tsx`:
 
@@ -2641,7 +2729,21 @@ import { LegalReviewPage } from "@/components/shared/legal-review-page";
 import { legalContent } from "@/content/legal";
 
 export default function PrivacyPage() {
-  return <LegalReviewPage title="Privacy" page={legalContent.privacyNotice} />;
+  return (
+    <LegalReviewPage
+      title="Privacy"
+      page={legalContent.privacyNotice}
+      facts={[
+        legalContent.controllerName,
+        legalContent.controllerContact,
+        legalContent.lawfulBasis,
+        ...legalContent.processors,
+        legalContent.retentionPeriod,
+        legalContent.rightsContact,
+        legalContent.reviewedAt,
+      ]}
+    />
+  );
 }
 ```
 
@@ -2652,7 +2754,14 @@ import { LegalReviewPage } from "@/components/shared/legal-review-page";
 import { legalContent } from "@/content/legal";
 
 export default function TermsPage() {
-  return <LegalReviewPage title="Terms" page={legalContent.terms} />;
+  return (
+    <LegalReviewPage
+      title="Terms"
+      page={legalContent.terms}
+      facts={[legalContent.reviewedAt]}
+      includeEngagementBoundary
+    />
+  );
 }
 ```
 
@@ -2667,6 +2776,7 @@ export default function AccessibilityPage() {
     <LegalReviewPage
       title="Accessibility"
       page={legalContent.accessibilityStatement}
+      facts={[legalContent.accessibilityContact, legalContent.reviewedAt]}
     />
   );
 }
@@ -2680,18 +2790,15 @@ import { Button } from "@/components/ui/button";
 
 export default function NotFound() {
   return (
-    <section className="mx-auto flex min-h-[70vh] max-w-[90rem] flex-col justify-center px-5 py-20 md:px-8">
-      <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">404 · Unformed</p>
+    <article className="mx-auto flex min-h-[70vh] max-w-[90rem] flex-col justify-center px-5 py-20 md:px-8">
+      <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">404</p>
       <h1 className="mt-5 max-w-4xl text-5xl font-medium sm:text-7xl">
-        This possibility has not taken form.
+        Page not found
       </h1>
-      <p className="mt-6 max-w-xl text-lg text-muted-foreground">
-        Return to the shared world or choose a path built for where you are now.
-      </p>
       <Button asChild size="xl" pill className="mt-9 min-h-11 w-fit">
         <Link href="/">Return home</Link>
       </Button>
-    </section>
+    </article>
   );
 }
 ```
@@ -2707,19 +2814,18 @@ import {
   canPublishPossibilities,
   isPublishablePossibility,
   possibilitySignals,
+  type PossibilitySignal,
 } from "@/content/possibilities";
 
-export default function PossibilitiesPage() {
-  if (!canPublishPossibilities()) notFound();
-
+export function PossibilitiesView({
+  signals,
+}: {
+  signals: readonly PossibilitySignal[];
+}) {
   return (
-    <EditorialPage
-      eyebrow="Possibility Signals"
-      title="Evidence of what may become possible."
-      introduction="Every entry is labelled by its real relationship and current state."
-    >
+    <EditorialPage title="Possibilities">
       <div className="grid gap-5 md:grid-cols-2">
-        {possibilitySignals.filter(isPublishablePossibility).map((signal) => (
+        {signals.map((signal) => (
           <article key={signal.slug} className="rounded-3xl border border-border bg-surface p-7">
             <p className="text-xs font-medium uppercase tracking-[0.18em] text-primary">
               {signal.status}
@@ -2733,6 +2839,18 @@ export default function PossibilitiesPage() {
     </EditorialPage>
   );
 }
+
+export default function PossibilitiesPage() {
+  if (!canPublishPossibilities()) {
+    notFound();
+  }
+
+  return (
+    <PossibilitiesView
+      signals={possibilitySignals.filter(isPublishablePossibility)}
+    />
+  );
+}
 ```
 
 - [ ] **Step 8: Run route tests, build, and check that `/possibilities` is omitted from navigation**
@@ -2740,7 +2858,8 @@ export default function PossibilitiesPage() {
 Run:
 
 ```bash
-pnpm test -- src/app/static-routes.test.tsx src/content/site.test.ts
+pnpm exec vitest run src/app/page.test.tsx src/app/static-routes.test.tsx src/content/site.test.ts
+pnpm test
 pnpm typecheck
 pnpm lint
 pnpm build
@@ -2749,16 +2868,17 @@ pnpm build
 Expected: the narrative headings pass; a null process output renders neither an
 element nor an `Output:` label; the default Possibilities route calls
 `notFound()` and renders no Possibilities content; each legal route renders only
-the approved neutral review notice; the route list excludes `/possibilities`;
+the exact factual blocked status; the route list excludes `/possibilities`;
 and the build lists the server-rendered narrative routes plus the not-found
-boundary. Because the root reads the explicit theme cookie, these routes are
+boundary. Every route also exports page-specific metadata. Because the root
+reads the explicit theme cookie, these routes are
 dynamically rendered rather than prerendered.
 
 - [ ] **Step 9: Commit the complete narrative route set**
 
 ```bash
-git add src/app src/components/shared
-git commit -s -m "feat: add founder-led narrative website routes" \
+git add docs/superpowers/plans/2026-07-23-gt-nventionz-brand-experience-implementation.md src/app src/components/shared
+git commit -s -m "feat: add truthful narrative routes" \
   -m "Commit-Message-Assisted-by: Claude (via Claude Code)"
 ```
 
