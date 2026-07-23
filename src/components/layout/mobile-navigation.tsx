@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { Menu } from "lucide-react";
+import { AudiencePathLink } from "@/components/audience/audience-path-link";
+import { useAudiencePreference } from "@/components/audience/audience-preference-provider";
 import { Button } from "@/components/ui/button";
 import { primaryRoutes } from "@/content/site";
 import {
@@ -19,6 +21,8 @@ const navigationLinkClasses =
   "min-h-11 border-b border-border py-3 text-xl font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring";
 
 export function MobileNavigation() {
+  const { applyHref } = useAudiencePreference();
+
   return (
     <Sheet>
       <SheetTrigger asChild>
@@ -43,17 +47,27 @@ export function MobileNavigation() {
               .filter((route) => route.href !== "/apply")
               .map((route) => (
                 <SheetClose asChild key={route.href}>
-                  <Link
-                    href={route.href}
-                    className={navigationLinkClasses}
-                  >
-                    {route.label}
-                  </Link>
+                  {route.audience ? (
+                    <AudiencePathLink
+                      audience={route.audience}
+                      href={route.href}
+                      className={navigationLinkClasses}
+                    >
+                      {route.label}
+                    </AudiencePathLink>
+                  ) : (
+                    <Link
+                      href={route.href}
+                      className={navigationLinkClasses}
+                    >
+                      {route.label}
+                    </Link>
+                  )}
                 </SheetClose>
               ))}
             <SheetClose asChild>
               <Button asChild size="xl" pill className="mt-4 min-h-11">
-                <Link href="/apply">Apply to build with us</Link>
+                <Link href={applyHref}>Apply to build with us</Link>
               </Button>
             </SheetClose>
           </nav>

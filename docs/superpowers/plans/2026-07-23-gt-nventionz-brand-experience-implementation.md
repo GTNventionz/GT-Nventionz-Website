@@ -1776,26 +1776,48 @@ git commit -s -m "feat: add verified brand content contracts" \
 - Create: `src/components/audience/audience-path-link.tsx`
 - Create: `src/components/audience/audience-apply-link.tsx`
 - Create: `src/components/audience/audience-gateway.tsx`
+- Create: `src/components/audience/audience-gateway.test.tsx`
+- Modify: `src/content/site.ts`
+- Modify: `src/content/site.test.ts`
 - Modify: `src/components/layout/site-shell.tsx`
+- Modify: `src/components/layout/site-shell.test.tsx`
 - Modify: `src/components/layout/site-header.tsx`
 - Modify: `src/components/layout/mobile-navigation.tsx`
 
 **Interfaces:**
 - Consumes: Shark `Button`, Next `Link`, and the founder/business content model.
-- Produces: `AUDIENCE_PATHS`, `AudiencePath`, `isAudiencePath(value)`, `applicationHref(audience)`, session key `gt-audience-path`, `AudiencePreferenceProvider`, `useAudiencePreference()`, `AudiencePathLink`, `AudienceApplyLink`, and `AudienceGateway`.
+- Produces: `AUDIENCE_PATHS`, `AudiencePath`, `AUDIENCE_SESSION_KEY`, `isAudiencePath(value)`, `applicationHref(audience)`, `AudiencePreferenceProvider`, `useAudiencePreference()`, `AudiencePathLink`, `AudienceApplyLink`, and `AudienceGateway`.
+
+`sessionStorage` is an optional same-tab cache, not a conversion dependency.
+Every render starts with the generic `/apply` destination and restores a valid
+stored path in `useEffect`. A direct URL visit does not infer a path from the
+route, operating system, referrer, or page copy. Task 6 page CTAs pass an
+explicit path. The future `/apply` route may read a query value only after
+validating it with `isAudiencePath`, and must treat the result as a UX hint.
 
 - [ ] **Step 1: Write failing audience URL and session-state tests**
 
 Create `src/lib/audience.test.ts`:
 
 ```ts
-import { applicationHref, isAudiencePath } from "./audience";
+import {
+  applicationHref,
+  AUDIENCE_PATHS,
+  AUDIENCE_SESSION_KEY,
+  isAudiencePath,
+} from "./audience";
 
 describe("audience contract", () => {
-  it("recognises only supported paths", () => {
+  it("recognises only the two supported paths", () => {
+    expect(AUDIENCE_PATHS).toEqual(["founder", "business"]);
     expect(isAudiencePath("founder")).toBe(true);
     expect(isAudiencePath("business")).toBe(true);
     expect(isAudiencePath("visitor")).toBe(false);
+    expect(isAudiencePath(null)).toBe(false);
+  });
+
+  it("exports the audience session key", () => {
+    expect(AUDIENCE_SESSION_KEY).toBe("gt-audience-path");
   });
 
   it("creates path-aware application URLs without inventing a default", () => {
@@ -1809,14 +1831,19 @@ describe("audience contract", () => {
 Create `src/components/audience/audience-preference-provider.test.tsx`:
 
 ```tsx
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { vi } from "vitest";
+import { AUDIENCE_SESSION_KEY } from "@/lib/audience";
 import { AudienceApplyLink } from "./audience-apply-link";
 import { AudiencePathLink } from "./audience-path-link";
-import { AudiencePreferenceProvider } from "./audience-preference-provider";
+import {
+  AudiencePreferenceProvider,
+  useAudiencePreference,
+} from "./audience-preference-provider";
 
 describe("AudiencePreferenceProvider", () => {
-  it("records a choice for the session and updates application links", async () => {
+  it("records a choice and updates shared application links", async () => {
     const user = userEvent.setup();
     render(
       <AudiencePreferenceProvider>
@@ -1830,7 +1857,7 @@ describe("AudiencePreferenceProvider", () => {
 
     expect(screen.getByRole("link", { name: "Apply" })).toHaveAttribute("href", "/apply");
     await user.click(screen.getByRole("link", { name: "I have an idea" }));
-    expect(window.sessionStorage.getItem("gt-audience-path")).toBe("founder");
+    expect(window.sessionStorage.getItem(AUDIENCE_SESSION_KEY)).toBe("founder");
     expect(screen.getByRole("link", { name: "Apply" })).toHaveAttribute(
       "href",
       "/apply?audience=founder",
@@ -1840,14 +1867,132 @@ describe("AudiencePreferenceProvider", () => {
       "/apply?audience=business",
     );
   });
+
+  it("restores a pre-seeded choice after the generic initial render", async () => {
+    const observedHrefs: string[] = [];
+    window.sessionStorage.setItem(AUDIENCE_SESSION_KEY, "business");
+
+    function Probe() {
+      const { applyHref } = useAudiencePreference();
+      observedHrefs.push(applyHref);
+      return <span>{applyHref}</span>;
+    }
+
+    render(
+      <AudiencePreferenceProvider>
+        <Probe />
+      </AudiencePreferenceProvider>,
+    );
+
+    expect(observedHrefs[0]).toBe("/apply");
+    await waitFor(() => {
+      expect(screen.getByText("/apply?audience=business")).toBeInTheDocument();
+    });
+  });
+
+  it("updates React state when session storage writes throw", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("Storage blocked", "SecurityError");
+    });
+    render(
+      <AudiencePreferenceProvider>
+        <AudiencePathLink audience="founder" href="/for-founders">
+          I have an idea
+        </AudiencePathLink>
+        <AudienceApplyLink>Apply</AudienceApplyLink>
+      </AudiencePreferenceProvider>,
+    );
+
+    await user.click(screen.getByRole("link", { name: "I have an idea" }));
+    expect(screen.getByRole("link", { name: "Apply" })).toHaveAttribute(
+      "href",
+      "/apply?audience=founder",
+    );
+  });
+
+  it("keeps the generic path when session storage reads throw", () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new DOMException("Storage blocked", "SecurityError");
+    });
+    render(
+      <AudiencePreferenceProvider>
+        <AudienceApplyLink>Apply</AudienceApplyLink>
+      </AudiencePreferenceProvider>,
+    );
+
+    expect(screen.getByRole("link", { name: "Apply" })).toHaveAttribute(
+      "href",
+      "/apply",
+    );
+  });
+
+  it("preserves caller cancellation for path and explicit Apply links", async () => {
+    const user = userEvent.setup();
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+    render(
+      <AudiencePreferenceProvider>
+        <AudiencePathLink
+          audience="founder"
+          href="/for-founders"
+          onClick={(event) => event.preventDefault()}
+        >
+          I have an idea
+        </AudiencePathLink>
+        <AudienceApplyLink>Apply</AudienceApplyLink>
+        <AudienceApplyLink
+          audience="business"
+          onClick={(event) => event.preventDefault()}
+        >
+          Apply as business
+        </AudienceApplyLink>
+      </AudiencePreferenceProvider>,
+    );
+
+    expect(
+      screen.getByRole("link", { name: "Apply as business" }),
+    ).toHaveAttribute("href", "/apply?audience=business");
+    await user.click(screen.getByRole("link", { name: "I have an idea" }));
+    await user.click(
+      screen.getByRole("link", { name: "Apply as business" }),
+    );
+
+    expect(setItem).not.toHaveBeenCalled();
+    expect(screen.getByRole("link", { name: "Apply" })).toHaveAttribute(
+      "href",
+      "/apply",
+    );
+  });
+
+  it("persists a non-cancelled explicit application choice", async () => {
+    const user = userEvent.setup();
+    render(
+      <AudiencePreferenceProvider>
+        <AudienceApplyLink>Apply</AudienceApplyLink>
+        <AudienceApplyLink audience="business">
+          Apply as business
+        </AudienceApplyLink>
+      </AudiencePreferenceProvider>,
+    );
+
+    await user.click(
+      screen.getByRole("link", { name: "Apply as business" }),
+    );
+    expect(window.sessionStorage.getItem(AUDIENCE_SESSION_KEY)).toBe("business");
+    expect(screen.getByRole("link", { name: "Apply" })).toHaveAttribute(
+      "href",
+      "/apply?audience=business",
+    );
+  });
 });
 ```
 
 - [ ] **Step 2: Run tests and verify the audience contract is absent**
 
-Run: `pnpm test -- src/lib/audience.test.ts src/components/audience/audience-preference-provider.test.tsx`
+Run: `pnpm test -- src/lib/audience.test.ts src/components/audience/audience-preference-provider.test.tsx src/components/audience/audience-gateway.test.tsx src/content/site.test.ts src/components/layout/site-shell.test.tsx`
 
-Expected: FAIL because the audience modules do not exist.
+Expected: FAIL because the audience modules and explicit route metadata do not
+exist.
 
 - [ ] **Step 3: Implement the shared audience types and session provider**
 
@@ -1856,6 +2001,7 @@ Create `src/lib/audience.ts`:
 ```ts
 export const AUDIENCE_PATHS = ["founder", "business"] as const;
 export type AudiencePath = (typeof AUDIENCE_PATHS)[number];
+export const AUDIENCE_SESSION_KEY = "gt-audience-path";
 
 export function isAudiencePath(value: unknown): value is AudiencePath {
   return typeof value === "string" && AUDIENCE_PATHS.includes(value as AudiencePath);
@@ -1883,11 +2029,10 @@ import {
 } from "react";
 import {
   applicationHref,
+  AUDIENCE_SESSION_KEY,
   isAudiencePath,
   type AudiencePath,
 } from "@/lib/audience";
-
-const AUDIENCE_SESSION_KEY = "gt-audience-path";
 
 export interface AudiencePreferenceValue {
   audience: AudiencePath | null;
@@ -1901,16 +2046,28 @@ export function AudiencePreferenceProvider({ children }: PropsWithChildren) {
   const [audience, setAudience] = useState<AudiencePath | null>(null);
 
   useEffect(() => {
-    const stored = window.sessionStorage.getItem(AUDIENCE_SESSION_KEY);
-    if (isAudiencePath(stored)) setAudience(stored);
+    try {
+      const stored = window.sessionStorage.getItem(AUDIENCE_SESSION_KEY);
+      if (isAudiencePath(stored)) {
+        // The generic server render is deliberate; restore only after mount.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setAudience(stored);
+      }
+    } catch {
+      // Storage is optional. Keep the generic server-first state.
+    }
   }, []);
 
   const value = useMemo<AudiencePreferenceValue>(
     () => ({
       audience,
       chooseAudience(nextAudience) {
-        window.sessionStorage.setItem(AUDIENCE_SESSION_KEY, nextAudience);
         setAudience(nextAudience);
+        try {
+          window.sessionStorage.setItem(AUDIENCE_SESSION_KEY, nextAudience);
+        } catch {
+          // React state remains the conversion source of truth.
+        }
       },
       applyHref: applicationHref(audience),
     }),
@@ -1964,8 +2121,8 @@ export function AudiencePathLink({
     <Link
       {...props}
       onClick={(event) => {
-        chooseAudience(audience);
         onClick?.(event);
+        if (!event.defaultPrevented) chooseAudience(audience);
       }}
     >
       {children}
@@ -1980,19 +2137,28 @@ Create `src/components/audience/audience-apply-link.tsx`:
 "use client";
 
 import Link from "next/link";
-import type { ComponentProps, ReactNode } from "react";
+import type {
+  ComponentProps,
+  MouseEventHandler,
+  ReactNode,
+} from "react";
 import { Button } from "@/components/ui/button";
 import { applicationHref, type AudiencePath } from "@/lib/audience";
 import { useAudiencePreference } from "./audience-preference-provider";
 
-type AudienceApplyLinkProps = Omit<ComponentProps<typeof Button>, "asChild"> & {
+type AudienceApplyLinkProps = Omit<
+  ComponentProps<typeof Button>,
+  "asChild" | "onClick"
+> & {
   children: ReactNode;
   audience?: AudiencePath;
+  onClick?: MouseEventHandler<HTMLAnchorElement>;
 };
 
 export function AudienceApplyLink({
   audience,
   children,
+  onClick,
   ...buttonProps
 }: AudienceApplyLinkProps) {
   const { applyHref, chooseAudience } = useAudiencePreference();
@@ -2002,8 +2168,11 @@ export function AudienceApplyLink({
     <Button asChild {...buttonProps}>
       <Link
         href={href}
-        onClick={() => {
-          if (audience) chooseAudience(audience);
+        onClick={(event) => {
+          onClick?.(event);
+          if (audience && !event.defaultPrevented) {
+            chooseAudience(audience);
+          }
         }}
       >
         {children}
@@ -2020,7 +2189,7 @@ Create `src/components/audience/audience-gateway.tsx`:
 
 import { ArrowUpRight } from "lucide-react";
 import { audiences } from "@/content/audiences";
-import type { AudiencePath } from "@/lib/audience";
+import { AUDIENCE_PATHS } from "@/lib/audience";
 import { AudiencePathLink } from "./audience-path-link";
 
 export function AudienceGateway() {
@@ -2029,13 +2198,14 @@ export function AudienceGateway() {
       data-testid="audience-gateway"
       className="grid overflow-hidden rounded-[2rem] border border-border bg-surface md:grid-cols-2"
     >
-      {(Object.entries(audiences) as [AudiencePath, (typeof audiences)[AudiencePath]][]).map(
-        ([path, audience]) => (
+      {AUDIENCE_PATHS.map((path) => {
+        const audience = audiences[path];
+        return (
           <AudiencePathLink
             key={path}
             audience={path}
             href={audience.href}
-            className="group min-h-64 border-border p-7 transition-colors hover:bg-surface-alt focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:p-10 md:[&:first-child]:border-r"
+            className="group min-h-64 border-border p-7 outline-none transition-colors hover:bg-surface-alt focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring md:p-10 md:[&:first-child]:border-r"
           >
             <span className="text-xs font-medium uppercase tracking-[0.18em] text-primary">
               {audience.eyebrow}
@@ -2046,14 +2216,22 @@ export function AudienceGateway() {
               <ArrowUpRight aria-hidden="true" className="transition-transform group-hover:translate-x-1 group-hover:-translate-y-1" />
             </span>
           </AudiencePathLink>
-        ),
-      )}
+        );
+      })}
     </div>
   );
 }
 ```
 
 - [ ] **Step 5: Make the shared shell own audience state and replace generic Apply links**
+
+Add explicit `audience: "founder"` and `audience: "business"` metadata to
+those two `primaryRoutes` entries and encode the pairing in the `SiteRoute`
+type. Do not derive a path from `href`, route position, label, or fallback.
+Desktop and mobile navigation must both map only `primaryRoutes`, rendering
+entries with explicit audience metadata through `AudiencePathLink` and every
+other entry through ordinary Next `Link`. Keep the gated Possibilities route
+absent; Task 5 must not add it.
 
 In `src/components/layout/site-shell.tsx`, add:
 
@@ -2065,14 +2243,12 @@ Wrap the shell fragment returned by `SiteShell` with the provider:
 
 ```tsx
 <AudiencePreferenceProvider>
-  <>
-    <SkipNavLink id="main-content">Skip to content</SkipNavLink>
-    <SiteHeader initialTheme={initialTheme} />
-    <SkipNavContent asChild id="main-content">
-      <main data-testid="site-main">{children}</main>
-    </SkipNavContent>
-    <SiteFooter />
-  </>
+  <SkipNavLink id="main-content">Skip to content</SkipNavLink>
+  <SiteHeader initialTheme={initialTheme} />
+  <SkipNavContent asChild id="main-content">
+    <main data-testid="site-main">{children}</main>
+  </SkipNavContent>
+  <SiteFooter />
 </AudiencePreferenceProvider>
 ```
 
@@ -2088,22 +2264,34 @@ In `site-header.tsx`, import `AudienceApplyLink`, remove the old Shark Button im
 
 In `mobile-navigation.tsx`, import `useAudiencePreference`, read `applyHref`, and set the existing Shark-wrapped mobile Apply `Link` to `href={applyHref}`.
 
+Extend `site-shell.test.tsx` to choose Founder and Business through the rendered
+navigation controls and prove that the shared desktop and mobile Apply
+destinations update. Retain the existing keyboard-operated Sheet, focus-ring,
+closed-Possibilities, and 44px practical target assertions. Add a gateway
+component test for its two explicit URLs and focus/target classes.
+
 - [ ] **Step 6: Run audience and shell regressions**
 
 Run:
 
 ```bash
-pnpm test -- src/lib/audience.test.ts src/components/audience/audience-preference-provider.test.tsx src/components/layout/site-shell.test.tsx
+pnpm test -- src/lib/audience.test.ts src/components/audience/audience-preference-provider.test.tsx src/components/audience/audience-gateway.test.tsx src/content/site.test.ts src/components/layout/site-shell.test.tsx
 pnpm typecheck
 pnpm lint
 ```
 
-Expected: path selection updates `sessionStorage` and application URLs; shell tests remain green.
+Expected: path selection updates application URLs and best-effort
+`sessionStorage`; pre-seeded restore occurs after mount; blocked storage and
+cancelled links do not break or mutate the choice; explicit Apply links retain
+their explicit href; shell focus, keyboard, target-size, shared-state, and
+closed-Possibilities tests remain green.
 
 - [ ] **Step 7: Commit the two-path audience state**
 
 ```bash
-git add src/lib/audience.ts src/lib/audience.test.ts src/components/audience src/components/layout
+git add src/lib/audience.ts src/lib/audience.test.ts src/components/audience \
+  src/components/layout src/content/site.ts src/content/site.test.ts \
+  docs/superpowers/plans/2026-07-23-gt-nventionz-brand-experience-implementation.md
 git commit -s -m "feat: persist founder and business pathways" \
   -m "Commit-Message-Assisted-by: Claude (via Claude Code)"
 ```

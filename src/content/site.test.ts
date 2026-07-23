@@ -21,4 +21,20 @@ describe("site routes", () => {
       expect.objectContaining({ href: "/possibilities" }),
     );
   });
+
+  it("marks only Founder and Business routes as explicit audience choices", () => {
+    expect(primaryRoutes).toEqual([
+      expect.objectContaining({
+        href: "/for-founders",
+        audience: "founder",
+      }),
+      expect.objectContaining({
+        href: "/for-businesses",
+        audience: "business",
+      }),
+      expect.not.objectContaining({ audience: expect.anything() }),
+      expect.not.objectContaining({ audience: expect.anything() }),
+      expect.not.objectContaining({ audience: expect.anything() }),
+    ]);
+  });
 });

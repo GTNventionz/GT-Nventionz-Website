@@ -1,5 +1,12 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { AUDIENCE_SESSION_KEY } from "@/lib/audience";
 import { SiteShell } from "./site-shell";
 
 describe("SiteShell", () => {
@@ -24,6 +31,8 @@ describe("SiteShell", () => {
     expect(screen.getByRole("link", { name: "About" })).toHaveClass(
       "min-h-11",
       "min-w-11",
+      "focus-visible:ring-[3px]",
+      "focus-visible:ring-ring",
     );
     expect(screen.getByRole("link", { name: "Terms" })).toHaveClass(
       "min-h-11",
@@ -43,6 +52,50 @@ describe("SiteShell", () => {
       screen.getByRole("heading", { name: "Page title" }),
     );
     expect(screen.getByTestId("site-footer")).toBeInTheDocument();
+  });
+
+  it("shares explicit Founder and Business choices with desktop and mobile Apply links", async () => {
+    const user = userEvent.setup();
+    render(
+      <SiteShell initialTheme="light">
+        <h1>Page title</h1>
+      </SiteShell>,
+    );
+
+    const desktopNavigation = screen.getByTestId("desktop-navigation");
+    const founderLink = within(desktopNavigation).getByRole("link", {
+      name: "Founders",
+    });
+    founderLink.focus();
+    expect(founderLink).toHaveFocus();
+    founderLink.setAttribute("target", "_blank");
+    fireEvent.click(founderLink);
+
+    expect(window.sessionStorage.getItem(AUDIENCE_SESSION_KEY)).toBe("founder");
+    expect(screen.getByRole("link", { name: "Apply" })).toHaveAttribute(
+      "href",
+      "/apply?audience=founder",
+    );
+
+    await user.click(screen.getByTestId("mobile-navigation-trigger"));
+    const mobileNavigation = screen.getByRole("dialog");
+    expect(
+      within(mobileNavigation).getByRole("link", {
+        name: "Apply to build with us",
+      }),
+    ).toHaveAttribute("href", "/apply?audience=founder");
+
+    const businessLink = within(mobileNavigation).getByRole("link", {
+      name: "Businesses",
+    });
+    businessLink.setAttribute("target", "_blank");
+    fireEvent.click(businessLink);
+
+    expect(window.sessionStorage.getItem(AUDIENCE_SESSION_KEY)).toBe("business");
+    expect(screen.getByRole("link", { name: "Apply" })).toHaveAttribute(
+      "href",
+      "/apply?audience=business",
+    );
   });
 
   it("opens and closes the mobile navigation from the keyboard with practical targets", async () => {

@@ -1,7 +1,8 @@
 import Link from "next/link";
+import { AudienceApplyLink } from "@/components/audience/audience-apply-link";
+import { AudiencePathLink } from "@/components/audience/audience-path-link";
 import { Logo } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
-import { Button } from "@/components/ui/button";
 import { primaryRoutes } from "@/content/site";
 import type { Theme } from "@/lib/theme";
 import { MobileNavigation } from "./mobile-navigation";
@@ -30,20 +31,35 @@ export function SiteHeader({ initialTheme }: { initialTheme: Theme }) {
         >
           {primaryRoutes
             .filter((route) => route.href !== "/apply")
-            .map((route) => (
-              <Link
-                key={route.href}
-                href={route.href}
-                className={navigationLinkClasses}
-              >
-                {route.label}
-              </Link>
-            ))}
+            .map((route) =>
+              route.audience ? (
+                <AudiencePathLink
+                  key={route.href}
+                  audience={route.audience}
+                  href={route.href}
+                  className={navigationLinkClasses}
+                >
+                  {route.label}
+                </AudiencePathLink>
+              ) : (
+                <Link
+                  key={route.href}
+                  href={route.href}
+                  className={navigationLinkClasses}
+                >
+                  {route.label}
+                </Link>
+              ),
+            )}
         </nav>
         <ThemeToggle initialTheme={initialTheme} />
-        <Button asChild size="xl" pill className="hidden min-h-11 lg:inline-flex">
-          <Link href="/apply">Apply</Link>
-        </Button>
+        <AudienceApplyLink
+          size="xl"
+          pill
+          className="hidden min-h-11 lg:inline-flex"
+        >
+          Apply
+        </AudienceApplyLink>
         <MobileNavigation />
       </div>
     </header>

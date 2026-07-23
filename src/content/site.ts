@@ -1,3 +1,4 @@
+import type { AudiencePath } from "@/lib/audience";
 import { canPublishPossibilities } from "./possibilities";
 
 export type SiteHref =
@@ -11,11 +12,27 @@ export type SiteHref =
   | "/terms"
   | "/accessibility";
 
-export interface SiteRoute {
-  href: SiteHref;
+interface SiteRouteContent {
   label: string;
   description: string;
 }
+
+type AudienceSiteRoute =
+  | (SiteRouteContent & {
+      href: "/for-founders";
+      audience: Extract<AudiencePath, "founder">;
+    })
+  | (SiteRouteContent & {
+      href: "/for-businesses";
+      audience: Extract<AudiencePath, "business">;
+    });
+
+type GeneralSiteRoute = SiteRouteContent & {
+  href: Exclude<SiteHref, AudienceSiteRoute["href"]>;
+  audience?: never;
+};
+
+export type SiteRoute = AudienceSiteRoute | GeneralSiteRoute;
 
 const possibilityRoute: SiteRoute = {
   href: "/possibilities",
@@ -29,12 +46,14 @@ export const primaryRoutes: readonly SiteRoute[] = [
     href: "/for-founders",
     label: "Founders",
     description: "Move from a promising idea to a useful product.",
+    audience: "founder",
   },
   {
     href: "/for-businesses",
     label: "Businesses",
     description:
       "Build a stronger digital reality for an established business.",
+    audience: "business",
   },
   {
     href: "/how-we-create",
