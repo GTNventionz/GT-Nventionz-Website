@@ -132,9 +132,12 @@ describe("server-rendered narrative routes", () => {
     ],
   ] as const)(
     "renders the exact %s message, complete capabilities, and explicit CTA",
-    (_audience, Page, href, capabilities) => {
+    (audience, Page, href, capabilities) => {
       renderRoute(<Page />);
 
+      expect(
+        screen.getByText(audiences[audience].message),
+      ).toBeInTheDocument();
       expect(
         screen.getByRole("link", { name: "Apply to build with us" }),
       ).toHaveAttribute("href", href);
