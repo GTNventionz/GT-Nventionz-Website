@@ -12,14 +12,15 @@ source version for this import.
 
 | Local source | Official registry source | Registry payload SHA-256 | Local adaptations |
 | --- | --- | --- | --- |
-| `src/components/magicui/animated-beam.tsx` | https://magicui.design/r/animated-beam.json | `4b68e61eb2cfa71bbf4bff6ea50665be6e04dd9168f40b86de13a406eb49fcef` | Finite default, token colours, straight process geometry, decorative semantics, and deterministic observer cleanup. |
-| `src/components/magicui/border-beam.tsx` | https://magicui.design/r/border-beam.json | `c45b9a0dc7ccae7b44b06e378faf6b19fb6ebdf747c6d746d15af01688e6d6f6` | Finite default, token colours, restrained square boundary path, and decorative semantics. |
-| `src/components/magicui/interactive-grid-pattern.tsx` | https://magicui.design/r/interactive-grid-pattern.json | `160c6432c904e4d1f4213781ff4b152b7a9658408853366f9e81514300239a9c` | Replaced the per-cell React array with two SVG patterns, bounded alpha, passive rAF-coalesced pointer input, inactivity reset, and cleanup. |
-| `src/components/magicui/text-animate.tsx` | https://magicui.design/r/text-animate.json | `83f627dc4aa3e1333cc2ebd054f6bebc3628d9c58827d3e47dee5d07c6f112c1` | Additive aria-hidden overlay, stable semantic text owned by the wrapper, finite entrance, and total-duration semantics. |
-| `src/components/magicui/text-reveal.tsx` | https://magicui.design/r/text-reveal.json | `5fbc83e19ee405d2b3fde4d5d6edd49593946754be2a6265e4c1cdbbea3e4ed1` | Separate geometry and typography hooks, no added scroll height or clipping, theme tokens, and additive decorative words over a stable full-contrast base. |
+| `src/components/magicui/animated-beam.tsx` | https://magicui.design/r/animated-beam.json | `4b68e61eb2cfa71bbf4bff6ea50665be6e04dd9168f40b86de13a406eb49fcef` | Native finite CSS/SVG pass, token colours, straight process geometry, decorative semantics, and deterministic observer cleanup. |
+| `src/components/magicui/border-beam.tsx` | https://magicui.design/r/border-beam.json | `c45b9a0dc7ccae7b44b06e378faf6b19fb6ebdf747c6d746d15af01688e6d6f6` | Native finite CSS pass, token colours, restrained square boundary path, and decorative semantics. |
+| `src/components/magicui/interactive-grid-pattern.tsx` | https://magicui.design/r/interactive-grid-pattern.json | `160c6432c904e4d1f4213781ff4b152b7a9658408853366f9e81514300239a9c` | Replaced the per-cell React array and Motion values with two SVG patterns, bounded alpha, direct passive rAF-coalesced pointer input, inactivity reset, and cleanup. |
+| `src/components/magicui/text-animate.tsx` | https://magicui.design/r/text-animate.json | `83f627dc4aa3e1333cc2ebd054f6bebc3628d9c58827d3e47dee5d07c6f112c1` | Native finite CSS pass, additive aria-hidden overlay, and stable semantic text owned by the wrapper. |
+| `src/components/magicui/text-reveal.tsx` | https://magicui.design/r/text-reveal.json | `5fbc83e19ee405d2b3fde4d5d6edd49593946754be2a6265e4c1cdbbea3e4ed1` | Passive scroll input with one coalesced native frame, direct decorative-word updates, no added scroll height or clipping, theme tokens, and a stable full-contrast base. |
 
 No Magic UI runtime package is used. The source files import only local
-components and the existing Motion dependency.
+components and React. The decorative source modules are loaded only after
+their owning wrapper has resolved the required capability gates.
 
 ## Retained licence
 

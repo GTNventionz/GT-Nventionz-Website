@@ -144,6 +144,13 @@ async function activate(element: Element) {
     media.set(DESKTOP_FINE_QUERY, true);
     media.set(XL_FINE_QUERY, true);
     ControllableIntersectionObserver.instances.at(-1)?.emit(element, true);
+    await Promise.all([
+      import("@/components/magicui/animated-beam"),
+      import("@/components/magicui/border-beam"),
+      import("@/components/magicui/text-animate"),
+      import("@/components/magicui/text-reveal"),
+    ]);
+    await Promise.resolve();
   });
 }
 
@@ -205,6 +212,9 @@ describe("BrandHeroHeading", () => {
     expect(screen.getByTestId("text-animate-visual")).toHaveAttribute(
       "aria-hidden",
       "true",
+    );
+    expect(screen.getByTestId("text-animate-visual")).toHaveClass(
+      "brand-native-text-animate",
     );
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
 
@@ -314,6 +324,9 @@ describe("BrandProcessBeam", () => {
     expect(beam).toHaveAttribute("aria-hidden", "true");
     expect(beam).toHaveAttribute("data-repeat", "0");
     expect(beam.outerHTML).not.toContain("Infinity");
+    expect(beam.querySelector("[data-native-beam-path]")).toHaveClass(
+      "brand-native-beam-path",
+    );
 
     act(() => vi.advanceTimersByTime(2_200));
     expect(wrapper).toHaveAttribute("data-motion", "static");
@@ -411,6 +424,9 @@ describe("ApplicationBoundary", () => {
       "--color-from": "var(--primary)",
       "--color-to": "var(--ion)",
     });
+    expect(
+      beam.querySelector("[data-native-border-beam-track]"),
+    ).toHaveClass("brand-native-border-beam-track");
     expect(screen.getByTestId("application-boundary-content")).toHaveClass(
       "relative",
       "z-10",
@@ -496,6 +512,23 @@ describe("Task 9 source boundary", () => {
     expect(source).toContain("@/components/magicui/text-reveal");
     expect(source).not.toMatch(/#[\da-f]{3,8}/i);
     expect(source).not.toContain('repeat: Infinity');
+  });
+
+  it("keeps the Task 9 client surface free of the Motion runtime", () => {
+    for (const file of [
+      "src/components/motion/ambient-grid.tsx",
+      "src/components/motion/brand-motion.tsx",
+      "src/components/magicui/animated-beam.tsx",
+      "src/components/magicui/border-beam.tsx",
+      "src/components/magicui/interactive-grid-pattern.tsx",
+      "src/components/magicui/text-animate.tsx",
+      "src/components/magicui/text-reveal.tsx",
+    ]) {
+      const source = readFileSync(resolve(process.cwd(), file), "utf8");
+      expect(source).not.toMatch(
+        /(?:from\s+["']motion(?:\/react)?["']|import\(["']motion(?:\/react)?["']\))/,
+      );
+    }
   });
 
   it("cleans media listeners and observers on unmount", () => {

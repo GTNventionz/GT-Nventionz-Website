@@ -1,6 +1,6 @@
 "use client";
 
-import { motion, type MotionStyle } from "motion/react";
+import type { CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 
 export interface BorderBeamProps {
@@ -43,9 +43,10 @@ export function BorderBeam({
       }
     >
       <div className="absolute inset-0 border border-foreground/22" />
-      <motion.div
+      <div
+        data-native-border-beam-track
         className={cn(
-          "absolute aspect-square rounded-full bg-linear-to-l from-(--color-from) via-(--color-to) to-transparent",
+          "brand-native-border-beam-track absolute aspect-square rounded-full bg-linear-to-l from-(--color-from) via-(--color-to) to-transparent",
           className,
         )}
         style={
@@ -53,17 +54,10 @@ export function BorderBeam({
             width: size,
             offsetPath: "rect(0 auto auto 0 round 0px)",
             filter: "blur(0.5px)",
-          } as MotionStyle
+            "--brand-border-beam-duration": `${duration}s`,
+            "--brand-border-beam-delay": `${delay}s`,
+          } as CSSProperties
         }
-        initial={{ offsetDistance: "0%", opacity: 0 }}
-        animate={{ offsetDistance: "100%", opacity: [0, 1, 0] }}
-        transition={{
-          duration,
-          delay,
-          repeat,
-          ease: [0.16, 1, 0.3, 1],
-          times: [0, 0.18, 1],
-        }}
       />
     </div>
   );

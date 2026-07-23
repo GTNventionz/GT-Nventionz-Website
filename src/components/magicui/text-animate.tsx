@@ -1,7 +1,6 @@
 "use client";
 
 import { memo } from "react";
-import { motion } from "motion/react";
 import { cn } from "@/lib/utils";
 
 export interface TextAnimateProps {
@@ -27,29 +26,23 @@ function TextAnimateBase({
   className,
 }: TextAnimateProps) {
   return (
-    <motion.span
+    <span
       data-testid="text-animate-visual"
       data-once={once ? "true" : "false"}
       aria-hidden="true"
       className={cn(
-        "pointer-events-none absolute inset-0 block text-ion/65",
+        "brand-native-text-animate pointer-events-none absolute inset-0 block text-ion/65",
         className,
       )}
-      initial={{ opacity: 0, y: 16, filter: "blur(8px)" }}
-      animate={{
-        opacity: [0, 0.68, 0],
-        y: [16, 0, 0],
-        filter: ["blur(8px)", "blur(0px)", "blur(0px)"],
-      }}
-      transition={{
-        delay,
-        duration,
-        ease: [0.16, 1, 0.3, 1],
-        times: [0, 0.48, 1],
-      }}
+      style={
+        {
+          "--brand-text-duration": `${duration}s`,
+          "--brand-text-delay": `${delay}s`,
+        } as React.CSSProperties
+      }
     >
       {children}
-    </motion.span>
+    </span>
   );
 }
 

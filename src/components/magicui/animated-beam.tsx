@@ -1,7 +1,12 @@
 "use client";
 
-import { useEffect, useId, useState, type RefObject } from "react";
-import { motion } from "motion/react";
+import {
+  useEffect,
+  useId,
+  useState,
+  type CSSProperties,
+  type RefObject,
+} from "react";
 import { cn } from "@/lib/utils";
 
 export interface AnimatedBeamProps {
@@ -88,20 +93,19 @@ export function AnimatedBeam({
         strokeOpacity={pathOpacity}
         strokeLinecap="round"
       />
-      <motion.path
+      <path
+        data-native-beam-path
         d={path}
         pathLength={1}
         stroke={`url(#${gradientId})`}
         strokeWidth={pathWidth + 0.5}
         strokeLinecap="round"
-        initial={{ pathLength: 0, opacity: 0 }}
-        animate={{ pathLength: [0, 1], opacity: [0, 1, 0] }}
-        transition={{
-          duration,
-          repeat,
-          ease: [0.16, 1, 0.3, 1],
-          times: [0, 0.22, 1],
-        }}
+        className="brand-native-beam-path"
+        style={
+          {
+            "--brand-beam-duration": `${duration}s`,
+          } as CSSProperties
+        }
       />
       <defs>
         <linearGradient id={gradientId} x1="0" x2="1">

@@ -1,37 +1,12 @@
 "use client";
 
-import { useRef, type ComponentPropsWithoutRef } from "react";
-import {
-  motion,
-  useScroll,
-  useTransform,
-  type MotionValue,
-} from "motion/react";
+import { useEffect, useRef, type ComponentPropsWithoutRef } from "react";
 import { cn } from "@/lib/utils";
 
 export interface TextRevealProps extends ComponentPropsWithoutRef<"span"> {
   children: string;
   geometryClassName?: string;
   textClassName?: string;
-}
-
-interface WordProps {
-  children: string;
-  progress: MotionValue<number>;
-  range: [number, number];
-}
-
-function Word({ children, progress, range }: WordProps) {
-  const opacity = useTransform(progress, range, [0, 0.58]);
-
-  return (
-    <motion.span
-      className="me-[0.24em] inline-block text-ion"
-      style={{ opacity }}
-    >
-      {children}
-    </motion.span>
-  );
 }
 
 /**
@@ -48,11 +23,55 @@ export function TextReveal({
   ...props
 }: TextRevealProps) {
   const sectionRef = useRef<HTMLSpanElement>(null);
-  const { scrollYProgress } = useScroll({
-    target: sectionRef,
-    offset: ["start 78%", "end 34%"],
-  });
   const words = children.trim().split(/\s+/);
+
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section) return;
+
+    let frame: number | null = null;
+
+    const update = () => {
+      frame = null;
+      const bounds = section.getBoundingClientRect();
+      const viewportHeight = window.innerHeight;
+      const progress = Math.min(
+        1,
+        Math.max(
+          0,
+          (viewportHeight * 0.78 - bounds.top) /
+            Math.max(1, bounds.height + viewportHeight * 0.44),
+        ),
+      );
+      const revealWords =
+        section.querySelectorAll<HTMLElement>("[data-reveal-word]");
+
+      revealWords.forEach((word, index) => {
+        const start = index / revealWords.length;
+        const end = Math.min(1, start + 1.5 / revealWords.length);
+        const localProgress = Math.min(
+          1,
+          Math.max(0, (progress - start) / Math.max(0.001, end - start)),
+        );
+        word.style.opacity = String(localProgress * 0.58);
+      });
+    };
+
+    const schedule = () => {
+      if (frame !== null) return;
+      frame = window.requestAnimationFrame(update);
+    };
+
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule, { passive: true });
+    schedule();
+
+    return () => {
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      if (frame !== null) window.cancelAnimationFrame(frame);
+    };
+  }, [children]);
 
   return (
     <span
@@ -64,16 +83,15 @@ export function TextReveal({
     >
       <span className={cn("flex flex-wrap", textClassName)}>
         {words.map((word, index) => {
-          const start = index / words.length;
-          const end = Math.min(1, start + 1.5 / words.length);
           return (
-            <Word
+            <span
               key={`${word}-${index}`}
-              progress={scrollYProgress}
-              range={[start, end]}
+              data-reveal-word
+              className="me-[0.24em] inline-block text-ion"
+              style={{ opacity: 0 }}
             >
               {word}
-            </Word>
+            </span>
           );
         })}
       </span>

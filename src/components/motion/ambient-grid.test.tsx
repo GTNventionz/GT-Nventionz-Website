@@ -6,6 +6,10 @@ import {
   GRID_HIGHLIGHT_ALPHA,
   GRID_LAYER_OPACITY,
 } from "./ambient-grid";
+import {
+  INTERACTIVE_GRID_BASE_ALPHA,
+  INTERACTIVE_GRID_HIGHLIGHT_ALPHA,
+} from "@/components/magicui/interactive-grid-pattern";
 
 const REDUCED_QUERY = "(prefers-reduced-motion: reduce)";
 const FINE_POINTER_QUERY = "(hover:hover) and (pointer:fine)";
@@ -180,6 +184,11 @@ afterEach(() => {
 });
 
 describe("AmbientGrid", () => {
+  it("keeps the deferred pattern alpha contract in sync", () => {
+    expect(GRID_BASE_ALPHA).toBe(INTERACTIVE_GRID_BASE_ALPHA);
+    expect(GRID_HIGHLIGHT_ALPHA).toBe(INTERACTIVE_GRID_HIGHLIGHT_ALPHA);
+  });
+
   it("starts static and stays static for reduced or coarse input", async () => {
     render(<AmbientGrid />);
 

@@ -152,6 +152,80 @@ button:not(:disabled),
   color: var(--ion-foreground);
 }
 
+@keyframes brand-native-text-pass {
+  0% {
+    opacity: 0;
+    filter: blur(8px);
+    transform: translateY(16px);
+  }
+
+  48% {
+    opacity: 0.68;
+    filter: blur(0);
+    transform: translateY(0);
+  }
+
+  100% {
+    opacity: 0;
+    filter: blur(0);
+    transform: translateY(0);
+  }
+}
+
+@keyframes brand-native-beam-pass {
+  0% {
+    opacity: 0;
+    stroke-dashoffset: 1;
+  }
+
+  22% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes brand-native-border-pass {
+  0% {
+    opacity: 0;
+    offset-distance: 0%;
+  }
+
+  18% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    offset-distance: 100%;
+  }
+}
+
+.brand-native-text-animate {
+  opacity: 0;
+  animation: brand-native-text-pass var(--brand-text-duration, 0.72s)
+    cubic-bezier(0.16, 1, 0.3, 1) var(--brand-text-delay, 0.08s) both;
+}
+
+.brand-native-beam-path {
+  opacity: 0;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: brand-native-beam-pass var(--brand-beam-duration, 1.8s)
+    cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.brand-native-border-beam-track {
+  opacity: 0;
+  offset-distance: 0%;
+  animation: brand-native-border-pass
+    var(--brand-border-beam-duration, 1.55s)
+    cubic-bezier(0.16, 1, 0.3, 1) var(--brand-border-beam-delay, 0s) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

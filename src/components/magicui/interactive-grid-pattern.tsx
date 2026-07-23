@@ -1,13 +1,12 @@
 "use client";
 
 import { useEffect, useId, useRef, type SVGProps } from "react";
-import { motion, useMotionValue } from "motion/react";
 import { cn } from "@/lib/utils";
 
 export const INTERACTIVE_GRID_BASE_ALPHA = 0.04;
 export const INTERACTIVE_GRID_HIGHLIGHT_ALPHA = 0.12;
 
-interface InteractiveGridPatternProps extends SVGProps<SVGSVGElement> {
+export interface InteractiveGridPatternProps extends SVGProps<SVGSVGElement> {
   width?: number;
   height?: number;
   influenceRadius?: number;
@@ -18,8 +17,8 @@ interface InteractiveGridPatternProps extends SVGProps<SVGSVGElement> {
  * Adapted from Magic UI Interactive Grid Pattern.
  *
  * The upstream React cell array is replaced with two repeated SVG patterns.
- * Pointer input updates MotionValues through one coalesced animation frame, so
- * movement never causes a React render.
+ * Pointer input updates the SVG gradient through one coalesced animation
+ * frame, so movement never causes a React render.
  */
 export function InteractiveGridPattern({
   width = 48,
@@ -30,8 +29,6 @@ export function InteractiveGridPattern({
   ...props
 }: InteractiveGridPatternProps) {
   const instanceId = useId().replaceAll(":", "");
-  const pointerX = useMotionValue(-1000);
-  const pointerY = useMotionValue(-1000);
   const highlight = useRef<SVGRadialGradientElement>(null);
   const latestPoint = useRef({ x: -1000, y: -1000 });
   const frame = useRef<number | null>(null);
@@ -48,8 +45,6 @@ export function InteractiveGridPattern({
         inactivity.current = null;
       }
       latestPoint.current = { x: -1000, y: -1000 };
-      pointerX.set(-1000);
-      pointerY.set(-1000);
       highlight.current?.setAttribute("cx", "-1000");
       highlight.current?.setAttribute("cy", "-1000");
     };
@@ -60,8 +55,6 @@ export function InteractiveGridPattern({
 
       frame.current = requestAnimationFrame(() => {
         frame.current = null;
-        pointerX.set(latestPoint.current.x);
-        pointerY.set(latestPoint.current.y);
         highlight.current?.setAttribute("cx", String(latestPoint.current.x));
         highlight.current?.setAttribute("cy", String(latestPoint.current.y));
         if (inactivity.current !== null) clearTimeout(inactivity.current);
@@ -88,7 +81,7 @@ export function InteractiveGridPattern({
       document.documentElement.removeEventListener("mouseout", leaveViewport);
       document.removeEventListener("visibilitychange", visibility);
     };
-  }, [inactivityMs, pointerX, pointerY]);
+  }, [inactivityMs]);
 
   const basePatternId = `ambient-grid-base-${instanceId}`;
   const maskPatternId = `ambient-grid-mask-pattern-${instanceId}`;
@@ -137,13 +130,13 @@ export function InteractiveGridPattern({
         <mask id={maskId}>
           <rect width="100%" height="100%" fill={`url(#${maskPatternId})`} />
         </mask>
-        <motion.radialGradient
+        <radialGradient
           ref={highlight}
           data-grid-highlight
           id={highlightId}
           gradientUnits="userSpaceOnUse"
-          cx={pointerX}
-          cy={pointerY}
+          cx="-1000"
+          cy="-1000"
           r={influenceRadius}
         >
           <stop
@@ -153,7 +146,7 @@ export function InteractiveGridPattern({
           />
           <stop offset=".58" stopColor="var(--ion)" stopOpacity=".045" />
           <stop offset="1" stopColor="var(--ion)" stopOpacity="0" />
-        </motion.radialGradient>
+        </radialGradient>
       </defs>
       <rect width="100%" height="100%" fill={`url(#${basePatternId})`} />
       <rect
