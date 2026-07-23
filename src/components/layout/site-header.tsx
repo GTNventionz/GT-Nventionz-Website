@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Menu } from "lucide-react";
 import { AudienceApplyLink } from "@/components/audience/audience-apply-link";
 import { AudiencePathLink } from "@/components/audience/audience-path-link";
 import { Logo } from "@/components/brand/logo";
@@ -9,6 +10,43 @@ import { MobileNavigation } from "./mobile-navigation";
 
 const navigationLinkClasses =
   "inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm text-sm font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring";
+
+function NoScriptMobileNavigation() {
+  return (
+    <noscript>
+      <style>{`
+        [data-testid="mobile-navigation-trigger"] {
+          display: none !important;
+        }
+      `}</style>
+      <details
+        data-testid="noscript-mobile-navigation"
+        className="group relative lg:hidden"
+      >
+        <summary
+          aria-label="Open navigation"
+          className="inline-flex min-h-11 min-w-11 list-none items-center justify-center rounded-sm outline-none [&::-webkit-details-marker]:hidden"
+        >
+          <Menu aria-hidden="true" />
+        </summary>
+        <nav
+          aria-label="Mobile navigation fallback"
+          className="absolute right-0 top-[calc(100%+.75rem)] z-50 grid w-[min(20rem,calc(100vw-2rem))] gap-1 border border-border bg-background p-4 shadow-lg"
+        >
+          {primaryRoutes.map((route) => (
+            <Link
+              key={route.href}
+              href={route.href}
+              className="inline-flex min-h-11 items-center border-b border-border px-2 py-3 text-lg font-medium"
+            >
+              {route.label}
+            </Link>
+          ))}
+        </nav>
+      </details>
+    </noscript>
+  );
+}
 
 export function SiteHeader({ initialTheme }: { initialTheme: Theme }) {
   return (
@@ -67,6 +105,7 @@ export function SiteHeader({ initialTheme }: { initialTheme: Theme }) {
           Apply
         </AudienceApplyLink>
         <MobileNavigation />
+        <NoScriptMobileNavigation />
       </div>
     </header>
   );

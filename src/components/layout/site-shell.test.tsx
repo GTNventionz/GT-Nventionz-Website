@@ -5,6 +5,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { renderToStaticMarkup } from "react-dom/server";
 import userEvent from "@testing-library/user-event";
 import { AUDIENCE_SESSION_KEY } from "@/lib/audience";
 import { SiteShell } from "./site-shell";
@@ -106,10 +107,39 @@ describe("SiteShell", () => {
     fireEvent.click(businessLink);
 
     expect(window.sessionStorage.getItem(AUDIENCE_SESSION_KEY)).toBe("business");
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(document.body).not.toHaveAttribute("data-inert");
+    });
     expect(screen.getByRole("link", { name: "Apply" })).toHaveAttribute(
       "href",
       "/apply?audience=business",
     );
+  });
+
+  it("server-renders a complete native mobile navigation when scripts are unavailable", () => {
+    const markup = renderToStaticMarkup(
+      <SiteShell initialTheme="light">
+        <h1>Page title</h1>
+      </SiteShell>,
+    );
+
+    expect(markup).toContain("<noscript>");
+    expect(markup).toContain('data-testid="noscript-mobile-navigation"');
+    expect(markup).toContain('aria-label="Mobile navigation fallback"');
+    expect(markup).toContain(
+      '[data-testid="mobile-navigation-trigger"]',
+    );
+    for (const [label, href] of [
+      ["Founders", "/for-founders"],
+      ["Businesses", "/for-businesses"],
+      ["How We Create", "/how-we-create"],
+      ["About", "/about"],
+      ["Apply", "/apply"],
+    ]) {
+      expect(markup).toContain(`href="${href}"`);
+      expect(markup).toContain(`>${label}</a>`);
+    }
   });
 
   it("opens and closes the mobile navigation from the keyboard with practical targets", async () => {
