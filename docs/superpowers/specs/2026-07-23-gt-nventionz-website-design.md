@@ -329,10 +329,11 @@ The light theme is the default for first visits.
 
 ### 8.5 Typography
 
-- **Display:** Cabinet Grotesk.
-- **Body and interface:** Satoshi.
+- **Display:** Bricolage Grotesque.
+- **Body and interface:** Instrument Sans.
 - A restrained monospaced system fallback may label process coordinates, states, and technical metadata.
-- Production font files will be self-hosted with `next/font/local` after their licences are verified.
+- Production uses one Latin variable WOFF2 per family, self-hosted with `next/font/local`, with complete SIL Open Font License 1.1 and source provenance retained in the repository.
+- This substitution was user-approved on 2026-07-23 because Fontshare's current FFL did not clearly authorize self-hosted webfont serving. Bricolage Grotesque preserves the expressive editorial display role; Instrument Sans preserves the precise, elegant interface role.
 - Arial, Inter, Roboto, Space Grotesk, and generic browser defaults are not acceptable final brand typography.
 
 ### 8.6 Logo

@@ -14,7 +14,7 @@
 - An explicit `light` or `dark` selection persists in the essential `gt-theme` cookie and is rendered by the server without a theme flash.
 - Porcelain Cobalt tokens are exactly: background `#F4F7FB`, foreground `#071B33`, surface `#FFFFFF`, surface-alt `#E8EEF8`, primary `#164FB8`, primary-hover `#0E3E98`, ion `#4D88FF`, muted `#53647D`, border `rgba(7, 27, 51, 0.15)`, focus `#4D88FF`.
 - Midnight Cobalt tokens are exactly: background `#030B19`, foreground `#EDF7FF`, surface `#08162E`, surface-alt `#102B71`, primary `#4D88FF`, primary-hover `#77A4FF`, ion `#4D88FF`, muted `#9FB0CA`, border `#284780`, focus `#77A4FF`.
-- Use Cabinet Grotesk for display and Satoshi for body/interface; self-host the exact WOFF2 files through `next/font/local` and record the licence source and retrieval date before shipping.
+- Use Bricolage Grotesque for display and Instrument Sans for body/interface; self-host exactly one official Google Fonts Latin variable WOFF2 per family through `next/font/local`, and retain each family’s complete OFL text and provenance. Godstime approved this substitution on 2026-07-23 because Fontshare's current FFL did not clearly authorize self-hosted webfont serving.
 - Use `/Users/godstime/Downloads/GT NVENTIONZ LOGO.svg` as the canonical logo source; never redraw its geometry and never use the 132 × 101 PNG as the production master.
 - Shark UI requires Tailwind CSS v4 and owns accessible navigation, mobile Sheet, Button, and Skip Nav behaviour in this plan.
 - The application pipeline owns Shark Field, Input, Textarea, Select, Checkbox, Steps, Status, and Toast components; this plan must not create competing form primitives.
@@ -41,7 +41,7 @@ src/
 ├── app/
 │   ├── layout.tsx                    # server-resolved theme, fonts, providers, SiteShell
 │   ├── page.tsx                      # homepage composition
-│   ├── fonts.ts                      # self-hosted Cabinet Grotesk and Satoshi
+│   ├── fonts.ts                      # self-hosted Bricolage Grotesque and Instrument Sans
 │   ├── globals.css                   # Tailwind v4 and complete light/dark token system
 │   ├── not-found.tsx                 # branded recovery page
 │   ├── for-founders/page.tsx         # founder path
@@ -87,9 +87,12 @@ public/
 │   ├── gt-nventionz-logo-light.svg
 │   └── gt-nventionz-logo-dark.svg
 └── fonts/
-    ├── cabinet-grotesk-{400,500,700}.woff2
-    └── satoshi-{400,500,700}.woff2
-docs/licenses/fontshare-fonts.md
+    ├── bricolage-grotesque-latin-variable.woff2
+    └── instrument-sans-latin-variable.woff2
+docs/licenses/
+├── open-fonts.md
+├── bricolage-grotesque-OFL.txt
+└── instrument-sans-OFL.txt
 ```
 
 Integration boundary: this plan produces `AudiencePath`, `useAudiencePreference`, `AudienceApplyLink`, `Button`, theme tokens, `Logo`, and `SiteShell`. The application plan imports those contracts and owns `/apply`, application schemas, form primitives, persistence, notification, and submission feedback.
@@ -372,16 +375,14 @@ Expected: the staged foundation contains no Create Next App README, stock public
 ### Task 2: Establish licensed typography, canonical logo assets, and light-first theme contracts
 
 **Files:**
-- Create: `public/fonts/cabinet-grotesk-400.woff2`
-- Create: `public/fonts/cabinet-grotesk-500.woff2`
-- Create: `public/fonts/cabinet-grotesk-700.woff2`
-- Create: `public/fonts/satoshi-400.woff2`
-- Create: `public/fonts/satoshi-500.woff2`
-- Create: `public/fonts/satoshi-700.woff2`
+- Create: `public/fonts/bricolage-grotesque-latin-variable.woff2`
+- Create: `public/fonts/instrument-sans-latin-variable.woff2`
 - Create: `public/brand/gt-nventionz-logo-source.svg`
 - Create: `public/brand/gt-nventionz-logo-light.svg`
 - Create: `public/brand/gt-nventionz-logo-dark.svg`
-- Create: `docs/licenses/fontshare-fonts.md`
+- Create: `docs/licenses/open-fonts.md`
+- Create: `docs/licenses/bricolage-grotesque-OFL.txt`
+- Create: `docs/licenses/instrument-sans-OFL.txt`
 - Create: `docs/brand/logo-usage.md`
 - Create: `src/app/fonts.ts`
 - Create: `src/lib/theme.ts`
@@ -396,33 +397,32 @@ Expected: the staged foundation contains no Create Next App README, stock public
 - Consumes: the supplied canonical SVG and the approved Porcelain Cobalt/Midnight Cobalt token values.
 - Produces: `THEME_COOKIE`, `THEMES`, `Theme`, `resolveTheme(value)`, Shark `Button`, `ThemeToggle({ initialTheme })`, CSS variables consumed by all Shark and custom components, and `--font-heading`/`--font-display`/`--font-body`.
 
-- [ ] **Step 1: Record and retrieve the approved Fontshare font files before coding**
+- [ ] **Step 1: Verify OFL terms and retrieve the approved Google Fonts binaries before coding**
 
-First review the current Fontshare licence at `https://www.fontshare.com/licenses/itf-ffl` and confirm it permits commercial web self-hosting. Then run:
+Review the current family licence and metadata files in the official
+`google/fonts` OFL collection before retrieving either binary:
+
+- `https://raw.githubusercontent.com/google/fonts/main/ofl/bricolagegrotesque/OFL.txt`
+- `https://raw.githubusercontent.com/google/fonts/main/ofl/bricolagegrotesque/METADATA.pb`
+- `https://raw.githubusercontent.com/google/fonts/main/ofl/instrumentsans/OFL.txt`
+- `https://raw.githubusercontent.com/google/fonts/main/ofl/instrumentsans/METADATA.pb`
+
+Then request the variable families through the official Google Fonts CSS API,
+select the Latin WOFF2 URL exposed by each response, and save exactly these two
+files:
 
 ```bash
 mkdir -p public/fonts docs/licenses
-curl -fsSL 'https://cdn.fontshare.com/wf/J6PPRPKWXDUIYA47IXLEQB4R4OPVYDQH/N2ZXAXWEHVMLISD2TIXJC7EF4GOY43L4/NXM4Z4TDCMYWBZ7AVI2N6DQ5VMWNENMU.woff2' -o public/fonts/cabinet-grotesk-400.woff2
-curl -fsSL 'https://cdn.fontshare.com/wf/CKQBK2QBTCDREE7L3MXZ3PPW7LDNJCWU/OTOY7FQFSFOJVZKJWKO2EHUJLOGBDN4Q/4CO2ETY7NITKLUDKMYJ75RHJSPHOJ7XT.woff2' -o public/fonts/cabinet-grotesk-500.woff2
-curl -fsSL 'https://cdn.fontshare.com/wf/XMXWOHABYLQDJ42L65EFRYNVRY37HQCB/B2O4O6V3JMFM2WDCYQI3A47L5U4THDUL/WN5274VQ3AUBDFP74GB4EC4XYJ3EKVNE.woff2' -o public/fonts/cabinet-grotesk-700.woff2
-curl -fsSL 'https://cdn.fontshare.com/wf/TTX2Z3BF3P6Y5BQT3IV2VNOK6FL22KUT/7QYRJOI3JIMYHGY6CH7SOIFRQLZOLNJ6/KFIAZD4RUMEZIYV6FQ3T3GP5PDBDB6JY.woff2' -o public/fonts/satoshi-400.woff2
-curl -fsSL 'https://cdn.fontshare.com/wf/P2LQKHE6KA6ZP4AAGN72KDWMHH6ZH3TA/ZC32TK2P7FPS5GFTL46EU6KQJA24ZYDB/7AHDUZ4A7LFLVFUIFSARGIWCRQJHISQP.woff2' -o public/fonts/satoshi-500.woff2
-curl -fsSL 'https://cdn.fontshare.com/wf/LAFFD4SDUCDVQEXFPDC7C53EQ4ZELWQI/PXCT3G6LO6ICM5I3NTYENYPWJAECAWDD/GHM6WVH6MILNYOOCXHXB5GTSGNTMGXZR.woff2' -o public/fonts/satoshi-700.woff2
+curl -fsSL 'https://fonts.gstatic.com/s/bricolagegrotesque/v9/3y996as8bTXq_nANBjzKo3IeZx8z6up5L-iNGfyOPPs.woff2' -o public/fonts/bricolage-grotesque-latin-variable.woff2
+curl -fsSL 'https://fonts.gstatic.com/s/instrumentsans/v4/pxicypc9vsFDm051Uf6KVwgkfoSbT2lBgGygpg.woff2' -o public/fonts/instrument-sans-latin-variable.woff2
 ```
 
-Expected: six non-empty WOFF2 files exist. If the current licence does not permit commercial self-hosting, stop this task and ask Godstime to provide properly licensed Cabinet Grotesk and Satoshi WOFF2 files; do not substitute unapproved fonts.
-
-Create `docs/licenses/fontshare-fonts.md` with the actual review date:
-
-```markdown
-# Fontshare font provenance
-
-- Families: Cabinet Grotesk and Satoshi
-- Source: https://www.fontshare.com/
-- Licence reviewed: https://www.fontshare.com/licenses/itf-ffl
-- Retrieved: 2026-07-23
-- Production use: self-hosted WOFF2 files only; no Fontshare runtime request
-```
+Expected: both files are non-empty WOFF2 binaries. Bricolage Grotesque exposes
+weights 200–800; Instrument Sans exposes weights 400–700. Create
+`docs/licenses/open-fonts.md` with the exact CSS URLs, WOFF2 URLs, retrieval
+date, hashes, supported ranges, metadata URLs, and licence URLs. Retain the
+verbatim family licences as `bricolage-grotesque-OFL.txt` and
+`instrument-sans-OFL.txt`. Production must make no browser-time font request.
 
 - [ ] **Step 2: Copy the canonical SVG and derive colour-only theme variants without changing geometry**
 
@@ -588,24 +588,20 @@ Create `src/app/fonts.ts`:
 ```ts
 import localFont from "next/font/local";
 
-export const cabinetGrotesk = localFont({
-  variable: "--font-cabinet",
+export const bricolageGrotesque = localFont({
+  variable: "--font-bricolage",
   display: "swap",
-  src: [
-    { path: "../../public/fonts/cabinet-grotesk-400.woff2", weight: "400" },
-    { path: "../../public/fonts/cabinet-grotesk-500.woff2", weight: "500" },
-    { path: "../../public/fonts/cabinet-grotesk-700.woff2", weight: "700" },
-  ],
+  src: "../../public/fonts/bricolage-grotesque-latin-variable.woff2",
+  weight: "200 800",
+  style: "normal",
 });
 
-export const satoshi = localFont({
-  variable: "--font-satoshi",
+export const instrumentSans = localFont({
+  variable: "--font-instrument",
   display: "swap",
-  src: [
-    { path: "../../public/fonts/satoshi-400.woff2", weight: "400" },
-    { path: "../../public/fonts/satoshi-500.woff2", weight: "500" },
-    { path: "../../public/fonts/satoshi-700.woff2", weight: "700" },
-  ],
+  src: "../../public/fonts/instrument-sans-latin-variable.woff2",
+  weight: "400 700",
+  style: "normal",
 });
 ```
 
@@ -618,10 +614,10 @@ Replace `src/app/globals.css` with:
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
-  --font-sans: var(--font-satoshi);
-  --font-body: var(--font-satoshi);
-  --font-heading: var(--font-cabinet);
-  --font-display: var(--font-cabinet);
+  --font-sans: var(--font-instrument);
+  --font-body: var(--font-instrument);
+  --font-heading: var(--font-bricolage);
+  --font-display: var(--font-bricolage);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -730,7 +726,7 @@ body {
   margin: 0;
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-satoshi), sans-serif;
+  font-family: var(--font-instrument), sans-serif;
   text-rendering: optimizeLegibility;
 }
 
@@ -784,7 +780,7 @@ Replace `src/app/layout.tsx` with:
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
-import { cabinetGrotesk, satoshi } from "./fonts";
+import { bricolageGrotesque, instrumentSans } from "./fonts";
 import { resolveTheme, THEME_COOKIE } from "@/lib/theme";
 import "./globals.css";
 
@@ -801,7 +797,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     <html
       lang="en"
       data-theme={theme}
-      className={`${cabinetGrotesk.variable} ${satoshi.variable} ${theme === "dark" ? "dark" : ""}`}
+      className={`${bricolageGrotesque.variable} ${instrumentSans.variable} ${theme === "dark" ? "dark" : ""}`}
       suppressHydrationWarning
     >
       <body>{children}</body>
@@ -825,7 +821,7 @@ Expected: all four theme assertions pass; TypeScript and ESLint exit with status
 - [ ] **Step 9: Commit the theme and canonical brand assets**
 
 ```bash
-git add public/fonts public/brand docs/licenses docs/brand package.json pnpm-lock.yaml src/app/fonts.ts src/app/globals.css src/app/layout.tsx src/lib/theme.ts src/lib/theme.test.ts src/components/theme src/components/ui
+git add public/fonts public/brand docs/licenses docs/brand docs/superpowers/plans/2026-07-23-gt-nventionz-brand-experience-implementation.md docs/superpowers/specs/2026-07-23-gt-nventionz-website-design.md package.json pnpm-lock.yaml src/app/fonts.ts src/app/globals.css src/app/layout.tsx src/lib/theme.ts src/lib/theme.test.ts src/components/theme src/components/ui
 git commit -s -m "feat: add light-first cobalt brand system" \
   -m "Commit-Message-Assisted-by: Claude (via Claude Code)"
 ```
