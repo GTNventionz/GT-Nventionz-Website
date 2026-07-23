@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
+import { SiteShell } from "@/components/layout/site-shell";
 import { resolveTheme, THEME_COOKIE } from "@/lib/theme";
 import { bricolageGrotesque, instrumentSans } from "./fonts";
 import "./globals.css";
@@ -25,7 +26,9 @@ export default async function RootLayout({
       }`}
       suppressHydrationWarning
     >
-      <body>{children}</body>
+      <body>
+        <SiteShell initialTheme={theme}>{children}</SiteShell>
+      </body>
     </html>
   );
 }

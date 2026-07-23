@@ -1,0 +1,31 @@
+import Image from "next/image";
+import type { Theme } from "@/lib/theme";
+
+interface LogoProps {
+  className?: string;
+  preloadTheme?: Theme;
+}
+
+export function Logo({ className = "", preloadTheme }: LogoProps) {
+  return (
+    <span className={`relative inline-block aspect-[132/101] ${className}`}>
+      <Image
+        src="/brand/gt-nventionz-logo-light.svg"
+        alt="GT Nventionz"
+        fill
+        preload={preloadTheme === "light"}
+        sizes="132px"
+        className="object-contain dark:hidden"
+      />
+      <Image
+        src="/brand/gt-nventionz-logo-dark.svg"
+        alt=""
+        aria-hidden="true"
+        fill
+        preload={preloadTheme === "dark"}
+        sizes="132px"
+        className="hidden object-contain dark:block"
+      />
+    </span>
+  );
+}
