@@ -40,6 +40,7 @@ approved merely because it appears in this plan.
 - An explicit `light` or `dark` selection persists in the essential `gt-theme` cookie and is rendered by the server without a theme flash.
 - Porcelain Cobalt tokens are exactly: background `#F4F7FB`, foreground `#071B33`, surface `#FFFFFF`, surface-alt `#E8EEF8`, primary `#164FB8`, primary-hover `#0E3E98`, ion `#4D88FF`, muted `#53647D`, border `rgba(7, 27, 51, 0.15)`, focus `#4D88FF`.
 - Midnight Cobalt tokens are exactly: background `#030B19`, foreground `#EDF7FF`, surface `#08162E`, surface-alt `#102B71`, primary `#4D88FF`, primary-hover `#77A4FF`, ion `#4D88FF`, muted `#9FB0CA`, border `#284780`, focus `#77A4FF`.
+- Ion action extensions are named tokens in both themes: ion foreground `#030B19` and ion hover `#77A4FF`. Both the default and hover pairs must retain at least 4.5:1 contrast; components must not repeat these values as arbitrary Tailwind colours.
 - Use Bricolage Grotesque for display and Instrument Sans for body/interface; self-host exactly one official Google Fonts Latin variable WOFF2 per family through `next/font/local`, and retain each family’s complete OFL text and provenance. Godstime approved this substitution on 2026-07-23 because Fontshare's current FFL did not clearly authorize self-hosted webfont serving.
 - Use `/Users/godstime/Downloads/GT NVENTIONZ LOGO.svg` as the canonical logo source; never redraw its geometry and never use the 132 × 101 PNG as the production master.
 - Shark UI requires Tailwind CSS v4 and owns accessible navigation, mobile Sheet, Button, and Skip Nav behaviour in this plan.
@@ -662,6 +663,8 @@ Replace `src/app/globals.css` with:
   --color-accent: var(--surface-alt);
   --color-accent-foreground: var(--foreground);
   --color-ion: var(--ion);
+  --color-ion-foreground: var(--ion-foreground);
+  --color-ion-hover: var(--ion-hover);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-info: var(--info);
@@ -696,6 +699,8 @@ Replace `src/app/globals.css` with:
   --primary-foreground: #ffffff;
   --primary-hover: #0e3e98;
   --ion: #4d88ff;
+  --ion-foreground: #030b19;
+  --ion-hover: #77a4ff;
   --muted: #53647d;
   --border: rgba(7, 27, 51, 0.15);
   --input: rgba(7, 27, 51, 0.19);
@@ -723,6 +728,8 @@ html[data-theme="dark"] {
   --primary-foreground: #030b19;
   --primary-hover: #77a4ff;
   --ion: #4d88ff;
+  --ion-foreground: #030b19;
+  --ion-hover: #77a4ff;
   --muted: #9fb0ca;
   --border: #284780;
   --input: #36598f;
@@ -779,7 +786,7 @@ button:not(:disabled),
 
 ::selection {
   background: var(--ion);
-  color: #030b19;
+  color: var(--ion-foreground);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2886,8 +2893,15 @@ git commit -s -m "feat: add truthful narrative routes" \
 
 **Files:**
 - Create: `src/components/home/homepage-sections.tsx`
+- Create: `src/app/theme-tokens.test.ts`
 - Replace: `src/app/page.tsx`
 - Replace: `src/app/page.test.tsx`
+- Modify: `src/app/globals.css`
+- Modify: `src/components/audience/audience-gateway.tsx`
+- Modify: `src/components/layout/site-header.tsx`
+- Modify: `src/components/layout/site-shell.test.tsx`
+- Modify: `src/components/theme/theme-toggle.tsx`
+- Modify: `src/components/theme/theme-toggle.test.tsx`
 - Modify: `docs/superpowers/plans/2026-07-23-gt-nventionz-brand-experience-implementation.md`
 
 **Interfaces:**
@@ -2899,7 +2913,8 @@ git commit -s -m "feat: add truthful narrative routes" \
 Replace `src/app/page.test.tsx` with a comprehensive contract suite. The
 following examples are the minimum assertions; the committed suite also locks
 ordered outcome/process content, the static SVG anatomy, practical targets,
-responsive class contracts, and every nullable omission:
+responsive and 200%-zoom-safe class contracts, named Ion action tokens with
+programmed contrast, and every nullable omission:
 
 ```tsx
 import { render, screen, within } from "@testing-library/react";
@@ -2975,6 +2990,28 @@ describe("HomePage", () => {
     expect(screen.getByTestId("possibility-signal")).toHaveTextContent("Studio Concept");
     expect(within(screen.getByTestId("possibility-signal")).getByText("Studio Concept")).toHaveClass("text-foreground");
   });
+
+  it("separates narrow hero geometry from shared section padding", () => {
+    render(<AudiencePreferenceProvider><HomepageSections /></AudiencePreferenceProvider>);
+    const hero = screen.getByTestId("home-hero");
+    const heading = within(hero).getByRole("heading", { level: 1 });
+    const founderAction = screen.getByTestId("hero-founder-path");
+
+    expect(hero).toHaveClass(
+      "px-3",
+      "min-[360px]:px-5",
+      "py-4",
+      "min-[360px]:py-10",
+      "[@media(max-height:32rem)]:py-1!",
+    );
+    expect(hero).not.toHaveClass("py-20", "md:py-28");
+    expect(heading).toHaveClass(
+      "break-words",
+      "text-[clamp(2rem,14vw,5.75rem)]",
+      "[@media(max-height:32rem)]:text-[clamp(2rem,8vw,3.25rem)]!",
+    );
+    expect(founderAction).toHaveClass("h-auto!", "w-full", "min-w-0", "whitespace-normal!", "sm:w-auto");
+  });
 });
 ```
 
@@ -3005,21 +3042,25 @@ import {
 } from "@/content/possibilities";
 import { creationProcess } from "@/content/process";
 
-const section = "mx-auto max-w-[90rem] px-5 py-20 md:px-8 md:py-28";
+const sectionFrame =
+  "mx-auto w-full max-w-[90rem] px-5 md:px-8 xl:px-10";
+const section = `${sectionFrame} py-20 md:py-28`;
+const heroFrame =
+  "mx-auto w-full max-w-[90rem] px-3 min-[360px]:px-5 md:px-8 xl:px-10";
 
 export function HomeHero() {
   return (
-    <section data-testid="home-hero" className={`${section} grid min-h-[calc(100svh-5rem)] grid-cols-1 items-center gap-10 xl:grid-cols-[minmax(0,1.08fr)_minmax(24rem,.92fr)]`}>
-      <div className="relative z-10">
+    <section data-testid="home-hero" className={`${heroFrame} grid min-h-[calc(100svh-5rem)] grid-cols-1 items-center gap-8 py-4 min-[360px]:gap-12 min-[360px]:py-10 md:gap-16 md:py-12 xl:grid-cols-[minmax(0,1.08fr)_minmax(24rem,.92fr)] xl:gap-8 xl:py-16 [@media(max-height:32rem)]:py-1!`}>
+      <div className="relative z-10 min-w-0">
         <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">{brand.motto}</p>
-        <h1 className="mt-6 max-w-5xl text-6xl font-medium leading-[.9] sm:text-7xl lg:text-[clamp(5rem,8vw,8.5rem)]">
+        <h1 className="mt-3 min-w-0 max-w-[9ch] break-words text-[clamp(2rem,14vw,5.75rem)] font-medium leading-[.92] min-[360px]:mt-5 min-[360px]:leading-[.88] xl:text-[clamp(6.5rem,8vw,8.5rem)] [@media(max-height:32rem)]:mt-1! [@media(max-height:32rem)]:text-[clamp(2rem,8vw,3.25rem)]! [@media(max-height:32rem)]:leading-[.88]!">
           The future needs creators.
         </h1>
-        <p className="mt-8 max-w-2xl text-lg leading-8 text-muted-foreground md:text-xl">
+        <p className="mt-4 max-w-2xl text-[clamp(1rem,4vw,1.25rem)] leading-[1.55] text-muted-foreground min-[360px]:mt-6 md:mt-8">
           GT Nventionz awakens people to what is possible and helps them turn ambitious ideas into meaningful digital reality.
         </p>
-        <div className="mt-10 flex flex-col gap-3 sm:flex-row">
-          <Button asChild size="xl" pill className="min-h-12 px-6">
+        <div data-testid="hero-actions" className="mt-5 flex min-w-0 max-w-full flex-col gap-3 min-[360px]:mt-8 sm:flex-row md:mt-10">
+          <Button asChild size="xl" pill className="h-auto! min-h-12 w-full min-w-0 max-w-full whitespace-normal! px-4 py-3 sm:w-auto sm:px-6">
             <AudiencePathLink
               audience="founder"
               href="/for-founders"
@@ -3033,7 +3074,7 @@ export function HomeHero() {
             size="xl"
             pill
             variant="outline"
-            className="min-h-12 bg-surface px-6 hover:bg-surface-alt"
+            className="h-auto! min-h-12 w-full min-w-0 max-w-full whitespace-normal! bg-surface px-4 py-3 hover:bg-surface-alt sm:w-auto sm:px-6"
           >
             <AudiencePathLink
               audience="business"
@@ -3111,7 +3152,7 @@ export function CreationProcess() {
             <p className="mt-4 text-sm leading-6 text-muted-foreground">{stage.description}</p>
             {stage.output ? (
               <p data-process-output className="mt-6 text-sm font-medium">
-                Output: {stage.output}
+                {stage.output}
               </p>
             ) : null}
           </li>
@@ -3161,7 +3202,7 @@ export function FinalApplicationCta() {
         <h2 className="max-w-5xl text-4xl font-medium leading-tight sm:text-6xl">
           You do not need to know every technical answer. You need a meaningful opportunity and the willingness to build it properly.
         </h2>
-        <AudienceApplyLink size="xl" pill className="mt-10 min-h-11">
+        <AudienceApplyLink size="xl" pill className="mt-10 min-h-12 bg-ion text-ion-foreground hover:bg-ion-hover">
           Apply to build with us
         </AudienceApplyLink>
       </div>
@@ -3206,7 +3247,7 @@ export default function HomePage() {
 Run:
 
 ```bash
-pnpm exec vitest run src/app/page.test.tsx
+pnpm exec vitest run src/app/page.test.tsx src/app/theme-tokens.test.ts
 pnpm test
 pnpm typecheck
 pnpm lint
@@ -3232,6 +3273,71 @@ reduced-motion acceptance.
 git add src/components/home src/app/page.tsx src/app/page.test.tsx \
   docs/superpowers/plans/2026-07-23-gt-nventionz-brand-experience-implementation.md
 git commit -s -m "feat: compose responsive conversion homepage" \
+  -m "Commit-Message-Assisted-by: Claude (via Claude Code)"
+```
+
+- [ ] **Step 6: Apply the 200% zoom and Ion-token approval correction**
+
+Keep shared content sections on `section`, but compose the hero from
+`heroFrame` so `py-20 md:py-28` can never override the hero's narrow padding.
+At sub-360 CSS-pixel widths, use the 2rem fluid display floor, `break-words`,
+12-pixel gutters, and vertically growing full-width actions with
+`whitespace-normal!`; retain the `xl` two-column threshold. At viewport heights
+of 32rem or less, force compact hero padding, heading scale, and vertical
+spacing so the first action remains in the initial viewport at the effective
+195 × 422, 384 × 512, 512 × 384, and 720 × 450 CSS-pixel zoom geometries.
+At the sub-360 extreme, collapse the theme toggle to its still-labelled icon,
+compact the header logo and gaps without shrinking either 44-pixel control,
+allow gateway and terminal actions to grow vertically, and use
+`overflow-wrap: anywhere` only where long display words otherwise establish a
+minimum content width. Export
+`ion-foreground` and `ion-hover` through Tailwind and verify both Ion action
+states remain at least 4.5:1 in Porcelain Cobalt and Midnight Cobalt.
+
+Run:
+
+```bash
+pnpm exec vitest run src/app/page.test.tsx src/app/theme-tokens.test.ts \
+  src/components/layout/site-shell.test.tsx \
+  src/components/theme/theme-toggle.test.tsx
+pnpm exec vitest run --no-file-parallelism
+pnpm typecheck
+pnpm lint
+pnpm build
+```
+
+Expected: focused reflow/token tests, the deterministic full suite, typecheck,
+lint, and production build pass. Controller browser acceptance must confirm
+zero horizontal root overflow, usable non-overlapping actions, and the first
+action inside the initial viewport at the four approved physical viewports
+under 200% zoom.
+
+Measured against the production build in Chrome at the four effective 200%
+geometries:
+
+- 195 × 422: root scroll/client width 180/180; first CTA bottom/client height
+  420.86/422.
+- 384 × 512: root scroll/client width 369/369; first CTA bottom/client height
+  320.64/512.
+- 512 × 384: root scroll/client width 497/497; first CTA bottom/client height
+  361.09/384.
+- 720 × 450: root scroll/client width 705/705; first CTA bottom/client height
+  362.25/450.
+
+The 195 × 422 inspection must additionally confirm no horizontal content
+overflow in any rendered `h1`, `h2`, `h3`, or `p`, including inside the
+overflow-clipped founder card.
+
+```bash
+git add src/components/audience/audience-gateway.tsx \
+  src/components/home/homepage-sections.tsx \
+  src/components/layout/site-header.tsx \
+  src/components/layout/site-shell.test.tsx \
+  src/components/theme/theme-toggle.tsx \
+  src/components/theme/theme-toggle.test.tsx \
+  src/app/globals.css src/app/page.test.tsx src/app/theme-tokens.test.ts \
+  docs/superpowers/plans/2026-07-23-gt-nventionz-brand-experience-implementation.md
+git commit -s -m "fix: preserve homepage reflow at zoom" \
   -m "Commit-Message-Assisted-by: Claude (via Claude Code)"
 ```
 

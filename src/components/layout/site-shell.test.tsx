@@ -22,6 +22,20 @@ describe("SiteShell", () => {
       "#main-content",
     );
     expect(screen.getByTestId("site-header")).toBeInTheDocument();
+    expect(screen.getByTestId("site-header-inner")).toHaveClass(
+      "gap-1",
+      "px-2",
+      "min-[360px]:gap-5",
+      "min-[360px]:px-5",
+    );
+    expect(
+      screen.getByRole("link", { name: "GT Nventionz home" }).firstElementChild,
+    ).toHaveClass(
+      "h-12",
+      "w-14",
+      "min-[360px]:h-14",
+      "min-[360px]:w-[4.6rem]",
+    );
     expect(screen.getByTestId("desktop-navigation")).toHaveAccessibleName(
       "Primary navigation",
     );

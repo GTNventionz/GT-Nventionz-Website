@@ -133,6 +133,11 @@ describe("HomePage", () => {
     expect(accountability).toHaveTextContent(founder.conviction);
     expect(accountability).toHaveTextContent(founder.directResponsibility);
     expect(accountability).toHaveTextContent(founder.projectSelectivity);
+    expect(screen.getByTestId("founder-identity")).toHaveClass("min-w-0");
+    expect(within(accountability).getByText(founder.name)).toHaveClass(
+      "[overflow-wrap:anywhere]",
+      "max-[359px]:text-2xl",
+    );
 
     const finalInvitation = screen.getByTestId("final-application-cta");
     expect(finalInvitation).toHaveTextContent(
@@ -209,6 +214,19 @@ describe("HomePage", () => {
     expect(founderGateway).toHaveClass("min-h-64");
     expect(businessGateway).toHaveClass("min-h-64");
     expect(application).toHaveClass("min-h-12");
+    expect(application).toHaveClass(
+      "bg-ion",
+      "text-ion-foreground",
+      "hover:bg-ion-hover",
+      "h-auto!",
+      "w-full",
+      "min-w-0",
+      "max-w-full",
+      "whitespace-normal!",
+      "sm:w-auto",
+    );
+    expect(application.className).not.toContain("text-[#");
+    expect(application.className).not.toContain("hover:bg-[#");
 
     const preventNavigation = (event: MouseEvent) => event.preventDefault();
     window.addEventListener("click", preventNavigation);
@@ -313,15 +331,102 @@ describe("HomePage", () => {
     );
   });
 
-  it("locks the responsive hero and five-stage layout contracts", () => {
+  it("locks the responsive and 200% zoom-safe hero contracts", () => {
     renderHomepage();
 
-    expect(screen.getByTestId("home-hero")).toHaveClass(
+    const hero = screen.getByTestId("home-hero");
+    const heading = within(hero).getByRole("heading", { level: 1 });
+    const motto = within(hero).getByText("Invent. Innovate. Inspire.");
+    const actions = screen.getByTestId("hero-actions");
+    const founderAction = screen.getByTestId("hero-founder-path");
+    const businessAction = screen.getByTestId("hero-business-path");
+
+    expect(hero).toHaveClass(
       "grid-cols-1",
       "xl:grid-cols-[minmax(0,1.08fr)_minmax(24rem,.92fr)]",
+      "px-3",
+      "min-[360px]:px-5",
+      "py-4",
+      "min-[360px]:py-10",
+      "md:py-12",
+      "xl:py-16",
+      "[@media(max-height:32rem)]:py-1!",
     );
+    expect(hero).not.toHaveClass("py-20", "md:py-28");
+    expect(heading).toHaveClass(
+      "min-w-0",
+      "max-w-[9ch]",
+      "break-words",
+      "text-[clamp(2rem,14vw,5.75rem)]",
+      "[@media(max-height:32rem)]:mt-1!",
+      "[@media(max-height:32rem)]:text-[clamp(2rem,8vw,3.25rem)]!",
+      "[@media(max-height:32rem)]:leading-[0.88]!",
+    );
+    expect(heading.className).not.toContain("3.6rem");
+    expect(motto).toHaveClass(
+      "max-[359px]:whitespace-nowrap",
+      "max-[359px]:text-[10px]",
+      "max-[359px]:tracking-[0.08em]",
+    );
+    expect(actions).toHaveClass(
+      "min-w-0",
+      "max-w-full",
+      "[@media(max-height:32rem)]:mt-2!",
+    );
+    for (const action of [founderAction, businessAction]) {
+      expect(action).toHaveClass(
+        "h-auto!",
+        "w-full",
+        "min-w-0",
+        "max-w-full",
+        "whitespace-normal!",
+        "max-[359px]:gap-1",
+        "max-[359px]:px-3",
+        "sm:w-auto",
+      );
+    }
+  });
+
+  it("keeps the five-stage layout two-column at md and five-column at xl", () => {
+    renderHomepage();
+
     expect(
       within(screen.getByTestId("creation-process")).getByRole("list"),
     ).toHaveClass("md:grid-cols-2", "xl:grid-cols-5");
+  });
+
+  it("lets the audience gateway reflow below 360 CSS pixels", () => {
+    renderHomepage();
+
+    const gateway = screen.getByTestId("audience-gateway");
+    for (const link of within(gateway).getAllByRole("link")) {
+      expect(link).toHaveClass(
+        "min-w-0",
+        "max-[359px]:p-4",
+        "max-[359px]:[&_svg]:hidden",
+      );
+      expect(within(link).getByRole("heading", { level: 3 })).toHaveClass(
+        "break-words",
+        "max-[359px]:text-2xl",
+      );
+    }
+  });
+
+  it("allows long homepage headings to wrap at extreme zoom", () => {
+    renderHomepage();
+
+    expect(
+      screen.getByRole("heading", { name: "The Imagination Gap" }),
+    ).toHaveClass("[overflow-wrap:anywhere]");
+    expect(
+      screen.getByRole("heading", {
+        name: /You do not need to know every technical answer/,
+      }),
+    ).toHaveClass("[overflow-wrap:anywhere]");
+    for (const heading of within(
+      screen.getByTestId("creation-process"),
+    ).getAllByRole("heading", { level: 3 })) {
+      expect(heading).toHaveClass("[overflow-wrap:anywhere]");
+    }
   });
 });

@@ -16,13 +16,19 @@ export function SiteHeader({ initialTheme }: { initialTheme: Theme }) {
       data-testid="site-header"
       className="sticky top-0 z-40 border-b border-border/80 bg-background/92 backdrop-blur-xl"
     >
-      <div className="mx-auto flex h-20 max-w-[90rem] items-center gap-5 px-5 md:px-8">
+      <div
+        data-testid="site-header-inner"
+        className="mx-auto flex h-20 max-w-[90rem] items-center gap-1 px-2 min-[360px]:gap-5 min-[360px]:px-5 md:px-8"
+      >
         <Link
           href="/"
           aria-label="GT Nventionz home"
-          className="mr-auto rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+          className="mr-auto shrink-0 rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
         >
-          <Logo className="h-14 w-[4.6rem]" preloadTheme={initialTheme} />
+          <Logo
+            className="h-12 w-14 min-[360px]:h-14 min-[360px]:w-[4.6rem]"
+            preloadTheme={initialTheme}
+          />
         </Link>
         <nav
           aria-label="Primary navigation"

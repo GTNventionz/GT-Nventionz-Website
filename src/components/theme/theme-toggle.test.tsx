@@ -9,6 +9,13 @@ describe("ThemeToggle", () => {
     expect(screen.getByTestId("theme-toggle")).toHaveClass(
       "focus-visible:ring-[3px]",
       "focus-visible:ring-ring",
+      "min-w-11",
+      "px-0",
+      "min-[360px]:px-4",
+    );
+    expect(screen.getByText("Dark")).toHaveClass(
+      "hidden",
+      "min-[360px]:inline",
     );
   });
 

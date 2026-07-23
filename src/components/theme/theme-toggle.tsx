@@ -36,14 +36,16 @@ export function ThemeToggle({ initialTheme }: ThemeToggleProps) {
       aria-label={`Switch to ${nextThemeName}`}
       aria-pressed={isDark}
       onClick={applyTheme}
-      className="min-h-11 rounded-full bg-surface px-4 text-foreground hover:bg-surface-alt"
+      className="min-h-11 min-w-11 rounded-full bg-surface px-0 text-foreground hover:bg-surface-alt min-[360px]:px-4"
     >
       {isDark ? (
         <Sun aria-hidden="true" size={16} />
       ) : (
         <Moon aria-hidden="true" size={16} />
       )}
-      <span>{isDark ? "Light" : "Dark"}</span>
+      <span className="hidden min-[360px]:inline">
+        {isDark ? "Light" : "Dark"}
+      </span>
     </Button>
   );
 }

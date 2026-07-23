@@ -14,10 +14,13 @@ import {
 } from "@/content/possibilities";
 import { creationProcess } from "@/content/process";
 
-const section =
-  "mx-auto w-full max-w-[90rem] px-5 py-20 md:px-8 md:py-28 xl:px-10";
+const sectionFrame =
+  "mx-auto w-full max-w-[90rem] px-5 md:px-8 xl:px-10";
+const section = `${sectionFrame} py-20 md:py-28`;
+const heroFrame =
+  "mx-auto w-full max-w-[90rem] px-3 min-[360px]:px-5 md:px-8 xl:px-10";
 const sectionHeading =
-  "max-w-5xl text-4xl font-medium leading-[1.02] tracking-[-0.035em] sm:text-6xl";
+  "max-w-5xl [overflow-wrap:anywhere] text-4xl font-medium leading-[1.02] tracking-[-0.035em] max-[359px]:text-3xl sm:text-6xl";
 const coordinate =
   "font-mono text-xs font-medium uppercase tracking-[0.2em] text-primary";
 
@@ -108,23 +111,30 @@ export function HomeHero() {
   return (
     <section
       data-testid="home-hero"
-      className={`${section} grid min-h-[calc(100svh-5rem)] grid-cols-1 content-center items-center gap-12 py-10 md:gap-16 md:py-16 xl:grid-cols-[minmax(0,1.08fr)_minmax(24rem,.92fr)] xl:gap-8 xl:py-20`}
+      className={`${heroFrame} grid min-h-[calc(100svh-5rem)] grid-cols-1 content-center items-center gap-8 py-4 min-[360px]:gap-12 min-[360px]:py-10 md:gap-16 md:py-12 xl:grid-cols-[minmax(0,1.08fr)_minmax(24rem,.92fr)] xl:gap-8 xl:py-16 [@media(max-height:32rem)]:py-1!`}
     >
-      <div className="relative z-10 max-w-5xl">
-        <p className={coordinate}>{brand.motto}</p>
-        <h1 className="mt-5 max-w-[9ch] text-[clamp(3.6rem,15vw,5.75rem)] font-medium leading-[0.88] tracking-[-0.065em] xl:text-[clamp(6.5rem,8vw,8.5rem)]">
+      <div className="relative z-10 min-w-0 max-w-5xl">
+        <p
+          className={`${coordinate} max-[359px]:whitespace-nowrap max-[359px]:text-[10px] max-[359px]:tracking-[0.08em]`}
+        >
+          {brand.motto}
+        </p>
+        <h1 className="mt-3 min-w-0 max-w-[9ch] break-words text-[clamp(2rem,14vw,5.75rem)] font-medium leading-[0.92] tracking-[-0.055em] min-[360px]:mt-5 min-[360px]:leading-[0.88] min-[360px]:tracking-[-0.065em] xl:text-[clamp(6.5rem,8vw,8.5rem)] [@media(max-height:32rem)]:mt-1! [@media(max-height:32rem)]:text-[clamp(2rem,8vw,3.25rem)]! [@media(max-height:32rem)]:leading-[0.88]!">
           The future needs creators.
         </h1>
-        <p className="mt-6 max-w-2xl text-lg leading-8 text-muted-foreground md:mt-8 md:text-xl">
+        <p className="mt-4 max-w-2xl text-[clamp(1rem,4vw,1.25rem)] leading-[1.55] text-muted-foreground min-[360px]:mt-6 md:mt-8 [@media(max-height:32rem)]:mt-2! [@media(max-height:32rem)]:leading-[1.4]!">
           GT Nventionz awakens people to what is possible and helps them turn
           ambitious ideas into meaningful digital reality.
         </p>
-        <div className="mt-8 flex flex-col gap-3 sm:flex-row md:mt-10">
+        <div
+          data-testid="hero-actions"
+          className="mt-5 flex min-w-0 max-w-full flex-col gap-3 min-[360px]:mt-8 sm:flex-row md:mt-10 [@media(max-height:32rem)]:mt-2!"
+        >
           <Button
             asChild
             size="xl"
             pill
-            className="min-h-12 px-6 focus-visible:opacity-100"
+            className="h-auto! min-h-12 w-full min-w-0 max-w-full justify-between whitespace-normal! px-4 py-3 text-left leading-5 focus-visible:opacity-100 max-[359px]:gap-1 max-[359px]:px-3 sm:w-auto sm:justify-center sm:px-6 sm:text-center"
           >
             <AudiencePathLink
               audience="founder"
@@ -140,7 +150,7 @@ export function HomeHero() {
             size="xl"
             pill
             variant="outline"
-            className="min-h-12 bg-surface px-6 hover:bg-surface-alt focus-visible:opacity-100"
+            className="h-auto! min-h-12 w-full min-w-0 max-w-full justify-between whitespace-normal! bg-surface px-4 py-3 text-left leading-5 hover:bg-surface-alt focus-visible:opacity-100 max-[359px]:gap-1 max-[359px]:px-3 sm:w-auto sm:justify-center sm:px-6 sm:text-center"
           >
             <AudiencePathLink
               audience="business"
@@ -154,7 +164,7 @@ export function HomeHero() {
         </div>
       </div>
 
-      <div className="mx-auto w-full max-w-[38rem] xl:justify-self-end">
+      <div className="mx-auto w-full min-w-0 max-w-[38rem] xl:justify-self-end">
         <StaticPossibilityField />
       </div>
     </section>
@@ -169,7 +179,7 @@ export function ImaginationGap() {
     >
       <div className={`${section} grid gap-8 md:grid-cols-[minmax(0,.6fr)_minmax(0,1.4fr)] md:gap-12`}>
         <h2 className={sectionHeading}>The Imagination Gap</h2>
-        <div className="max-w-3xl md:pt-2">
+        <div className="min-w-0 max-w-3xl [overflow-wrap:anywhere] md:pt-2">
           <p className="text-2xl font-medium leading-[1.25] tracking-[-0.025em] sm:text-4xl">
             Technological capability is advancing faster than many people’s
             awareness of what they can create.
@@ -239,7 +249,7 @@ export function CreationProcess() {
             className="relative min-h-72 border-b border-r border-border bg-surface p-6 md:p-7 md:last:col-span-2 xl:last:col-span-1"
           >
             <p className={coordinate}>{stage.index}</p>
-            <h3 className="mt-10 text-3xl font-medium tracking-[-0.03em]">
+            <h3 className="mt-10 [overflow-wrap:anywhere] text-3xl font-medium tracking-[-0.03em]">
               {stage.title}
             </h3>
             <p className="mt-5 text-sm leading-6 text-muted-foreground">
@@ -276,16 +286,16 @@ export function TrustAndPossibility({
     >
       <section
         data-testid="founder-accountability"
-        className="relative overflow-hidden border border-border bg-surface px-7 py-10 md:px-12 md:py-14"
+        className="relative min-w-0 overflow-hidden border border-border bg-surface px-7 py-10 md:px-12 md:py-14"
       >
         <div
           aria-hidden="true"
           className="absolute inset-y-0 left-0 w-1 bg-ion"
         />
         <h2 className={sectionHeading}>Founder accountability</h2>
-        <div className="mt-12 grid gap-8 md:grid-cols-[minmax(12rem,.55fr)_minmax(0,1fr)]">
-          <div>
-            <p className="text-4xl font-medium tracking-[-0.04em]">
+        <div className="mt-12 grid min-w-0 gap-8 md:grid-cols-[minmax(12rem,.55fr)_minmax(0,1fr)]">
+          <div data-testid="founder-identity" className="min-w-0">
+            <p className="[overflow-wrap:anywhere] text-4xl font-medium tracking-[-0.04em] max-[359px]:text-2xl">
               {founder.name}
             </p>
             <p className="mt-2 text-muted-foreground">{founder.role}</p>
@@ -328,14 +338,14 @@ export function FinalApplicationCta() {
       className="border-t border-border bg-foreground text-background"
     >
       <div className={`${section} py-20 md:py-28`}>
-        <h2 className="max-w-6xl text-4xl font-medium leading-[1.04] tracking-[-0.045em] sm:text-6xl xl:text-7xl">
+        <h2 className="max-w-6xl [overflow-wrap:anywhere] text-4xl font-medium leading-[1.04] tracking-[-0.045em] max-[359px]:text-3xl sm:text-6xl xl:text-7xl">
           You do not need to know every technical answer. You need a meaningful
           opportunity and the willingness to build it properly.
         </h2>
         <AudienceApplyLink
           size="xl"
           pill
-          className="mt-10 min-h-12 bg-ion px-6 text-[#030b19] hover:bg-[#77a4ff] focus-visible:opacity-100 md:mt-12"
+          className="mt-10 h-auto! min-h-12 w-full min-w-0 max-w-full justify-between whitespace-normal! bg-ion px-4 py-3 text-left text-ion-foreground hover:bg-ion-hover focus-visible:opacity-100 sm:w-auto sm:justify-center sm:px-6 sm:text-center md:mt-12"
         >
           Apply to build with us
           <ArrowIcon />
