@@ -1257,10 +1257,12 @@ prove all of these boundaries:
 
 Create `src/content/legal.test.ts` with a complete approved fixture. Prove the
 fixture passes, while every null or whitespace-only factual field, an empty
-processor list, any blank processor name, each missing page approval, and each
-null or whitespace-only page body fails. Assert the launch object has all facts
-null, processors empty, all page records unapproved with null bodies, and the
-default gate false.
+processor list, a sparse processor array, a non-array processor value, any blank
+processor name, each missing or undefined page record, each missing page
+approval, and each null or whitespace-only page body fails without throwing.
+Call the gate with null, non-object, and partial runtime values and prove it
+fails closed. Assert the launch object has all facts null, processors empty, all
+page records unapproved with null bodies, and the default gate false.
 
 Create `src/content/site.test.ts` and assert the exact primary/supporting href
 order plus the absence of `/possibilities` while the empty launch gate is
@@ -1487,24 +1489,34 @@ export const legalContent: LegalContent = {
   accessibilityStatement: { approved: false, body: null },
 };
 
-function isNonBlankString(value: string | null): value is string {
+function isNonBlankString(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
 }
 
-function isApprovedPage(page: LegalPage): boolean {
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isApprovedPage(page: unknown): boolean {
+  if (!isRecord(page)) return false;
+
   return page.approved === true && isNonBlankString(page.body);
 }
 
 export function hasApprovedLegalContent(
-  content: LegalContent = legalContent,
+  content: unknown = legalContent,
 ): boolean {
+  if (!isRecord(content)) return false;
+
+  const processors = content.processors;
+  if (!Array.isArray(processors) || processors.length === 0) return false;
+
   return (
     content.reviewStatus === "approved" &&
     isNonBlankString(content.controllerName) &&
     isNonBlankString(content.controllerContact) &&
     isNonBlankString(content.lawfulBasis) &&
-    content.processors.length > 0 &&
-    content.processors.every((processor) => isNonBlankString(processor)) &&
+    Array.from(processors).every((processor) => isNonBlankString(processor)) &&
     isNonBlankString(content.retentionPeriod) &&
     isNonBlankString(content.rightsContact) &&
     isNonBlankString(content.accessibilityContact) &&
@@ -2385,13 +2397,6 @@ export default function AboutPage() {
         {founder.collaboratorSelection ? (
           <p>{founder.collaboratorSelection}</p>
         ) : null}
-      </EditorialSection>
-      <EditorialSection title="Where it began">
-        <p>
-          “{brand.originSlogan}” described the original instinct: meaningful innovation improves
-          both an outcome and the process that creates it. Today that idea extends to helping more
-          people imagine and build with emerging technology.
-        </p>
       </EditorialSection>
     </EditorialPage>
   );

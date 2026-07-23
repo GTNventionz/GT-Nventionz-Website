@@ -100,6 +100,25 @@ describe("legal content review gate", () => {
     ).toBe(false);
   });
 
+  it("rejects a sparse processor collection", () => {
+    expect(
+      hasApprovedLegalContent({
+        ...completeLegalContent(),
+        processors: new Array<string>(1),
+      }),
+    ).toBe(false);
+  });
+
+  it("safely rejects a non-array processor value", () => {
+    const content = {
+      ...completeLegalContent(),
+      processors: "Approved processor",
+    };
+
+    expect(() => hasApprovedLegalContent(content)).not.toThrow();
+    expect(hasApprovedLegalContent(content)).toBe(false);
+  });
+
   it.each([
     "privacyNotice",
     "terms",
@@ -126,6 +145,32 @@ describe("legal content review gate", () => {
       }),
     ).toBe(false);
   });
+
+  it.each([
+    "privacyNotice",
+    "terms",
+    "accessibilityStatement",
+  ] as const)("safely rejects an omitted or undefined %s record", (page) => {
+    const omitted: Record<string, unknown> = { ...completeLegalContent() };
+    delete omitted[page];
+    const undefinedPage = {
+      ...completeLegalContent(),
+      [page]: undefined,
+    };
+
+    expect(() => hasApprovedLegalContent(omitted)).not.toThrow();
+    expect(hasApprovedLegalContent(omitted)).toBe(false);
+    expect(() => hasApprovedLegalContent(undefinedPage)).not.toThrow();
+    expect(hasApprovedLegalContent(undefinedPage)).toBe(false);
+  });
+
+  it.each([null, "legal content", 42, [], { reviewStatus: "approved" }])(
+    "safely rejects malformed runtime content %#",
+    (content) => {
+      expect(() => hasApprovedLegalContent(content)).not.toThrow();
+      expect(hasApprovedLegalContent(content)).toBe(false);
+    },
+  );
 
   it("does not let complete privacy facts approve missing terms or accessibility copy", () => {
     expect(
