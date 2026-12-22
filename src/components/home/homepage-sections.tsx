@@ -40,9 +40,10 @@ function titleLine(text: string) {
 
 // The homepage is one pinned stage: five beats, one idea each, in the
 // homepage's existing order and wording.
-export function HomeHero() {
+export function HomeHero({ introSeen = false }: { introSeen?: boolean }) {
   return (
     <CreatorsHero
+      introSeen={introSeen}
       beats={[
         { id: "bring-to-life", content: <QuestionBeat /> },
         { id: "build-more", content: <ImaginationGap /> },
@@ -358,6 +359,6 @@ export function FinalApplicationCta() {
 // OutcomeSystems, CreationProcess, TrustAndPossibility and FinalApplicationCta.
 // Their copy and tests stay in place; the homepage story now carries the
 // question, the thesis, both paths and the invitation to apply.
-export function HomepageSections() {
-  return <HomeHero />;
+export function HomepageSections({ introSeen = false }: { introSeen?: boolean }) {
+  return <HomeHero introSeen={introSeen} />;
 }

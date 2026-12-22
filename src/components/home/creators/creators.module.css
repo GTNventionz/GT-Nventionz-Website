@@ -103,6 +103,9 @@
 }
 .mark svg { display: block; width: 100%; }
 .hero[data-ready] canvas { opacity: 1; }
+.still { position: absolute; inset: 0; height: auto; }
+.hero[data-returning] .mark,
+.hero[data-ready] .still { display: none; }
 .hero[data-ready] .mark { opacity: 0; }
 .hero[data-failed] .mark use:first-of-type { color: #fff; }
 

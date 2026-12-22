@@ -26,6 +26,12 @@ vi.mock("@/components/home/creators/studio", async (importOriginal) => ({
   startStudio: vi.fn(() => ({ pause: vi.fn(), skip: vi.fn(), replay: vi.fn(), dispose: vi.fn() })),
 }));
 
+// The page reads the intro flag from the request's cookies.
+const requestCookies = vi.hoisted(() => new Map<string, string>());
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ get: (name: string) => requestCookies.has(name) ? { name, value: requestCookies.get(name) } : undefined }),
+}));
+
 const verifiedConcept: PossibilitySignal = {
   slug: "directed-possibility",
   title: "Directed Possibility",
@@ -432,7 +438,7 @@ describe("HomePage", () => {
     );
   });
 
-  it("has one H1, logical headings, no nested main, and one shell-owned main", () => {
+  it("has one H1, logical headings, no nested main, and one shell-owned main", async () => {
     const { unmount } = renderHomepage();
 
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
@@ -452,7 +458,7 @@ describe("HomePage", () => {
 
     render(
       <SiteShell initialTheme="light">
-        <HomePage />
+        {await HomePage()}
       </SiteShell>,
     );
 
@@ -540,5 +546,34 @@ describe("HomePage", () => {
     ).getAllByRole("heading", { level: 3 })) {
       expect(heading).toHaveClass("[overflow-wrap:anywhere]");
     }
+  });
+
+  it("plays the intro on a first visit and remembers that it has", async () => {
+    requestCookies.clear();
+    document.cookie = "gt-intro-seen=; Max-Age=0; Path=/";
+    render(<AudiencePreferenceProvider>{await HomePage()}</AudiencePreferenceProvider>);
+
+    const hero = screen.getByTestId("home-hero");
+    expect(hero).toHaveAttribute("data-creators-intro");
+    expect(document.cookie).not.toContain("gt-intro-seen=1");
+    await userEvent.setup().click(within(hero).getByRole("button", { name: "Skip intro" }));
+    expect(document.cookie).toContain("gt-intro-seen=1");
+  });
+
+  it("opens a returning visit on the finished page, and Replay still plays the intro", async () => {
+    requestCookies.set("gt-intro-seen", "1");
+    render(<AudiencePreferenceProvider>{await HomePage()}</AudiencePreferenceProvider>);
+
+    const hero = screen.getByTestId("home-hero");
+    expect(hero).not.toHaveAttribute("data-creators-intro");
+    expect(hero).toHaveAttribute("data-returning");
+    expect(within(hero).queryByRole("button", { name: "Skip intro" })).not.toBeInTheDocument();
+    expect(vi.mocked(startStudio).mock.calls.at(-1)![5]).toBe(true);
+
+    act(() => vi.mocked(startStudio).mock.calls.at(-1)![2]());
+    await userEvent.setup().click(within(hero).getByRole("button", { name: "Replay introduction" }));
+    expect(hero).toHaveAttribute("data-creators-intro");
+    expect(hero).not.toHaveAttribute("data-returning");
+    requestCookies.clear();
   });
 });

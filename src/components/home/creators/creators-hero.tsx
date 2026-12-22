@@ -3,6 +3,7 @@
 import { Pause, Play, RotateCcw } from "lucide-react";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { LoadingMark } from "./loading-mark";
+import { rememberIntro } from "@/lib/intro";
 import { followScroll, restAt, STORY } from "./follow-scroll";
 import { artwork, startStudio } from "./studio";
 import { writeQuestion } from "./write-question";
@@ -76,7 +77,9 @@ export type Beat = { id: string; content: ReactNode };
 
 // The homepage story: the bulb stays pinned on the left while scrolling moves
 // the beats on the right, one at a time. The first beat holds the question.
-export function CreatorsHero({ beats }: { beats: Beat[] }) {
+// The intro plays on a first visit only; `introSeen` opens straight on the
+// finished page, and Replay still plays it in full.
+export function CreatorsHero({ beats, introSeen = false }: { beats: Beat[]; introSeen?: boolean }) {
   const hero = useRef<HTMLElement>(null);
   const track = useRef<HTMLDivElement>(null);
   const area = useRef<HTMLDivElement>(null);
@@ -86,7 +89,8 @@ export function CreatorsHero({ beats }: { beats: Beat[] }) {
   const ink = useRef<SVGSVGElement>(null);
   const level = useRef<SVGPathElement>(null);
   const player = useRef<ReturnType<typeof startStudio> | null>(null);
-  const [phase, setPhase] = useState<"opening" | "question" | "skipped">("opening");
+  const [phase, setPhase] = useState<"opening" | "question" | "skipped">(introSeen ? "skipped" : "opening");
+  const [returning, setReturning] = useState(introSeen);
   const intro = phase === "opening";
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -120,7 +124,9 @@ export function CreatorsHero({ beats }: { beats: Beat[] }) {
     }
     const controller = startStudio(target, water, show, fallback, () => {
       setPhase(current => current === "opening" ? "question" : current);
-    });
+    }, introSeen);
+    // A returning visitor starts on the finished scene, not the light-up.
+    if (introSeen) controller.skip();
     player.current = controller;
     window.addEventListener("keydown", escape);
     window.addEventListener("scroll", skipOnScroll, {passive: true});
@@ -132,9 +138,11 @@ export function CreatorsHero({ beats }: { beats: Beat[] }) {
       window.removeEventListener("scroll", skipOnScroll);
       motion.removeEventListener("change", skip);
     };
-  }, [skip]);
+  }, [skip, introSeen]);
 
   useEffect(() => { pausedNow.current = paused; }, [paused]);
+  // Once the intro has played, or been skipped, don't show it again here.
+  useEffect(() => { if (phase !== "opening") rememberIntro(); }, [phase]);
   useEffect(() => {
     const section = hero.current, rail = track.current, svg = aura.current, text = area.current;
     if (!section || !rail || !svg || !text || typeof ResizeObserver !== "function") return;
@@ -146,6 +154,7 @@ export function CreatorsHero({ beats }: { beats: Beat[] }) {
   function replay() {
     window.scrollTo({ top: 0, behavior: "instant" });
     setPhase("opening");
+    setReturning(false);
     setReady(false);
     setPaused(false);
     player.current?.replay();
@@ -162,6 +171,7 @@ export function CreatorsHero({ beats }: { beats: Beat[] }) {
       data-ready={ready || undefined}
       data-paused={paused || undefined}
       data-failed={failed || undefined}
+      data-returning={returning || undefined}
     >
       <div className={styles.inner}>
         <div className={styles.stage}>
@@ -172,6 +182,8 @@ export function CreatorsHero({ beats }: { beats: Beat[] }) {
             {/* Warm light the story raises as the visitor chooses, then swells once. */}
             <div className={styles.flare} data-flare="" aria-hidden="true" />
             <div className={styles.mark}><LoadingMark level={level} /></div>
+            {/* A returning visitor sees the artwork itself while the canvas wakes. */}
+            {returning ? <div className={`${styles.poster} ${styles.still}`} style={{backgroundImage:`url(${artwork})`}} aria-hidden="true" /> : null}
             <noscript><div className={styles.poster} style={{backgroundImage:`url(${artwork})`}} /></noscript>
           </div>
         </div>
