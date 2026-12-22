@@ -1,7 +1,7 @@
 // The homepage is one pinned stage. The page keeps its native scroll, and the
 // scroll position drives the story:
-// - the beats on the right travel up and out as the next comes up from below,
-//   resting between moves so each one can be read;
+// - the beats on the right move up continuously with the scroll, from the
+//   first pixel, each passing the stage to the next;
 // - the floating lights get a kick against the scroll, then spring back.
 // Every value is a function of the scroll position (or decays to rest), so
 // scrolling back plays everything in reverse.
@@ -12,10 +12,9 @@ const KICK = 1.7; // screen px of push per px scrolled, before depth
 const LIMIT = 90; // screen px; approached softly so near and far layers stay apart
 const DEPTH = [1, .72, .48]; // nearer lights move further
 
-// How long each beat holds the stage, in screens of scrolling, and how much
-// of that is spent travelling to the next beat.
-export const BEATS = [1, 1, .9, 1.3, 1.6];
-const TRAVEL = .45;
+// Screens of scrolling from each beat to the next. The last is the payoff:
+// the invitation stays while the bulb gathers its light and swells.
+export const BEATS = [1, 1, 1, 1.1, 1.6];
 export const STORY = BEATS.reduce((sum, length) => sum + length, 0);
 
 export function springStep(y: number, v: number, kick: number, dt: number) {
@@ -26,15 +25,21 @@ export function springStep(y: number, v: number, kick: number, dt: number) {
 
 const clamp = (n: number) => Math.min(1, Math.max(0, n));
 const smooth = (n: number) => { const t = clamp(n); return t * t * (3 - 2 * t); };
-
 const lerp = (a: number, b: number, t: number) => a + (b - a) * clamp(t);
 
-// Progress through beat i's resting time (0 on arrival, 1 as it leaves).
-function within(s: number, i: number) {
-  const start = BEATS.slice(0, i).reduce((sum, length) => sum + length, 0);
-  const from = i ? start + TRAVEL / 2 : 0;
-  const to = i < BEATS.length - 1 ? start + BEATS[i] - TRAVEL / 2 : start + BEATS[i];
-  return clamp((s - from) / (to - from));
+// Where beat i is centred on the stage, in screens: used for page links.
+export function restAt(i: number) {
+  return BEATS.slice(0, i).reduce((sum, length) => sum + length, 0);
+}
+
+// The beat position for a scroll position s (in screens). It moves in direct
+// proportion to the scroll, with no resting stretch, and stops at the last beat.
+export function storyAt(s: number) {
+  const last = BEATS.length - 1;
+  for (let i = 0; i < last; i++) {
+    if (s < restAt(i + 1)) return i + Math.max(0, s - restAt(i)) / BEATS[i];
+  }
+  return last;
 }
 
 // The bulb and the lights, as functions of the scroll position only, so
@@ -44,17 +49,17 @@ function within(s: number, i: number) {
 // lift: how far they surge upward, in screen px.
 export function momentsAt(s: number) {
   const pos = storyAt(s);
-  const chosen = within(s, 3), payoff = within(s, 4);
-  // Beat 3 waits for an answer: the bulb dims and the lights slow.
+  const payoff = clamp((s - restAt(4)) / BEATS[4]);
+  // Towards "Where are you starting from?" the bulb dims and the lights slow.
   let light = lerp(1, .72, pos - 1);
   let pull = 0, lift = 0, swell = 0;
-  // Beat 4: moving through the choices brightens the bulb and draws the lights in.
+  // Through the choices the bulb brightens and draws the lights in.
   if (pos > 2.5) {
-    light = lerp(.72, 1.18, chosen);
-    pull = .16 * chosen;
+    light = lerp(.72, 1.18, pos - 2.5);
+    pull = .16 * clamp(pos - 2.5);
   }
-  // Beat 5: the lights surge up into the bulb, it swells once, then lets them go.
-  if (pos > 3.5) {
+  // The invitation: the lights surge up into the bulb, it swells once, then lets them go.
+  if (pos >= 4) {
     const held = smooth(payoff / .5) - smooth((payoff - .55) / .4);
     pull = lerp(.16, .82, held);
     lift = -150 * held;
@@ -62,24 +67,6 @@ export function momentsAt(s: number) {
     light = 1.18 + .62 * swell;
   }
   return { light, pull, lift, swell };
-}
-
-// Where beat i is fully at rest, in screens: used for page links.
-export function restAt(i: number) {
-  if (i === 0) return 0;
-  const start = BEATS.slice(0, i).reduce((sum, length) => sum + length, 0);
-  return start + TRAVEL / 2 + .05;
-}
-
-// The beat position for a scroll position s (in screens): whole numbers while
-// a beat rests, fractions while it travels.
-export function storyAt(s: number) {
-  let pos = 0, boundary = 0;
-  for (let i = 0; i < BEATS.length - 1; i++) {
-    boundary += BEATS[i];
-    pos += smooth((s - (boundary - TRAVEL / 2)) / TRAVEL);
-  }
-  return pos;
 }
 
 export function followScroll(

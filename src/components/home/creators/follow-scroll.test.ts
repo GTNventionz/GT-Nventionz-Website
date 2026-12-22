@@ -25,7 +25,14 @@ describe("scroll-driven light drift", () => {
 });
 
 describe("story position", () => {
-  it("rests on each beat at its page link and moves forward only as the page scrolls", () => {
+  it("moves from the first pixel of scroll, with no resting stretch", () => {
+    expect(storyAt(.01)).toBeCloseTo(.01 / BEATS[0], 6);
+    for (let s = .05; s < restAt(BEATS.length - 1); s += .05) {
+      expect(storyAt(s + .01) - storyAt(s)).toBeGreaterThan(0);
+    }
+  });
+
+  it("centres each beat at its page link and moves forward only as the page scrolls", () => {
     BEATS.forEach((_, i) => expect(storyAt(restAt(i))).toBeCloseTo(i, 6));
     expect(storyAt(STORY)).toBe(BEATS.length - 1);
     let previous = -1;
