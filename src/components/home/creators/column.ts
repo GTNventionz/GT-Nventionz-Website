@@ -27,8 +27,9 @@ export const REACH = { left: .45, right: .45, top: .45, bottom: 0 };
 // The bulb's warm centre, where the light gathers back into.
 const HEART = { x: .5, y: .45 };
 // The bulb's outline in the painting's 1254-unit space (as the opening's lights use).
-// The outline runs a few px outside the painted rim; this pulls it in around the bulb's middle.
-const INSET = .965;
+// The outline runs a few px outside the painted rim. The first pass sits just
+// inside it and clears fully; the wider passes clear less, for a soft edge.
+const FEATHER: [inset: number, alpha: number][] = [[.995, .2], [.985, .3], [.975, .45], [.965, 1]];
 export const OUTLINE = "M622 16C401 16 237 55 179 96C75 167 91 431 215 602C317 759 372 853 377 930L393 1092Q623 1354 861 1092L873 930C879 847 945 744 1044 584C1140 423 1162 191 1075 107Q975 16 622 16Z";
 
 export function makeMotes(count = 200): Mote[] {
@@ -121,18 +122,18 @@ export function startColumn(canvas: HTMLCanvasElement, moving: () => boolean, co
       context.drawImage(sprite, px - r, py - r, r * 2, r * 2);
     }
     // Hide whatever is in front of the glass, so the light comes from behind it.
-    // The outline is pulled just inside the painted rim and feathered, so a mote
-    // fades in through the rim's own glow instead of popping out of thin air.
+    // The outline sits just inside the painted rim, and its edge is feathered
+    // by a few wider, fainter passes (canvas blur filters are missing in
+    // Safari), so a mote fades in through the rim's own glow.
     if (outline) {
-      const unit = width / spanX / 1254 * INSET;
-      const bulb = width / spanX;
-      context.globalAlpha = 1;
       context.globalCompositeOperation = "destination-out";
-      context.filter = `blur(${(bulb * .012).toFixed(1)}px)`;
-      context.setTransform(unit, 0, 0, unit,
-        (REACH.left + .5 * (1 - INSET)) / spanX * width, (REACH.top + .55 * (1 - INSET)) / spanY * height);
-      context.fill(outline);
-      context.filter = "none";
+      for (const [inset, alpha] of FEATHER) {
+        const unit = width / spanX / 1254 * inset;
+        context.globalAlpha = alpha;
+        context.setTransform(unit, 0, 0, unit,
+          (REACH.left + .5 * (1 - inset)) / spanX * width, (REACH.top + .55 * (1 - inset)) / spanY * height);
+        context.fill(outline);
+      }
     }
   }
   // Float only while the stage is on screen, the tab is visible and motion is allowed.
