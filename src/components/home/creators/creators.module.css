@@ -118,7 +118,7 @@
   pointer-events: none;
   transition: opacity .8s;
 }
-.hero[data-creators-intro] .column { opacity: 0; }
+.hero[data-creators-intro]:not([data-ready]) .column { opacity: 0; }
 /* After the opening, the lights around the bulb are the ones it emits, so the
    fixed lights of the opening hand over to the column. */
 .hero:not([data-creators-intro]) .aura { opacity: 0; transition: opacity 1.2s; }
@@ -304,6 +304,13 @@
 .controls button:focus-visible, .skip:focus-visible { outline: 2px solid #ffd21a; }
 
 @keyframes arrive { from { opacity: 0; } to { opacity: 1; } }
+/* The opposite of where the bulb is heading, then home. --drop is the phone's rise. */
+@keyframes trail {
+  0% { translate: 0 0; }
+  30% { translate: calc(var(--rest, 0px) * -.34) calc(var(--drop, 0px) * .34); }
+  62% { translate: calc(var(--rest, 0px) * -.12) calc(var(--drop, 0px) * .12); }
+  100% { translate: 0 0; }
+}
 @keyframes copyIn {
   from { opacity: 0; transform: translateY(13px); }
   to { opacity: 1; transform: translateY(0); }
@@ -385,6 +392,8 @@
   .hero[data-question] .origin { animation: release calc(1s * var(--intro-time)) both; }
   .hero[data-question] .layer { animation: follow calc(1.05s * var(--intro-time)) cubic-bezier(.44,.02,.23,1) both; }
   .hero[data-question] .aura { animation: gather calc(.76s * var(--intro-time)) cubic-bezier(.32,0,.4,1) both; }
+  /* The light drags behind the bulb as it moves into place, then catches up. */
+  .hero[data-question] .column { animation: trail calc(1.5s * var(--intro-time)) cubic-bezier(.25,.1,.25,1) both; }
   .hero[data-ready] .layer circle {
     --drift: -29px;
     animation: float 6.8s ease-in-out infinite;
@@ -416,7 +425,10 @@
    it rises into its place at the top as the question appears beneath it. */
 @media (scripting: enabled) and (prefers-reduced-motion: no-preference) and (max-width: 740px),
   (scripting: enabled) and (prefers-reduced-motion: no-preference) and (max-aspect-ratio: 10/11) {
-  .stage { transition: transform calc(1s * var(--intro-time)) var(--ease); }
-  .hero[data-creators-intro] .stage { transform: translateY(calc((100svh - var(--nav) - var(--size)) / 2)); }
+  .stage {
+    --drop: calc((100svh - var(--nav) - var(--size)) / 2);
+    transition: transform calc(1s * var(--intro-time)) var(--ease);
+  }
+  .hero[data-creators-intro] .stage { transform: translateY(var(--drop)); }
   .hero[data-question] .stage { animation: none; }
 }
