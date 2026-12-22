@@ -84,6 +84,15 @@
   /* Let the highlight at the crown fade out before it reaches the canvas edge. */
   mask-image: linear-gradient(transparent, black 1.8%, black 97.8%, transparent);
 }
+.flare {
+  position: absolute;
+  inset: -22%;
+  pointer-events: none;
+  opacity: 0;
+  mix-blend-mode: screen;
+  will-change: opacity;
+  background: radial-gradient(closest-side at 50% 42%, #ffd88a70 0%, #ffbb5458 34%, #ff9a2a33 62%, #ff8c1712 82%, transparent 100%);
+}
 .mark {
   position: absolute;
   /* Extend the mask past the SVG so it doesn't crop the soft amber light. */

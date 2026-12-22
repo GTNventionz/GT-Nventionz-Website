@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BEATS, restAt, springStep, STORY, storyAt } from "./follow-scroll";
+import { BEATS, momentsAt, restAt, springStep, STORY, storyAt } from "./follow-scroll";
 
 function run(kick: number) {
   const dt = 1 / 60;
@@ -34,5 +34,33 @@ describe("story position", () => {
       expect(pos).toBeGreaterThanOrEqual(previous);
       previous = pos;
     }
+  });
+});
+
+describe("bulb and light moments", () => {
+  const at = (i: number) => momentsAt(restAt(i));
+
+  it("dims while waiting for an answer and brightens as the visitor chooses", () => {
+    expect(at(0).light).toBe(1);
+    expect(at(2).light).toBeLessThan(.8);
+    expect(momentsAt(restAt(4) - .1).light).toBeGreaterThan(1.1);
+  });
+
+  it("swells once in the last beat and lets the lights go again before the stage lifts", () => {
+    let peaks = 0, previous = 0, rising = false;
+    for (let s = restAt(4); s <= STORY; s += .005) {
+      const { swell } = momentsAt(s);
+      if (swell < previous && rising) peaks++;
+      rising = swell > previous;
+      previous = swell;
+    }
+    expect(peaks).toBe(1);
+    expect(momentsAt(STORY).swell).toBeCloseTo(0, 6);
+    expect(momentsAt(STORY).lift).toBeCloseTo(0, 6);
+  });
+
+  it("is a function of the scroll position only, so scrolling back reverses it", () => {
+    for (let s = 0; s <= STORY; s += .37) expect(momentsAt(s)).toEqual(momentsAt(s));
+    expect(momentsAt(0)).toEqual({ light: 1, pull: 0, lift: 0, swell: 0 });
   });
 });

@@ -165,10 +165,12 @@ export function CreatorsHero({ beats }: { beats: Beat[] }) {
     >
       <div className={styles.inner}>
         <div className={styles.stage}>
-          <div className={styles.glass} role="img"
+          <div className={styles.glass} data-glass="" role="img"
             aria-label="Inside a glowing light bulb, people sketch, build and try a new app together.">
             <Atmosphere aura={aura} />
             <canvas ref={canvas} width="1254" height="1254" aria-hidden="true" />
+            {/* Warm light the story raises as the visitor chooses, then swells once. */}
+            <div className={styles.flare} data-flare="" aria-hidden="true" />
             <div className={styles.mark}><LoadingMark level={level} /></div>
             <noscript><div className={styles.poster} style={{backgroundImage:`url(${artwork})`}} /></noscript>
           </div>
