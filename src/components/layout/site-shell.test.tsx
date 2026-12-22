@@ -23,6 +23,8 @@ describe("SiteShell", () => {
       "#main-content",
     );
     expect(screen.getByTestId("site-header")).toBeInTheDocument();
+    const header = screen.getByTestId("site-header");
+    const footer = screen.getByTestId("site-footer");
     expect(screen.getByTestId("site-header-inner")).toHaveClass(
       "gap-1",
       "px-2",
@@ -43,7 +45,7 @@ describe("SiteShell", () => {
     expect(screen.getByTestId("mobile-navigation-trigger")).toHaveAccessibleName(
       "Open navigation",
     );
-    expect(screen.getByRole("link", { name: "About" })).toHaveClass(
+    expect(within(header).getByRole("link", { name: "About" })).toHaveClass(
       "min-h-11",
       "min-w-11",
       "focus-visible:ring-[3px]",
@@ -55,18 +57,21 @@ describe("SiteShell", () => {
     );
     expect(screen.queryByRole("link", { name: "Possibilities" })).not.toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: "Founders" }),
+      within(header).getByRole("link", { name: "Founders" }),
     ).toHaveAttribute("href", "/for-founders");
     expect(
-      screen.getByRole("link", { name: "Businesses" }),
+      within(header).getByRole("link", { name: "Businesses" }),
     ).toHaveAttribute("href", "/for-businesses");
     expect(
-      screen.getByRole("link", { name: "How We Create" }),
+      within(header).getByRole("link", { name: "How We Create" }),
     ).toHaveAttribute("href", "/how-we-create");
     expect(screen.getByTestId("site-main")).toContainElement(
       screen.getByRole("heading", { name: "Page title" }),
     );
-    expect(screen.getByTestId("site-footer")).toBeInTheDocument();
+    expect(within(footer).getByRole("navigation", { name: "Footer navigation" })).toBeInTheDocument();
+    expect(within(footer).getByRole("link", { name: "Founders" })).toHaveAttribute("href", "/for-founders");
+    expect(within(footer).getByRole("link", { name: "Businesses" })).toHaveAttribute("href", "/for-businesses");
+    expect(within(footer).getByRole("link", { name: "About" })).toHaveAttribute("href", "/about");
   });
 
   it("shares explicit Founder and Business choices with desktop and mobile Apply links", async () => {
@@ -78,6 +83,8 @@ describe("SiteShell", () => {
     );
 
     const desktopNavigation = screen.getByTestId("desktop-navigation");
+    const header = screen.getByTestId("site-header");
+    const footer = screen.getByTestId("site-footer");
     const founderLink = within(desktopNavigation).getByRole("link", {
       name: "Founders",
     });
@@ -87,7 +94,11 @@ describe("SiteShell", () => {
     fireEvent.click(founderLink);
 
     expect(window.sessionStorage.getItem(AUDIENCE_SESSION_KEY)).toBe("founder");
-    expect(screen.getByRole("link", { name: "Apply" })).toHaveAttribute(
+    expect(within(header).getByRole("link", { name: "Apply" })).toHaveAttribute(
+      "href",
+      "/apply?audience=founder",
+    );
+    expect(within(footer).getByRole("link", { name: "Apply" })).toHaveAttribute(
       "href",
       "/apply?audience=founder",
     );
@@ -111,7 +122,11 @@ describe("SiteShell", () => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
       expect(document.body).not.toHaveAttribute("data-inert");
     });
-    expect(screen.getByRole("link", { name: "Apply" })).toHaveAttribute(
+    expect(within(header).getByRole("link", { name: "Apply" })).toHaveAttribute(
+      "href",
+      "/apply?audience=business",
+    );
+    expect(within(footer).getByRole("link", { name: "Apply" })).toHaveAttribute(
       "href",
       "/apply?audience=business",
     );

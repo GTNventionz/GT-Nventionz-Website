@@ -1,17 +1,10 @@
-import { ArrowUpRight } from "lucide-react";
+import { Lightbulb } from "lucide-react";
 import { AudienceApplyLink } from "@/components/audience/audience-apply-link";
 import { AudienceGateway } from "@/components/audience/audience-gateway";
 import { AudiencePathLink } from "@/components/audience/audience-path-link";
-import {
-  ApplicationBoundary,
-  BrandHeroHeading,
-  BrandProcessBeam,
-  BrandThesisReveal,
-} from "@/components/motion/brand-motion";
-import { PossibilityField } from "@/components/possibility/possibility-field";
-import { Button } from "@/components/ui/button";
+import { CreatorsHero } from "./creators/creators-hero";
+import heroStyles from "./creators/creators.module.css";
 import { audiences } from "@/content/audiences";
-import { brand } from "@/content/brand";
 import { founder } from "@/content/founder";
 import { outcomes } from "@/content/outcomes";
 import {
@@ -21,102 +14,84 @@ import {
 } from "@/content/possibilities";
 import { creationProcess } from "@/content/process";
 
-const sectionFrame =
-  "mx-auto w-full max-w-[90rem] px-5 md:px-8 xl:px-10";
-const section = `${sectionFrame} py-20 md:py-28`;
-const heroFrame =
-  "mx-auto w-full max-w-[90rem] px-3 min-[360px]:px-5 md:px-8 xl:px-10";
+const sectionFrame = "mx-auto w-full px-5 md:px-8 lg:w-5/6 lg:max-w-[75rem] lg:px-0";
+const section = `${sectionFrame} py-20 lg:py-[120px]`;
 const sectionHeading =
-  "max-w-5xl [overflow-wrap:anywhere] text-4xl font-medium leading-[1.02] tracking-[-0.035em] max-[359px]:text-3xl sm:text-6xl";
+  "[overflow-wrap:anywhere] text-4xl font-bold leading-[1.08] tracking-[-0.025em] max-[359px]:text-3xl sm:text-[3.5rem]";
 const coordinate =
-  "font-mono text-xs font-medium uppercase tracking-[0.2em] text-primary";
+  "text-[0.8125rem] font-semibold uppercase tracking-[0.14em]";
+const violetLabel = `${coordinate} text-[#6827a2]`;
+const whiteBand = "bg-white text-[#0a0a0a]";
+const lightMuted = "text-[#585858]";
+const outcomeBadgeColors = ["#FFD21A", "#B14CFF", "#B6FF3B"];
 
-function ArrowIcon() {
-  return <ArrowUpRight aria-hidden="true" size={18} strokeWidth={1.75} />;
+// Keep the full question in the layout so the text never shifts while typing.
+function titleLine(text: string) {
+  return (
+    <span data-ink-line="">
+      {Array.from(text, (letter, index) => <span key={index}>{letter}</span>)}
+    </span>
+  );
 }
 
 export function HomeHero() {
   return (
-    <section
-      data-testid="home-hero"
-      className={`${heroFrame} grid min-h-[calc(100svh-5rem)] grid-cols-1 content-center items-center gap-8 py-4 min-[360px]:gap-12 min-[360px]:py-10 md:gap-16 md:py-12 xl:grid-cols-[minmax(0,1.08fr)_minmax(24rem,.92fr)] xl:gap-8 xl:py-16 [@media(max-height:32rem)]:py-1!`}
-    >
-      <div className="relative z-10 min-w-0 max-w-5xl">
-        <p
-          className={`${coordinate} max-[359px]:whitespace-nowrap max-[359px]:text-[10px] max-[359px]:tracking-[0.08em]`}
-        >
-          {brand.motto}
+    <CreatorsHero>
+      <div className={heroStyles.copy}>
+        <p className={heroStyles.eyebrow}>
+          The future needs ambitious creators.
         </p>
-        <BrandHeroHeading />
-        <p className="mt-4 max-w-2xl text-[clamp(1rem,4vw,1.25rem)] leading-[1.55] text-muted-foreground min-[360px]:mt-6 md:mt-8 [@media(max-height:32rem)]:mt-2! [@media(max-height:32rem)]:leading-[1.4]!">
-          GT Nventionz awakens people to what is possible and helps them turn
-          ambitious ideas into meaningful digital reality.
+        <h1 className={heroStyles.headline} aria-label="What will you bring to life?">
+          {titleLine("What will")}<br />
+          {titleLine("you bring")}<br />
+          <em>{titleLine("to life?")}</em>
+        </h1>
+        <p className={heroStyles.intro}>
+          We’ll show you what your app or website could become, then build what people need first.
         </p>
         <div
           data-testid="hero-actions"
-          className="mt-5 flex min-w-0 max-w-full flex-col gap-3 min-[360px]:mt-8 sm:flex-row md:mt-10 [@media(max-height:32rem)]:mt-2!"
+          className={heroStyles.actions}
         >
-          <Button
-            asChild
-            size="xl"
-            pill
-            className="h-auto! min-h-12 w-full min-w-0 max-w-full justify-between whitespace-normal! px-4 py-3 text-left leading-5 focus-visible:opacity-100 max-[359px]:gap-1 max-[359px]:px-3 sm:w-auto sm:justify-center sm:px-6 sm:text-center"
+          <AudiencePathLink
+            audience="founder"
+            href="/for-founders"
+            data-testid="hero-founder-path"
+            className={`${heroStyles.action} ${heroStyles.primary} outline-none focus-visible:ring-[3px] focus-visible:ring-ring`}
           >
-            <AudiencePathLink
-              audience="founder"
-              href="/for-founders"
-              data-testid="hero-founder-path"
-            >
-              {audiences.founder.label}
-              <ArrowIcon />
-            </AudiencePathLink>
-          </Button>
-          <Button
-            asChild
-            size="xl"
-            pill
-            variant="outline"
-            className="h-auto! min-h-12 w-full min-w-0 max-w-full justify-between whitespace-normal! bg-surface px-4 py-3 text-left leading-5 hover:bg-surface-alt focus-visible:opacity-100 max-[359px]:gap-1 max-[359px]:px-3 sm:w-auto sm:justify-center sm:px-6 sm:text-center"
+            {audiences.founder.label}
+          </AudiencePathLink>
+          <AudiencePathLink
+            audience="business"
+            href="/for-businesses"
+            data-testid="hero-business-path"
+            className={`${heroStyles.action} ${heroStyles.secondary} outline-none focus-visible:ring-[3px] focus-visible:ring-ring`}
           >
-            <AudiencePathLink
-              audience="business"
-              href="/for-businesses"
-              data-testid="hero-business-path"
-            >
-              {audiences.business.label}
-              <ArrowIcon />
-            </AudiencePathLink>
-          </Button>
+            {audiences.business.label}
+          </AudiencePathLink>
         </div>
       </div>
-
-      <div className="mx-auto w-full min-w-0 max-w-[38rem] xl:justify-self-end">
-        <PossibilityField />
-      </div>
-    </section>
+    </CreatorsHero>
   );
 }
 
 export function ImaginationGap() {
   return (
-    <section
-      data-testid="imagination-gap"
-      className="border-y border-border bg-surface"
-    >
+    <section data-testid="imagination-gap" className={whiteBand}>
       <div
         data-testid="imagination-gap-layout"
-        className={`${section} grid gap-8 lg:grid-cols-[minmax(0,.6fr)_minmax(0,1.4fr)] lg:gap-12`}
+        className={`${section} grid gap-8 lg:min-h-[484px] lg:grid-cols-2 lg:gap-20`}
       >
-        <BrandThesisReveal />
-        <div className="min-w-0 max-w-3xl [overflow-wrap:anywhere] lg:pt-2">
-          <p className="text-2xl font-medium leading-[1.25] tracking-[-0.025em] sm:text-4xl">
-            Technological capability is advancing faster than many people’s
-            awareness of what they can create.
-          </p>
-          <p className="mt-8 max-w-2xl text-lg leading-8 text-muted-foreground">
-            {brand.philosophy}
-          </p>
+        <div className="min-w-0">
+          <p className={violetLabel}>Start with a question</p>
+          <h2 className="mt-5 [overflow-wrap:anywhere] text-4xl font-bold leading-[1.13] tracking-[-0.025em] sm:text-[2.75rem]">
+            You can build more than you think.
+          </h2>
         </div>
+        <p className={`max-w-2xl text-xl leading-8 ${lightMuted} lg:pt-10`}>
+          Could your neighbours use an app to lend each other tools? A question
+          like that is enough to start. You don’t need to know how to code.
+        </p>
       </div>
     </section>
   );
@@ -124,40 +99,64 @@ export function ImaginationGap() {
 
 export function AudienceGatewaySection() {
   return (
-    <section data-testid="audience-gateway-section" className={section}>
-      <div className="mb-10 flex items-end justify-between gap-6 md:mb-14">
-        <h2 className={sectionHeading}>Choose Your Path</h2>
-        <span aria-hidden="true" className={`${coordinate} hidden md:block`}>
-          01 / 02
-        </span>
+    <section
+      data-testid="audience-gateway-section"
+      className="bg-[#f1f1ef] text-[#0a0a0a]"
+    >
+      <div className={`${section} lg:min-h-[681px]`}>
+        <div className="mb-10 md:mb-12">
+          <p className={violetLabel}>Choose your path</p>
+          <h2 className={`mt-4 ${sectionHeading}`}>
+            Where are you starting from?
+          </h2>
+        </div>
+        <AudienceGateway />
       </div>
-      <AudienceGateway />
     </section>
   );
 }
 
+const examples = {
+  "digital-presence": {
+    title: "Websites and shops",
+    description: "Let customers check what’s in stock and reserve it for collection.",
+  },
+  "software-products": {
+    title: "Apps",
+    description: "Help neighbours find a drill nearby and arrange to borrow it.",
+  },
+  "ai-enabled-innovation": {
+    title: "AI tools",
+    description: "Turn a voice note into a draft quote you can check and send.",
+  },
+};
+
 export function OutcomeSystems() {
   return (
-    <section
-      data-testid="outcome-systems"
-      className="border-y border-border bg-surface-alt"
-    >
-      <div className={section}>
-        <h2 className={sectionHeading}>What We Help Create</h2>
-        <div className="mt-12 grid border-t border-foreground/25 md:mt-16 md:grid-cols-3">
-          {outcomes.map((outcome) => (
+    <section data-testid="outcome-systems" className={whiteBand}>
+      <div className={`${section} lg:min-h-[629px]`}>
+        <p className={violetLabel}>Examples</p>
+        <h2 className={`mt-4 ${sectionHeading}`}>
+          What could you build?
+        </h2>
+        <div className="mt-10 grid gap-6 md:grid-cols-3 md:items-start md:gap-6 lg:mt-12">
+          {outcomes.map((outcome, index) => (
             <article
               key={outcome.id}
-              className="group border-b border-foreground/25 py-8 md:min-h-80 md:border-r md:px-8 md:py-10 md:first:ps-0 md:last:border-r-0 md:last:pe-0"
+              className="min-w-0 rounded-[22px] border border-[#dededc] p-8"
             >
-              <p className="font-mono text-xs font-medium text-foreground">
-                {outcome.index}
-              </p>
-              <h3 className="mt-12 max-w-xs text-3xl font-medium leading-tight tracking-[-0.03em]">
-                {outcome.title}
+              <span
+                aria-hidden="true"
+                className="inline-flex size-12 items-center justify-center rounded-xl text-black"
+                style={{ backgroundColor: outcomeBadgeColors[index] }}
+              >
+                <Lightbulb aria-hidden="true" size={24} strokeWidth={2.25} />
+              </span>
+              <h3 className="mt-4 text-[1.375rem] font-bold leading-tight tracking-[-0.015em]">
+                {examples[outcome.id].title}
               </h3>
-              <p className="mt-5 max-w-sm leading-7 text-muted-foreground">
-                {outcome.description}
+              <p className={`mt-4 text-base leading-6 ${lightMuted}`}>
+                {examples[outcome.id].description}
               </p>
             </article>
           ))}
@@ -167,23 +166,34 @@ export function OutcomeSystems() {
   );
 }
 
+const steps: Record<string, string> = {
+  discover: "Who would you like to help? What gets in their way?",
+  define: "Together, we pick one problem to solve first.",
+  design: "You try a clickable sketch before we start coding.",
+  build: "We build and test the first version with you.",
+  evolve: "We listen to the people using it and decide what to improve.",
+};
+
 export function CreationProcess() {
   return (
-    <section data-testid="creation-process" className={section}>
-      <h2 className={sectionHeading}>The Creation Process</h2>
-      <BrandProcessBeam>
-        <ol className="grid border-l border-t border-border md:grid-cols-2 xl:grid-cols-5">
+    <section data-testid="creation-process" className="bg-[#0a0a0a] text-white">
+      <div className={`${section} lg:min-h-[577px]`}>
+        <p className={`${coordinate} text-ion`}>From idea to launch</p>
+        <h2 className={`mt-4 ${sectionHeading}`}>
+          How we work together
+        </h2>
+        <ol className="mt-10 grid gap-8 md:mt-12 md:grid-cols-2 xl:grid-cols-5 xl:gap-5">
           {creationProcess.map((stage) => (
             <li
               key={stage.id}
-              className="relative min-h-72 border-b border-r border-border bg-surface p-6 md:p-7 md:last:col-span-2 xl:last:col-span-1"
+              className="min-w-0 border-t-2 border-[#d1d1d1] pt-6"
             >
-              <p className={coordinate}>{stage.index}</p>
-              <h3 className="mt-10 [overflow-wrap:anywhere] text-3xl font-medium tracking-[-0.03em]">
+              <p className="text-sm font-semibold text-ion">{stage.index}</p>
+              <h3 className="mt-3 [overflow-wrap:anywhere] text-2xl font-bold tracking-[-0.015em]">
                 {stage.title}
               </h3>
-              <p className="mt-5 text-sm leading-6 text-muted-foreground">
-                {stage.description}
+              <p className="mt-3 text-sm leading-6 text-[#b8b8b8]">
+                {steps[stage.id] ?? stage.description}
               </p>
               {stage.output ? (
                 <p data-process-output className="mt-6 text-sm font-medium">
@@ -193,7 +203,7 @@ export function CreationProcess() {
             </li>
           ))}
         </ol>
-      </BrandProcessBeam>
+      </div>
     </section>
   );
 }
@@ -210,54 +220,44 @@ export function TrustAndPossibility({
   );
 
   return (
-    <div
-      className={`${section} grid gap-5 ${
-        signal ? "lg:grid-cols-[1.1fr_.9fr]" : ""
-      }`}
-    >
-      <section
-        data-testid="founder-accountability"
-        className="relative min-w-0 overflow-hidden border border-border bg-surface px-7 py-10 md:px-12 md:py-14"
+    <div className={whiteBand}>
+      <div
+        className={`${section} grid items-center gap-12 ${signal ? "lg:grid-cols-2" : "lg:max-w-[60rem]"}`}
       >
-        <div
-          aria-hidden="true"
-          className="absolute inset-y-0 left-0 w-1 bg-ion"
-        />
-        <h2 className={sectionHeading}>Founder accountability</h2>
-        <div className="mt-12 grid min-w-0 gap-8 md:grid-cols-[minmax(12rem,.55fr)_minmax(0,1fr)]">
-          <div data-testid="founder-identity" className="min-w-0">
-            <p className="[overflow-wrap:anywhere] text-4xl font-medium tracking-[-0.04em] max-[359px]:text-2xl">
+        <section data-testid="founder-accountability" className="min-w-0">
+          <h2 className={`${violetLabel} [overflow-wrap:anywhere] font-sans`}>
+            Meet the founder
+          </h2>
+          <blockquote className="mt-6 max-w-4xl [overflow-wrap:anywhere] font-display text-3xl font-bold leading-[1.2] tracking-[-0.02em] sm:text-[2.25rem]">
+            “{founder.conviction}”
+          </blockquote>
+          <div data-testid="founder-identity" className="mt-6 min-w-0">
+            <p className="[overflow-wrap:anywhere] text-xl font-semibold">
               {founder.name}
             </p>
-            <p className="mt-2 text-muted-foreground">{founder.role}</p>
+            <p className={`mt-1 text-base ${lightMuted}`}>{founder.role}</p>
           </div>
-          <div className="max-w-2xl">
-            <p className="text-xl leading-8">{founder.conviction}</p>
-            <p className="mt-7 text-sm leading-6 text-muted-foreground">
-              {founder.directResponsibility}
-            </p>
-            <p className="mt-4 text-sm leading-6 text-muted-foreground">
-              {founder.projectSelectivity}
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {signal ? (
-        <section
-          data-testid="possibility-signal"
-          className="border border-border bg-surface-alt px-7 py-10 text-foreground md:px-12 md:py-14"
-        >
-          <p className="text-xs font-medium uppercase tracking-[0.2em] text-foreground">
-            {signal.status}
+          <p className={`mt-7 max-w-2xl text-base leading-7 ${lightMuted}`}>
+            {founder.directResponsibility} {founder.projectSelectivity}
           </p>
-          <h2 className="mt-8 text-4xl font-medium leading-tight tracking-[-0.04em]">
-            {signal.title}
-          </h2>
-          <p className="mt-8 max-w-xl text-lg leading-8">{signal.summary}</p>
-          <p className="mt-8 text-sm font-medium">{signal.relationship}</p>
         </section>
-      ) : null}
+
+        {signal ? (
+          <section
+            data-testid="possibility-signal"
+            className="rounded-3xl border border-[#dededc] bg-[#f1f1ef] px-7 py-10 text-[#0a0a0a] md:px-12 md:py-14"
+          >
+            <p className="text-xs font-medium uppercase tracking-[0.2em]">
+              {signal.status}
+            </p>
+            <h2 className="mt-8 text-4xl font-medium leading-tight tracking-[-0.04em]">
+              {signal.title}
+            </h2>
+            <p className="mt-8 max-w-xl text-lg leading-8">{signal.summary}</p>
+            <p className="mt-8 text-sm font-medium">{signal.relationship}</p>
+          </section>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -266,22 +266,20 @@ export function FinalApplicationCta() {
   return (
     <section
       data-testid="final-application-cta"
-      className="border-t border-border bg-foreground text-background"
+      className="bg-ion text-[#0a0a0a]"
     >
-      <ApplicationBoundary className={`${section} py-20 md:py-28`}>
-        <h2 className="max-w-6xl [overflow-wrap:anywhere] text-4xl font-medium leading-[1.04] tracking-[-0.045em] max-[359px]:text-3xl sm:text-6xl xl:text-7xl">
-          You do not need to know every technical answer. You need a meaningful
-          opportunity and the willingness to build it properly.
+      <div className={`${section} text-center lg:flex lg:min-h-[488px] lg:flex-col lg:items-center lg:justify-center`}>
+        <h2 className="mx-auto max-w-[64rem] [overflow-wrap:anywhere] text-4xl font-bold leading-[1.08] tracking-[-0.025em] max-[359px]:text-3xl sm:text-5xl">
+          What’s the idea you keep coming back to?
         </h2>
         <AudienceApplyLink
           size="xl"
           pill
-          className="mt-10 h-auto! min-h-12 w-full min-w-0 max-w-full justify-between whitespace-normal! bg-ion px-4 py-3 text-left text-ion-foreground hover:bg-ion-hover focus-visible:opacity-100 sm:w-auto sm:justify-center sm:px-6 sm:text-center md:mt-12"
+          className="mt-8 h-auto! min-h-12 w-full min-w-0 max-w-full whitespace-normal! border-transparent bg-[#0a0a0a] px-6 py-3 text-center text-white shadow-none hover:bg-[#292929] focus-visible:ring-[#0a0a0a] sm:w-auto"
         >
           Apply to build with us
-          <ArrowIcon />
         </AudienceApplyLink>
-      </ApplicationBoundary>
+      </div>
     </section>
   );
 }

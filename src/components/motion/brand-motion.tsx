@@ -263,7 +263,7 @@ export function BrandHeroHeading() {
   const TextAnimate =
     useDeferredComponent<TextAnimateProps>(capable, loadTextAnimate);
   const { running } = useFinitePass(capable && Boolean(TextAnimate), 820);
-  const copy = "The future needs creators.";
+  const copy = "The future needs ambitious creators.";
 
   return (
     <div ref={wrapper}>

@@ -24,7 +24,7 @@ describe("ThemeToggle", () => {
     render(<ThemeToggle initialTheme="light" />);
 
     const toggle = screen.getByTestId("theme-toggle");
-    expect(toggle).toHaveAccessibleName("Switch to Midnight Cobalt dark mode");
+    expect(toggle).toHaveAccessibleName("Switch to dark mode");
 
     await user.click(toggle);
 

@@ -179,7 +179,7 @@ describe("BrandHeroHeading", () => {
     render(<BrandHeroHeading />);
     const heading = screen.getByRole("heading", {
       level: 1,
-      name: "The future needs creators.",
+      name: "The future needs ambitious creators.",
     });
 
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
@@ -205,7 +205,7 @@ describe("BrandHeroHeading", () => {
     expect(activeHeading).toBe(heading);
     expect(activeHeading).toHaveAttribute("data-motion", "active");
     const base = activeHeading.querySelector("[data-hero-heading-base]");
-    expect(base).toHaveTextContent("The future needs creators.");
+    expect(base).toHaveTextContent("The future needs ambitious creators.");
     expect(base).not.toHaveAttribute("aria-hidden");
     expect(base).not.toHaveStyle({ opacity: "0" });
     expect(base).not.toHaveStyle({ visibility: "hidden" });

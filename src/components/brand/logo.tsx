@@ -11,7 +11,7 @@ export function Logo({ className = "", preloadTheme }: LogoProps) {
     <span
       role="img"
       aria-label="GT Nventionz"
-      className={`relative inline-block aspect-[132/101] ${className}`}
+      className={`relative inline-block aspect-[92/68] ${className}`}
     >
       <Image
         src="/brand/gt-nventionz-logo-light.svg"

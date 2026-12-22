@@ -4,10 +4,10 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
-  --font-sans: var(--font-instrument);
-  --font-body: var(--font-instrument);
-  --font-heading: var(--font-bricolage);
-  --font-display: var(--font-bricolage);
+  --font-sans: var(--font-inter);
+  --font-body: var(--font-inter);
+  --font-heading: var(--font-cabin);
+  --font-display: var(--font-cabin);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -52,22 +52,24 @@
 :root {
   color-scheme: light;
   --radius: 0.75rem;
-  --background: #f4f7fb;
-  --foreground: #071b33;
+  --background: #fffdf8;
+  --foreground: #131313;
   --surface: #ffffff;
-  --surface-alt: #e8eef8;
+  --surface-alt: #f4f0e7;
   --card: #ffffff;
-  --card-foreground: #071b33;
-  --primary: #164fb8;
+  --card-foreground: #131313;
+  --primary: #775800;
   --primary-foreground: #ffffff;
-  --primary-hover: #0e3e98;
-  --ion: #4d88ff;
-  --ion-foreground: #030b19;
-  --ion-hover: #77a4ff;
-  --muted: #53647d;
-  --border: rgba(7, 27, 51, 0.15);
-  --input: rgba(7, 27, 51, 0.19);
-  --focus: #4d88ff;
+  --primary-hover: #624800;
+  --ion: #ffd21a;
+  --ion-foreground: #0a0a0a;
+  --ion-hover: #ffe268;
+  --muted: #53504a;
+  --border: rgba(19, 19, 19, 0.16);
+  --input: rgba(19, 19, 19, 0.24);
+  --focus: #0866b6;
+  --hero-accent: #775800;
+  --header-background: #ffffff;
   --ring: var(--focus);
   --destructive: #b42318;
   --destructive-foreground: #ffffff;
@@ -81,22 +83,24 @@
 
 html[data-theme="dark"] {
   color-scheme: dark;
-  --background: #030b19;
-  --foreground: #edf7ff;
-  --surface: #08162e;
-  --surface-alt: #102b71;
-  --card: #08162e;
-  --card-foreground: #edf7ff;
-  --primary: #4d88ff;
-  --primary-foreground: #030b19;
-  --primary-hover: #77a4ff;
-  --ion: #4d88ff;
-  --ion-foreground: #030b19;
-  --ion-hover: #77a4ff;
-  --muted: #9fb0ca;
-  --border: #284780;
-  --input: #36598f;
-  --focus: #77a4ff;
+  --background: #000000;
+  --foreground: #ffffff;
+  --surface: #0a0a0a;
+  --surface-alt: #121212;
+  --card: #10101b;
+  --card-foreground: #ffffff;
+  --primary: #ffd21a;
+  --primary-foreground: #0a0a0a;
+  --primary-hover: #ffe268;
+  --ion: #ffd21a;
+  --ion-foreground: #0a0a0a;
+  --ion-hover: #ffe268;
+  --muted: #a8a8a8;
+  --border: #292929;
+  --input: #393939;
+  --focus: #159bff;
+  --hero-accent: #ffd21a;
+  --header-background: #0a0a0a;
   --ring: var(--focus);
   --destructive: #ff716c;
   --destructive-foreground: #030b19;
@@ -108,8 +112,10 @@ html[data-theme="dark"] {
   --warning-foreground: #030b19;
 }
 
-* {
-  border-color: var(--border);
+@layer base {
+  * {
+    border-color: var(--border);
+  }
 }
 
 html {
@@ -122,8 +128,23 @@ body {
   margin: 0;
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-instrument), sans-serif;
+  font-family: var(--font-inter), sans-serif;
   text-rendering: optimizeLegibility;
+}
+
+/* Preserve the header's layout while the Home mark lights up underneath. */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  body:has([data-creators-intro]) header {
+    opacity: 0;
+    pointer-events: none;
+  }
+  body:has([data-creators-intro]) header:focus-within {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  body:has([data-creators-home]:not([data-creators-intro])) header {
+    transition: opacity .55s .52s;
+  }
 }
 
 h1,

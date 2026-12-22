@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 import { SiteShell } from "@/components/layout/site-shell";
 import { resolveTheme, THEME_COOKIE } from "@/lib/theme";
-import { bricolageGrotesque, instrumentSans } from "./fonts";
+import { cabin, inter } from "./fonts";
 import "./globals.css";
 
 const brandIcon =
@@ -27,7 +27,7 @@ export default async function RootLayout({
     <html
       lang="en"
       data-theme={theme}
-      className={`${bricolageGrotesque.variable} ${instrumentSans.variable} ${
+      className={`${cabin.variable} ${inter.variable} ${
         theme === "dark" ? "dark" : ""
       }`}
       suppressHydrationWarning

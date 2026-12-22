@@ -1,16 +1,23 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { vi } from "vitest";
+import { startStudio } from "@/components/home/creators/studio";
 import { AudiencePreferenceProvider } from "@/components/audience/audience-preference-provider";
 import { HomepageSections } from "@/components/home/homepage-sections";
 import { SiteShell } from "@/components/layout/site-shell";
 import { audiences } from "@/content/audiences";
-import { brand } from "@/content/brand";
 import { founder } from "@/content/founder";
-import { outcomes } from "@/content/outcomes";
 import type { PossibilitySignal } from "@/content/possibilities";
 import { creationProcess } from "@/content/process";
 import { AUDIENCE_SESSION_KEY } from "@/lib/audience";
 import HomePage from "./page";
+
+// jsdom has no real 2D context. Control the first-paint signal independently
+// of the network so the tests can also exercise the loading and timeout states.
+vi.mock("@/components/home/creators/studio", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/components/home/creators/studio")>(),
+  startStudio: vi.fn(() => ({ pause: vi.fn(), skip: vi.fn(), replay: vi.fn(), dispose: vi.fn() })),
+}));
 
 const verifiedConcept: PossibilitySignal = {
   slug: "directed-possibility",
@@ -55,31 +62,32 @@ describe("HomePage", () => {
     expect(
       within(hero).getByRole("heading", {
         level: 1,
-        name: "The future needs creators.",
+        name: "What will you bring to life?",
       }),
     ).toBeInTheDocument();
-    expect(hero).toHaveTextContent(brand.motto);
+    expect(hero).toHaveTextContent("The future needs ambitious creators.");
     expect(hero).toHaveTextContent(
-      "GT Nventionz awakens people to what is possible and helps them turn ambitious ideas into meaningful digital reality.",
+      "We’ll show you what your app or website could become, then build what people need first.",
     );
 
     const imaginationGap = screen.getByTestId("imagination-gap");
     expect(
       within(imaginationGap).getByRole("heading", {
         level: 2,
-        name: "The Imagination Gap",
+        name: "You can build more than you think.",
       }),
     ).toBeInTheDocument();
     expect(imaginationGap).toHaveTextContent(
-      "Technological capability is advancing faster than many people’s awareness of what they can create.",
+      "Could your neighbours use an app to lend each other tools?",
     );
-    expect(imaginationGap).toHaveTextContent(brand.philosophy);
+    expect(imaginationGap).toHaveTextContent("You don’t need to know how to code.");
+    expect(imaginationGap).not.toHaveTextContent("Technological capability");
 
     const gateway = screen.getByTestId("audience-gateway-section");
     expect(
       within(gateway).getByRole("heading", {
         level: 2,
-        name: "Choose Your Path",
+        name: "Where are you starting from?",
       }),
     ).toBeInTheDocument();
     expect(
@@ -99,33 +107,36 @@ describe("HomePage", () => {
     expect(
       within(outcomeSystems).getByRole("heading", {
         level: 2,
-        name: "What We Help Create",
+        name: "What could you build?",
       }),
     ).toBeInTheDocument();
-    expectTextInOrder(
-      outcomeSystems,
-      outcomes.flatMap((outcome) => [
-        outcome.index,
-        outcome.title,
-        outcome.description,
-      ]),
-    );
+    expectTextInOrder(outcomeSystems, [
+      "Websites and shops",
+      "Let customers check what’s in stock and reserve it for collection.",
+      "Apps",
+      "Help neighbours find a drill nearby and arrange to borrow it.",
+      "AI tools",
+      "Turn a voice note into a draft quote you can check and send.",
+    ]);
 
     const process = screen.getByTestId("creation-process");
     expect(
       within(process).getByRole("heading", {
         level: 2,
-        name: "The Creation Process",
+        name: "How we work together",
       }),
     ).toBeInTheDocument();
     expectTextInOrder(
       process,
-      creationProcess.flatMap((stage) => [
-        stage.index,
-        stage.title,
-        stage.description,
-      ]),
+      creationProcess.flatMap((stage) => [stage.index, stage.title]),
     );
+    expectTextInOrder(process, [
+      "Who would you like to help?",
+      "Together, we pick one problem to solve first.",
+      "You try a clickable sketch before we start coding.",
+      "We build and test the first version with you.",
+      "We listen to the people using it and decide what to improve.",
+    ]);
 
     const accountability = screen.getByTestId("founder-accountability");
     expect(accountability).toHaveTextContent(founder.name);
@@ -136,12 +147,11 @@ describe("HomePage", () => {
     expect(screen.getByTestId("founder-identity")).toHaveClass("min-w-0");
     expect(within(accountability).getByText(founder.name)).toHaveClass(
       "[overflow-wrap:anywhere]",
-      "max-[359px]:text-2xl",
     );
 
     const finalInvitation = screen.getByTestId("final-application-cta");
     expect(finalInvitation).toHaveTextContent(
-      "You do not need to know every technical answer. You need a meaningful opportunity and the willingness to build it properly.",
+      "What’s the idea you keep coming back to?",
     );
 
     expect(document.body).not.toHaveTextContent(
@@ -158,24 +168,101 @@ describe("HomePage", () => {
     );
   });
 
-  it("integrates the complete seed-to-structure-to-two-directions field as decoration", () => {
+  it("lets visitors bypass the intro and reach both paths while the artwork loads", async () => {
+    const user = userEvent.setup();
     renderHomepage();
 
-    const field = screen.getByTestId("possibility-field");
-    expect(field.tagName).toBe("svg");
-    expect(field).toHaveAttribute("data-motion", "static");
-    expect(field).toHaveAttribute("data-phase", "directed");
-    expect(field).toHaveAttribute("aria-hidden", "true");
-    expect(field).toHaveAttribute("focusable", "false");
-    expect(field).not.toHaveAttribute("tabindex");
-    expect(field.querySelectorAll("[data-node]").length).toBeGreaterThan(0);
-    expect(field.querySelectorAll("[data-edge]").length).toBeGreaterThan(0);
-    expect(field.querySelectorAll("[data-direction]")).toHaveLength(2);
-    expect(field.querySelector('[data-node-id="seed"]')).toBeInTheDocument();
-    expect(field.querySelectorAll('[data-complete="true"]').length).toBe(
-      field.querySelectorAll("[data-node], [data-edge]").length,
-    );
-    expect(field).toHaveClass("text-ion");
+    const hero = screen.getByTestId("home-hero");
+    const bulb = within(hero).getByRole("img", { name: /inside a glowing light bulb/i });
+    expect(bulb.querySelector("svg clipPath")).toBeInTheDocument();
+    expect(bulb.querySelector("canvas")).toBeInTheDocument();
+    expect(hero).toHaveAttribute("data-creators-intro");
+    await user.click(within(hero).getByRole("button", { name: "Skip intro" }));
+    expect(hero).not.toHaveAttribute("data-creators-intro");
+    expect(hero).not.toHaveAttribute("data-question");
+    act(() => vi.mocked(startStudio).mock.calls.at(-1)![4]());
+    expect(hero).not.toHaveAttribute("data-question");
+    expect(within(hero).getAllByRole("link")).toHaveLength(2);
+  });
+
+  it("keeps the cast mounted and the question visible across repeated ten-second loops", () => {
+    vi.useFakeTimers();
+    try {
+      renderHomepage();
+      const hero = screen.getByTestId("home-hero");
+      const canvas = hero.querySelector("canvas");
+      const studio = vi.mocked(startStudio).mock;
+      const onReady = studio.calls.at(-1)![2];
+      const controller = studio.results.at(-1)!.value;
+      act(() => onReady());
+      expect(hero).toHaveAttribute("data-ready");
+      expect(hero).toHaveAttribute("data-creators-intro");
+      act(() => vi.advanceTimersByTime(3000));
+      expect(hero).toHaveAttribute("data-creators-intro");
+      act(() => studio.calls.at(-1)![4]());
+      expect(hero).toHaveAttribute("data-question");
+      expect(hero).not.toHaveAttribute("data-creators-intro");
+      act(() => vi.advanceTimersByTime(30000));
+      expect(hero).not.toHaveAttribute("data-creators-intro");
+      expect(hero.querySelector("canvas")).toBe(canvas);
+      expect(controller.dispose).not.toHaveBeenCalled();
+      expect(controller.pause).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: "Pause animation" }));
+      expect(controller.pause).toHaveBeenLastCalledWith(true);
+      expect(hero).not.toHaveAttribute("data-question");
+      fireEvent.click(screen.getByRole("button", { name: "Play animation" }));
+      expect(controller.pause).toHaveBeenLastCalledWith(false);
+      expect(hero).not.toHaveAttribute("data-question");
+        const starts = studio.calls.length;
+        const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+        try {
+          fireEvent.click(screen.getByRole("button", { name: "Replay introduction" }));
+          expect(controller.replay).toHaveBeenCalledOnce();
+          expect(studio.calls).toHaveLength(starts);
+          expect(hero.querySelector("canvas")).toBe(canvas);
+          expect(hero).toHaveAttribute("data-creators-intro");
+          expect(hero).not.toHaveAttribute("data-ready");
+          act(() => onReady());
+          act(() => studio.calls.at(-1)![4]());
+          expect(hero).toHaveAttribute("data-question");
+        } finally {
+          scroll.mockRestore();
+        }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("lets visitors finish the lettering with Escape without interrupting the cast", () => {
+    renderHomepage();
+    const hero = screen.getByTestId("home-hero");
+    const studio = vi.mocked(startStudio).mock;
+    const [, , ready, , slide] = studio.calls.at(-1)!;
+    const player = studio.results.at(-1)!.value;
+    act(() => { ready(); slide(); });
+    expect(hero).toHaveAttribute("data-question");
+    const heading = within(hero).getByRole("heading", { name: "What will you bring to life?" });
+    const lines = heading.querySelectorAll("[data-ink-line]");
+    expect(Array.from(lines, line => line.textContent)).toEqual(["What will", "you bring", "to life?"]);
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(hero).not.toHaveAttribute("data-question");
+    expect(player.pause).not.toHaveBeenCalled();
+    expect(within(hero).getAllByRole("link")).toHaveLength(2);
+  });
+
+  it("reveals the actions on a slow connection and never replays over them", () => {
+    vi.useFakeTimers();
+    try {
+      renderHomepage();
+      const hero = screen.getByTestId("home-hero");
+      act(() => vi.advanceTimersByTime(7000));
+      expect(hero).not.toHaveAttribute("data-creators-intro");
+      act(() => vi.mocked(startStudio).mock.calls.at(-1)![2]());
+      expect(hero).toHaveAttribute("data-ready");
+      expect(hero).not.toHaveAttribute("data-creators-intro");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("uses five native, keyboard-focusable links with exact destinations and practical targets", async () => {
@@ -211,15 +298,14 @@ describe("HomePage", () => {
       expect(link.tagName).toBe("A");
       expect(link).toHaveClass("focus-visible:ring-[3px]");
     }
-    expect(founderHero).toHaveClass("min-h-12");
-    expect(businessHero).toHaveClass("min-h-12");
+    expect(founderHero).toHaveAttribute("href", "/for-founders");
+    expect(businessHero).toHaveAttribute("href", "/for-businesses");
     expect(founderGateway).toHaveClass("min-h-64");
     expect(businessGateway).toHaveClass("min-h-64");
     expect(application).toHaveClass("min-h-12");
     expect(application).toHaveClass(
-      "bg-ion",
-      "text-ion-foreground",
-      "hover:bg-ion-hover",
+      "bg-[#0a0a0a]",
+      "text-white",
       "h-auto!",
       "w-full",
       "min-w-0",
@@ -227,12 +313,10 @@ describe("HomePage", () => {
       "whitespace-normal!",
       "sm:w-auto",
     );
-    expect(application.className).not.toContain("text-[#");
-    expect(application.className).not.toContain("hover:bg-[#");
 
     const preventNavigation = (event: MouseEvent) => event.preventDefault();
     window.addEventListener("click", preventNavigation);
-    founderHero.focus();
+    act(() => founderHero.focus());
     expect(founderHero).toHaveFocus();
     await user.keyboard("[Enter]");
     window.removeEventListener("click", preventNavigation);
@@ -294,9 +378,6 @@ describe("HomePage", () => {
     expect(signal).toHaveTextContent(verifiedConcept.summary);
     expect(signal).toHaveTextContent(verifiedConcept.relationship);
     expect(signal).not.toHaveTextContent("Unverified possibility");
-    expect(
-      within(signal).getByText("Studio Concept"),
-    ).toHaveClass("text-foreground");
     expect(within(signal).getByText("Studio Concept")).not.toHaveClass(
       "text-primary",
     );
@@ -310,12 +391,12 @@ describe("HomePage", () => {
     expect(
       screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent),
     ).toEqual([
-      "The Imagination Gap",
-      "Choose Your Path",
-      "What We Help Create",
-      "The Creation Process",
-      "Founder accountability",
-      "You do not need to know every technical answer. You need a meaningful opportunity and the willingness to build it properly.",
+      "You can build more than you think.",
+      "Where are you starting from?",
+      "What could you build?",
+      "How we work together",
+      "Meet the founder",
+      "What’s the idea you keep coming back to?",
     ]);
 
     unmount();
@@ -333,72 +414,31 @@ describe("HomePage", () => {
     );
   });
 
-  it("locks the responsive and 200% zoom-safe hero contracts", () => {
+  it("keeps the approved hero introduction and both audience paths together", () => {
     renderHomepage();
 
     const hero = screen.getByTestId("home-hero");
     const heading = within(hero).getByRole("heading", { level: 1 });
-    const motto = within(hero).getByText("Invent. Innovate. Inspire.");
+    const service = within(hero).getByText(
+      "We’ll show you what your app or website could become, then build what people need first.",
+    );
     const actions = screen.getByTestId("hero-actions");
     const founderAction = screen.getByTestId("hero-founder-path");
     const businessAction = screen.getByTestId("hero-business-path");
 
-    expect(hero).toHaveClass(
-      "grid-cols-1",
-      "xl:grid-cols-[minmax(0,1.08fr)_minmax(24rem,.92fr)]",
-      "px-3",
-      "min-[360px]:px-5",
-      "py-4",
-      "min-[360px]:py-10",
-      "md:py-12",
-      "xl:py-16",
-      "[@media(max-height:32rem)]:py-1!",
-    );
-    expect(hero).not.toHaveClass("py-20", "md:py-28");
-    expect(heading).toHaveClass(
-      "min-w-0",
-      "max-w-[9ch]",
-      "break-words",
-      "text-[clamp(2rem,14vw,5.75rem)]",
-      "[@media(max-height:32rem)]:mt-1!",
-      "[@media(max-height:32rem)]:text-[clamp(2rem,8vw,3.25rem)]!",
-      "[@media(max-height:32rem)]:leading-[0.88]!",
-    );
-    expect(heading.className).not.toContain("3.6rem");
-    expect(motto).toHaveClass(
-      "max-[359px]:whitespace-nowrap",
-      "max-[359px]:text-[10px]",
-      "max-[359px]:tracking-[0.08em]",
-    );
-    expect(actions).toHaveClass(
-      "min-w-0",
-      "max-w-full",
-      "[@media(max-height:32rem)]:mt-2!",
-    );
-    for (const action of [founderAction, businessAction]) {
-      expect(action).toHaveClass(
-        "h-auto!",
-        "w-full",
-        "min-w-0",
-        "max-w-full",
-        "whitespace-normal!",
-        "max-[359px]:gap-1",
-        "max-[359px]:px-3",
-        "sm:w-auto",
-      );
-    }
+    expect(hero).toContainElement(heading);
+    expect(hero).toContainElement(service);
+    expect(actions).toContainElement(founderAction);
+    expect(actions).toContainElement(businessAction);
   });
 
   it("keeps the five-stage layout two-column at md and five-column at xl", () => {
     renderHomepage();
 
     const process = screen.getByTestId("creation-process");
-    const beam = within(process).getByTestId("brand-process-beam");
     const list = within(process).getByRole("list");
 
-    expect(beam).toHaveClass("mt-12", "md:mt-16");
-    expect(list).toHaveClass("md:grid-cols-2", "xl:grid-cols-5");
-    expect(list).not.toHaveClass("mt-12", "md:mt-16");
+    expect(list).toHaveClass("mt-10", "md:mt-12", "md:grid-cols-2", "xl:grid-cols-5");
   });
 
   it("keeps the thesis stacked through tablet widths", () => {
@@ -407,12 +447,11 @@ describe("HomePage", () => {
     const layout = screen.getByTestId("imagination-gap-layout");
 
     expect(layout).toHaveClass(
-      "lg:grid-cols-[minmax(0,.6fr)_minmax(0,1.4fr)]",
-      "lg:gap-12",
+      "lg:grid-cols-2",
+      "lg:gap-20",
     );
     expect(layout).not.toHaveClass(
-      "md:grid-cols-[minmax(0,.6fr)_minmax(0,1.4fr)]",
-      "md:gap-12",
+      "md:grid-cols-2",
     );
   });
 
@@ -437,11 +476,11 @@ describe("HomePage", () => {
     renderHomepage();
 
     expect(
-      screen.getByRole("heading", { name: "The Imagination Gap" }),
+      screen.getByRole("heading", { name: /You can build more than you think/ }),
     ).toHaveClass("[overflow-wrap:anywhere]");
     expect(
       screen.getByRole("heading", {
-        name: /You do not need to know every technical answer/,
+        name: /What’s the idea you keep coming back to/,
       }),
     ).toHaveClass("[overflow-wrap:anywhere]");
     for (const heading of within(

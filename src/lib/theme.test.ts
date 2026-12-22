@@ -2,8 +2,8 @@ import { resolveTheme, THEME_COOKIE, THEMES } from "./theme";
 
 describe("theme contract", () => {
   it("uses light on first visit and for invalid cookie values", () => {
-    expect(resolveTheme(undefined)).toBe("light");
-    expect(resolveTheme("system")).toBe("light");
+    expect(resolveTheme(undefined)).toBe("dark");
+    expect(resolveTheme("system")).toBe("dark");
   });
 
   it("honours only explicit supported selections", () => {

@@ -1,0 +1,169 @@
+import type { createScene } from "./scene.mjs";
+
+export const artwork = "/hero/creators/studio.webp";
+type Draw = ReturnType<typeof createScene>;
+// The sun peaks at 0.48 + 3.57 s. Move only after the light has reached it.
+const SLIDE_AT = 4.28;
+
+// Leave room above the waterline until the image has decoded and its first
+// frame can be painted. A response without a length stays indeterminate.
+async function getArtwork(signal: AbortSignal, progress: (value: number) => void) {
+  const response = await fetch(artwork, { signal, priority: "high" });
+  if (!response.ok) throw new Error("Could not load bulb artwork");
+  const total = Number(response.headers.get("content-length"));
+  if (!response.body || !total) return response.blob();
+
+  const reader = response.body.getReader();
+  const parts: BlobPart[] = [];
+  let received = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parts.push(value);
+    received += value.byteLength;
+    progress(Math.min(1, received / total) * 0.94);
+  }
+  return new Blob(parts, { type: "image/webp" });
+}
+
+function fill(level: SVGPathElement, fraction: number, time: number) {
+  const y = 913 - 915 * fraction;
+  const wave = 15 * Math.sin(Math.PI * fraction) * Math.sin(time / 255);
+  level.setAttribute("d",
+    `M0 ${y} C225 ${y - wave} 520 ${y + wave} 786 ${y} V920 H0Z`);
+}
+
+export function startStudio(
+  canvas: HTMLCanvasElement,
+  level: SVGPathElement,
+  show: () => void,
+  fail: () => void,
+  slide: () => void,
+) {
+  const cancel = new AbortController();
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let desired = 0, water = 0, elapsed = 0, last = 0, frame = 0;
+  let prepared = false, active = true, paused = false;
+  let skipped = false;
+  let draw: Draw | undefined;
+  let context: CanvasRenderingContext2D | null = null;
+  let image: HTMLImageElement | undefined;
+
+  function paint() {
+    if (!context || !image) return;
+    if (draw && !reduced.matches) draw(context, canvas.width, elapsed + (skipped ? 10 : 0));
+    else context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  }
+  function resize() {
+    const size = Math.min(1254, Math.ceil(canvas.clientWidth * devicePixelRatio));
+    if (!size || canvas.width === size) return;
+    canvas.width = canvas.height = size;
+    paint();
+  }
+  function schedule() {
+    if (!frame && !cancel.signal.aborted && !document.hidden &&
+      (!prepared || (active && draw && !reduced.matches && !paused))) {
+      frame = requestAnimationFrame(tick);
+    }
+  }
+  function tick(now: number) {
+    frame = 0;
+    const dt = last ? Math.min((now - last) / 1000, .08) : 0;
+    last = now;
+    if (!prepared) {
+      // Smooth bursty network reads, including a single response from cache.
+      if (water < desired) {
+        water = reduced.matches ? desired : Math.min(desired, water + dt * 1.15);
+        fill(level, water, now);
+      }
+      if (water === 1) {
+        prepared = true;
+        show();
+        if (!draw || reduced.matches) slide();
+      }
+    } else {
+      const previous = elapsed;
+      elapsed += dt;
+      paint();
+      if (!skipped && previous < SLIDE_AT && elapsed >= SLIDE_AT) slide();
+    }
+    schedule();
+  }
+  function resume() {
+    last = 0;
+    schedule();
+  }
+  const visibility = new IntersectionObserver(([entry]) => {
+    active = entry.isIntersecting;
+    resume();
+  });
+  const dimensions = new ResizeObserver(resize);
+  dimensions.observe(canvas);
+  visibility.observe(canvas);
+  document.addEventListener("visibilitychange", resume);
+  reduced.addEventListener("change", resume);
+
+  async function load() {
+    const {signal} = cancel;
+    const [blob, scene] = await Promise.all([
+      getArtwork(signal, v => { desired = v; }),
+      reduced.matches ? null : import("./scene.mjs").catch(() => null),
+    ]);
+    if (signal.aborted) return;
+    const source = URL.createObjectURL(blob);
+    const decoded = new Image();
+    decoded.src = source;
+    try {
+      await decoded.decode();
+    } finally {
+      URL.revokeObjectURL(source);
+    }
+    if (signal.aborted) return;
+    context = canvas.getContext("2d", {alpha:false});
+    if (!context) throw new Error("Canvas unavailable");
+    resize();
+    image = decoded;
+    try {
+      draw = scene?.createScene(image);
+      paint();
+    } catch {
+      draw = undefined;
+      paint();
+    }
+    desired = 1;
+    schedule();
+  }
+
+  load().catch(() => {
+    if (!cancel.signal.aborted) {
+      prepared = true;
+      draw = undefined;
+      fail();
+    }
+  });
+  schedule();
+  return {
+    pause(value: boolean) { paused = value; resume(); },
+    replay() {
+      // Rewind the same decoded artwork and cast, including the logo fill.
+      water = elapsed = 0;
+      skipped = paused = prepared = false;
+      fill(level, 0, 0);
+      paint();
+      resume();
+    },
+    skip() {
+      if (skipped) return;
+      skipped = true;
+      paint();
+    },
+    dispose() {
+      cancel.abort();
+      cancelAnimationFrame(frame);
+      dimensions.disconnect();
+      visibility.disconnect();
+      document.removeEventListener("visibilitychange", resume);
+      reduced.removeEventListener("change", resume);
+    },
+  };
+}

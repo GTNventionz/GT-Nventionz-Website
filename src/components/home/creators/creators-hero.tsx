@@ -1,0 +1,184 @@
+"use client";
+
+import { Pause, Play, RotateCcw } from "lucide-react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { LoadingMark } from "./loading-mark";
+import { artwork, startStudio } from "./studio";
+import { writeQuestion } from "./write-question";
+import styles from "./creators.module.css";
+
+// Fixed points in the same 1254-unit space as the painting. Cluster them
+// around the shoulders of the glass, with fewer lights at the brass base.
+function makeLights() {
+  let seed = 41;
+  const random = () => (seed = Math.imul(1664525, seed) + 1013904223 >>> 0) / 4294967296;
+  return [0, 1, 2].map(depth => Array.from({ length: 34 }, (_, i) => {
+    const side = i % 2 ? 1 : -1;
+    const y = 52 + random() * 1070;
+    const edge = 492 - Math.max(0, 274 - y) * .35 - Math.min(280, Math.max(0, y - 385) * .51);
+    const gap = 32 + depth * 92 + random() * (90 + depth * 66);
+    const crown = i < 6;
+    return {
+      x: Math.round(627 + side * (crown ? random() * 483 : edge + gap)),
+      y: Math.round(crown ? -random() * (54 + depth * 75) : y),
+      radius: 8 + Math.round(random() ** 2 * 24) + (i % 10 === 0 ? 13 : 0),
+      opacity: .53 + random() * .47,
+      delay: -random() * 8,
+    };
+  }));
+}
+const lights = makeLights();
+
+function Atmosphere() {
+  const glow = useId();
+  const outside = useId();
+  return (
+    <div aria-hidden="true" className={styles.atmosphere}>
+      <svg className={styles.aura} viewBox="-1254 -314 3762 1881">
+        <defs>
+          <radialGradient id={glow}>
+            <stop stopColor="#fffad5" />
+            <stop offset=".10" stopColor="#ffe99c" />
+            <stop offset=".16" stopColor="#ffc249" stopOpacity=".78" />
+            <stop offset=".26" stopColor="#ffa522" stopOpacity=".32" />
+            <stop offset=".58" stopColor="#ff951f" stopOpacity=".09" />
+            <stop offset="1" stopColor="#ff9417" stopOpacity="0" />
+          </radialGradient>
+          <clipPath id={outside}>
+            <path clipRule="evenodd" d="M-1254 -314H2508V1567H-1254Z
+              M622 16C401 16 237 55 179 96C75 167 91 431 215 602
+              C317 759 372 853 377 930L393 1092Q623 1354 861 1092L873 930
+              C879 847 945 744 1044 584C1140 423 1162 191 1075 107Q975 16 622 16Z" />
+          </clipPath>
+        </defs>
+        <g clipPath={`url(#${outside})`}>
+          <g className={styles.origin} fill={`url(#${glow})`}>
+            {lights.map((layer, depth) => (
+              <g className={styles.layer} key={depth} style={{animationDelay: `${75 + depth * 85}ms`}}>
+                {layer.map(({ x, y, radius, opacity, delay }, i) => (
+                  <circle key={i} cx={x} cy={y} r={radius} fillOpacity={opacity}
+                    style={{animationDelay: `${delay}s`}} />
+                ))}
+              </g>
+            ))}
+          </g>
+        </g>
+      </svg>
+    </div>
+  );
+}
+
+export function CreatorsHero({ children }: { children: ReactNode }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const ink = useRef<SVGSVGElement>(null);
+  const level = useRef<SVGPathElement>(null);
+  const player = useRef<ReturnType<typeof startStudio> | null>(null);
+  const [phase, setPhase] = useState<"opening" | "question" | "skipped">("opening");
+  const intro = phase === "opening";
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [paused, setPaused] = useState(false);
+
+  const skip = useCallback(() => {
+    player.current?.skip();
+    setPhase("skipped");
+  }, []);
+
+  useLayoutEffect(() => {
+    if (phase === "question" && !paused && canvas.current && ink.current) {
+      return writeQuestion(canvas.current, ink.current);
+    }
+  }, [phase, paused]);
+
+  useEffect(() => {
+    const target = canvas.current, water = level.current;
+    if (!target || !water || typeof window.requestAnimationFrame !== "function") return;
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const escape = (e: KeyboardEvent) => { if (e.key === "Escape") skip(); };
+    const skipOnScroll = () => { if (window.scrollY > 24) skip(); };
+    const safety = window.setTimeout(skip, 6500);
+    function show() {
+      window.clearTimeout(safety);
+      setReady(true);
+    }
+    function fallback() {
+      setFailed(true);
+      skip();
+    }
+    const controller = startStudio(target, water, show, fallback, () => {
+      setPhase(current => current === "opening" ? "question" : current);
+    });
+    player.current = controller;
+    window.addEventListener("keydown", escape);
+    window.addEventListener("scroll", skipOnScroll, {passive: true});
+    motion.addEventListener("change", skip);
+    return () => {
+      controller.dispose();
+      window.clearTimeout(safety);
+      window.removeEventListener("keydown", escape);
+      window.removeEventListener("scroll", skipOnScroll);
+      motion.removeEventListener("change", skip);
+    };
+  }, [skip]);
+
+  function replay() {
+    window.scrollTo({ top: 0, behavior: "instant" });
+    setPhase("opening");
+    setReady(false);
+    setPaused(false);
+    player.current?.replay();
+  }
+
+  return (
+    <section
+      className={styles.hero}
+      data-testid="home-hero"
+      data-creators-home=""
+      data-creators-intro={intro || undefined}
+      data-question={phase === "question" || undefined}
+      data-ready={ready || undefined}
+      data-paused={paused || undefined}
+      data-failed={failed || undefined}
+    >
+      <div className={styles.inner}>
+        <div className={styles.stage}>
+          <div className={styles.glass} role="img"
+            aria-label="Inside a glowing light bulb, people sketch, build and try a new app together.">
+            <Atmosphere />
+            <canvas ref={canvas} width="1254" height="1254" aria-hidden="true" />
+            <div className={styles.mark}><LoadingMark level={level} /></div>
+            <noscript><div className={styles.poster} style={{backgroundImage:`url(${artwork})`}} /></noscript>
+          </div>
+        </div>
+        <div className={styles.content} onFocus={skip}>{children}</div>
+        <svg ref={ink} aria-hidden="true" className={styles.ink} fill="none">
+          <path stroke="#ff9417" strokeWidth="6" opacity=".78" />
+          <path stroke="#ffe294" strokeWidth="1.85" />
+          <g>
+            <circle r="9" fill="#ffb628" opacity=".35" />
+            <path d="M-25 0 -3 -1 0 -14 2 0 25 0 2 1 0 14 -2 1Z" fill="#fff5bc" />
+            <circle r="3.3" fill="white" />
+          </g>
+        </svg>
+        {intro ? (
+          <button type="button" className={styles.skip} onClick={skip}>Skip intro</button>
+        ) : ready && (
+          <div className={styles.controls}>
+            <button type="button" aria-label="Replay introduction" title="Replay introduction" onClick={replay}>
+              <RotateCcw size={16} aria-hidden="true" />
+            </button>
+            <button type="button" aria-label={paused ? "Play animation" : "Pause animation"}
+              title={paused ? "Play animation" : "Pause animation"}
+              onClick={() => {
+                if (!paused) skip();
+                player.current?.pause(!paused);
+                setPaused(!paused);
+              }}>
+              {paused ? <Play size={16} aria-hidden="true" /> : <Pause size={16} aria-hidden="true" />}
+            </button>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

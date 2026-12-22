@@ -30,15 +30,12 @@ describe("approved brand content contract", () => {
       eyebrow: "For founders",
       headline: "Turn a promising idea into a product people can use.",
       message:
-        "You bring the insight. We help shape, validate, design, build, launch, and evolve the product.",
+        "Tell us who you want to help. We’ll work out what to build first and make a version they can try.",
       needs: [
-        "sharpen the problem and intended impact",
-        "define a viable first product",
-        "validate assumptions",
-        "create brand and product experience",
-        "build the software",
-        "launch and learn",
-        "improve the product after real use",
+        "Find out what gets in their way.",
+        "Sketch the idea and test it together.",
+        "Build the first version of your website or app.",
+        "Put it in people’s hands and learn from their feedback.",
       ],
     });
   });
@@ -49,16 +46,14 @@ describe("approved brand content contract", () => {
       href: "/for-businesses",
       eyebrow: "For businesses",
       headline:
-        "Turn an established business into a stronger digital reality.",
+        "Make it easier for customers to buy, book or get help.",
       message:
-        "Turn the business you have built into a digital experience and operating system ready for what comes next.",
+        "Show us a task that slows you down. We’ll help you find a simpler way to do it.",
       needs: [
-        "establish or improve their digital presence",
-        "launch ecommerce and online services",
-        "replace fragmented processes with coherent systems",
-        "build custom web or mobile software",
-        "use AI where it creates practical value",
-        "evolve their digital capability over time",
+        "Help customers find you online.",
+        "Let people shop or book from their phone.",
+        "Bring orders and enquiries into one place.",
+        "Use AI to draft replies your team can check.",
       ],
     });
   });

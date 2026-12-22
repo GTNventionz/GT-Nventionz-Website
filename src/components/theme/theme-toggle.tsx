@@ -16,8 +16,8 @@ export function ThemeToggle({ initialTheme }: ThemeToggleProps) {
   const isDark = theme === "dark";
   const nextTheme: Theme = isDark ? "light" : "dark";
   const nextThemeName = isDark
-    ? "Porcelain Cobalt light mode"
-    : "Midnight Cobalt dark mode";
+    ? "light mode"
+    : "dark mode";
 
   function applyTheme() {
     document.documentElement.dataset.theme = nextTheme;
@@ -30,18 +30,18 @@ export function ThemeToggle({ initialTheme }: ThemeToggleProps) {
   return (
     <Button
       type="button"
-      variant="outline"
+      variant="ghost"
       size="xl"
       data-testid="theme-toggle"
       aria-label={`Switch to ${nextThemeName}`}
       aria-pressed={isDark}
       onClick={applyTheme}
-      className="min-h-11 min-w-11 rounded-full bg-surface px-0 text-foreground hover:bg-surface-alt min-[360px]:px-4"
+      className="min-h-11 min-w-11 rounded-full border-transparent bg-transparent px-0 text-muted-foreground shadow-none hover:bg-transparent hover:text-foreground min-[360px]:px-4 dark:bg-transparent dark:hover:bg-transparent"
     >
       {isDark ? (
-        <Sun aria-hidden="true" size={16} />
+        <Sun aria-hidden="true" size={16} className="lg:hidden" />
       ) : (
-        <Moon aria-hidden="true" size={16} />
+        <Moon aria-hidden="true" size={16} className="lg:hidden" />
       )}
       <span className="hidden min-[360px]:inline">
         {isDark ? "Light" : "Dark"}
