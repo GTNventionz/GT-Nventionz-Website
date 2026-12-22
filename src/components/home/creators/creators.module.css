@@ -177,8 +177,8 @@
   grid-area: 1 / 1;
   min-width: 0;
   align-self: center;
-  --out: clamp(0, (var(--p, 0) - .1) / .32, 1);
-  --in: clamp(0, (var(--p, 0) - .46) / .32, 1);
+  --out: clamp(0, (var(--p, 0) - .14) / .26, 1);
+  --in: clamp(0, (var(--p, 0) - .36) / .26, 1);
 }
 .panel[data-panel="first"] {
   opacity: calc(1 - var(--out));
