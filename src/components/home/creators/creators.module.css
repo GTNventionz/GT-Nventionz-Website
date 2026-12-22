@@ -25,8 +25,9 @@
   align-items: center;
   grid-template-columns: 54% 46%;
 }
-.track { height: 0; }
-.track[data-has-next] { height: 100svh; }
+/* The scroll length of the story. One screen of it is one unit of --at. */
+.track { height: calc(var(--story) * 100svh); }
+.anchor { position: absolute; left: 0; top: calc(var(--at) * 100svh); width: 1px; height: 1px; }
 
 .stage {
   position: absolute;
@@ -162,40 +163,42 @@
   100% { opacity: .8; }
 }
 
+/* The beats share the right-hand column. Script places each one by the
+   scroll position; the soft mask lets them arrive and leave at the edges. */
 .content {
   grid-column: 2;
   grid-row: 1;
+  align-self: stretch;
+  position: relative;
   min-width: 0;
-  display: grid;
-  padding: clamp(24px, 5vh, 60px) 5vw clamp(32px, 7vh, 72px) 0;
+  overflow: hidden;
+  mask-image: linear-gradient(transparent, black 11%, black 89%, transparent);
 }
+.beat {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 5vw;
+  transform: translateY(-50%);
+  will-change: transform;
+}
+/* Before the script has placed them, show only the first beat. */
+.hero:not([data-story]) .beat + .beat { visibility: hidden; }
 /* Wide screens: move the bulb further left and the copy further right, so
    the headline has room to breathe beside the glass. */
 @media (min-width: 1200px) and (min-aspect-ratio: 10/11) {
   .inner { grid-template-columns: 60% 40%; }
   .stage { --travel: 25cqw; }
-  .content { padding-right: 4cqw; }
+  .beat { right: 4cqw; }
 }
-/* Both panels share one cell. Scroll position (--p) hands over from the first
-   to the next, so the change follows the scroll in both directions. */
-.panel {
-  grid-area: 1 / 1;
-  min-width: 0;
-  align-self: center;
-  --out: clamp(0, (var(--p, 0) - .14) / .26, 1);
-  --in: clamp(0, (var(--p, 0) - .36) / .26, 1);
+.choices { display: grid; gap: clamp(28px, 5vh, 56px); margin: 0; padding: 0; list-style: none; }
+.choiceTitle {
+  margin: 10px 0 18px;
+  max-width: 17em;
+  font: 700 clamp(1.5rem, min(2.3vw, 4.2vh), 2.4rem)/1.15 var(--font-display), sans-serif;
+  letter-spacing: -.02em;
 }
-.panel[data-panel="first"] {
-  opacity: calc(1 - var(--out));
-  transform: translateY(calc(var(--out) * -7vh));
-}
-.panel[data-panel="next"] {
-  opacity: var(--in);
-  transform: translateY(calc((1 - var(--in)) * 7vh));
-  pointer-events: none;
-}
-.hero[data-chapter] .panel[data-panel="first"] { visibility: hidden; }
-.hero[data-chapter] .panel[data-panel="next"] { pointer-events: auto; }
+.choiceLink { gap: 6px; }
 .nextHeading {
   margin: clamp(16px,2.7vh,32px) 0;
   font: 700 clamp(2.6rem,min(6vw,10vh),6.2rem)/1 var(--font-display), sans-serif;
@@ -203,7 +206,7 @@
   max-width: 11ch;
 }
 .nextBody {
-  max-width: 30em;
+  max-width: 26em;
   color: #c1c1c1;
   font-size: clamp(1rem,1.35vw,1.45rem);
   line-height: 1.45;
@@ -284,8 +287,10 @@
   .atmosphere { mask-image: linear-gradient(black 74%, transparent 92%); }
   .aura { --light-edge: 88%; --spread: 100%; }
   .hero:not([data-creators-intro]) .atmosphere::before { mask-image: none; }
-  .content { grid-column: 1; grid-row: 2; align-self: start; text-align: center; padding: 1.75vh 5vw 2.5vh; }
-  .panel { align-self: start; }
+  .content { grid-column: 1; grid-row: 2; align-self: stretch; text-align: center; }
+  .beat { left: 5vw; right: 5vw; }
+  .choiceTitle { margin-inline: auto; font-size: clamp(1.2rem, 5vw, 1.6rem); }
+  .choices { gap: 2.6vh; }
   .nextHeading { font-size: clamp(2rem,min(10vw,5.6svh),4.4rem); margin: 1.65vh auto; }
   .nextBody { font-size: clamp(.92rem,3.45vw,1.25rem); margin: auto; }
   .headline { font-size: clamp(2.2rem,min(12vw,6.6svh),5rem); margin-block: 1.65vh; }
@@ -311,7 +316,9 @@
   .hero { --size: min(50vw, calc(99svh - var(--nav))); }
   .inner { grid-template-columns: 51% 49%; grid-template-rows: auto; align-content:center; }
   .stage { position: absolute; height: auto; --travel: 24cqw; }
-  .content { grid-column: 2; grid-row: 1; align-self: center; text-align: left; padding: 14px 3vw 24px 0; }
+  .content { grid-column: 2; grid-row: 1; align-self: stretch; text-align: left; }
+  .beat { right: 3vw; }
+  .choiceTitle { font-size: min(3vw, 5.5svh); margin: 4px 0 8px; }
   .nextHeading { font-size: min(6vw,9svh); margin: 2vh 0; }
   .nextBody { font-size: .9rem; margin: 0; }
   .headline { font-size: min(7vw,10svh); margin-block: 2vh; }
@@ -359,11 +366,13 @@
 }
 @media (scripting: none) {
   .mark, .glass canvas, .skip { display: none; }
-  .track[data-has-next] { display: none; }
-  .panel[data-panel="next"] { display: none; }
+  /* Without script, the beats simply stack and the page scrolls past them. */
+  .track { display: none; }
+  .inner { position: relative; height: auto; }
+  .content { mask-image: none; overflow: visible; padding-block: 8vh; }
+  .beat, .hero:not([data-story]) .beat + .beat { position: static; transform: none; visibility: visible; margin-bottom: 12vh; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .panel { transform: none !important; }
   .controls, .skip { display: none; }
   .hero .atmosphere { opacity: .8; }
 }

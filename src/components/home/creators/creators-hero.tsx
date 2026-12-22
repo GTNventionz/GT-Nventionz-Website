@@ -1,9 +1,9 @@
 "use client";
 
 import { Pause, Play, RotateCcw } from "lucide-react";
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { LoadingMark } from "./loading-mark";
-import { followScroll } from "./follow-scroll";
+import { followScroll, restAt, STORY } from "./follow-scroll";
 import { artwork, startStudio } from "./studio";
 import { writeQuestion } from "./write-question";
 import styles from "./creators.module.css";
@@ -72,11 +72,14 @@ function Atmosphere({ aura }: { aura: RefObject<SVGSVGElement | null> }) {
   );
 }
 
-// `next` is the copy that replaces the question as the visitor scrolls on,
-// while the bulb stays pinned beside it.
-export function CreatorsHero({ children, next }: { children: ReactNode; next?: ReactNode }) {
+export type Beat = { id: string; content: ReactNode };
+
+// The homepage story: the bulb stays pinned on the left while scrolling moves
+// the beats on the right, one at a time. The first beat holds the question.
+export function CreatorsHero({ beats }: { beats: Beat[] }) {
   const hero = useRef<HTMLElement>(null);
   const track = useRef<HTMLDivElement>(null);
+  const area = useRef<HTMLDivElement>(null);
   const aura = useRef<SVGSVGElement>(null);
   const pausedNow = useRef(false);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -133,10 +136,11 @@ export function CreatorsHero({ children, next }: { children: ReactNode; next?: R
 
   useEffect(() => { pausedNow.current = paused; }, [paused]);
   useEffect(() => {
-    const section = hero.current, rail = track.current, svg = aura.current;
-    if (!section || !rail || !svg || typeof ResizeObserver !== "function") return;
+    const section = hero.current, rail = track.current, svg = aura.current, text = area.current;
+    if (!section || !rail || !svg || !text || typeof ResizeObserver !== "function") return;
     const layers = Array.from(svg.querySelectorAll<SVGGElement>("[data-drift]"));
-    return followScroll(section, rail, svg, layers, () => pausedNow.current);
+    const panels = Array.from(text.querySelectorAll<HTMLElement>("[data-beat]"));
+    return followScroll(section, rail, text, panels, svg, layers, () => pausedNow.current);
   }, []);
 
   function replay() {
@@ -169,9 +173,12 @@ export function CreatorsHero({ children, next }: { children: ReactNode; next?: R
             <noscript><div className={styles.poster} style={{backgroundImage:`url(${artwork})`}} /></noscript>
           </div>
         </div>
-        <div className={styles.content}>
-          <div className={styles.panel} data-panel="first" onFocus={skip}>{children}</div>
-          {next ? <div className={styles.panel} data-panel="next">{next}</div> : null}
+        <div ref={area} className={styles.content}>
+          {beats.map(({ id, content }, i) => (
+            <div key={id} className={styles.beat} data-beat={i} onFocus={i === 0 ? skip : undefined}>
+              {content}
+            </div>
+          ))}
         </div>
         <svg ref={ink} aria-hidden="true" className={styles.ink} fill="none">
           <path stroke="#ff9417" strokeWidth="6" opacity=".78" />
@@ -201,7 +208,11 @@ export function CreatorsHero({ children, next }: { children: ReactNode; next?: R
           </div>
         )}
       </div>
-      <div ref={track} className={styles.track} data-has-next={next ? "" : undefined} aria-hidden="true" />
+      {/* Page links land on each beat at rest; the track is the scroll length. */}
+      {beats.map(({ id }, i) => (
+        <span key={id} id={id} className={styles.anchor} style={{ "--at": restAt(i) } as CSSProperties} />
+      ))}
+      <div ref={track} className={styles.track} style={{ "--story": STORY } as CSSProperties} aria-hidden="true" />
     </section>
   );
 }

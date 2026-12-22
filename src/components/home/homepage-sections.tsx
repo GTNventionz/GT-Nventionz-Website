@@ -1,10 +1,11 @@
-import { Lightbulb } from "lucide-react";
+import { ArrowRight, Lightbulb } from "lucide-react";
 import { AudienceApplyLink } from "@/components/audience/audience-apply-link";
 import { AudienceGateway } from "@/components/audience/audience-gateway";
 import { AudiencePathLink } from "@/components/audience/audience-path-link";
 import { CreatorsHero } from "./creators/creators-hero";
 import heroStyles from "./creators/creators.module.css";
 import { audiences } from "@/content/audiences";
+import { AUDIENCE_PATHS } from "@/lib/audience";
 import { founder } from "@/content/founder";
 import { outcomes } from "@/content/outcomes";
 import {
@@ -37,9 +38,24 @@ function titleLine(text: string) {
   );
 }
 
+// The homepage is one pinned stage: five beats, one idea each, in the
+// homepage's existing order and wording.
 export function HomeHero() {
   return (
-    <CreatorsHero next={<ImaginationGap />}>
+    <CreatorsHero
+      beats={[
+        { id: "bring-to-life", content: <QuestionBeat /> },
+        { id: "build-more", content: <ImaginationGap /> },
+        { id: "choose-your-path", content: <ChoosePathBeat /> },
+        { id: "your-path", content: <AudienceChoices /> },
+        { id: "apply-now", content: <FinalInvitationBeat /> },
+      ]}
+    />
+  );
+}
+
+function QuestionBeat() {
+  return (
       <div className={heroStyles.copy}>
         <p className={heroStyles.eyebrow}>
           The future needs ambitious creators.
@@ -74,7 +90,61 @@ export function HomeHero() {
           </AudiencePathLink>
         </div>
       </div>
-    </CreatorsHero>
+  );
+}
+
+function ChoosePathBeat() {
+  return (
+    <section data-testid="choose-your-path" aria-labelledby="choose-your-path-title">
+      <p className={heroStyles.eyebrow}>Choose your path</p>
+      <h2 id="choose-your-path-title" className={`${heroStyles.nextHeading} [overflow-wrap:anywhere]`}>
+        Where are you starting from?
+      </h2>
+    </section>
+  );
+}
+
+// The two paths as a quiet list beside the bulb.
+export function AudienceChoices() {
+  return (
+    <ul data-testid="audience-choices" aria-label="Choose your path" className={heroStyles.choices}>
+      {AUDIENCE_PATHS.map((path) => {
+        const audience = audiences[path];
+        const founder = path === "founder";
+        return (
+          <li key={path} className="min-w-0">
+            <p className={heroStyles.eyebrow}>{audience.eyebrow}</p>
+            <h3 className={`${heroStyles.choiceTitle} [overflow-wrap:anywhere]`}>{audience.headline}</h3>
+            <AudiencePathLink
+              audience={path}
+              href={audience.href}
+              data-testid={`choice-${path}-path`}
+              className={`${heroStyles.action} ${founder ? heroStyles.primary : heroStyles.secondary} ${heroStyles.choiceLink} outline-none focus-visible:ring-[3px] focus-visible:ring-ring`}
+            >
+              {audience.label}
+              <ArrowRight aria-hidden="true" size={16} className="shrink-0" />
+            </AudiencePathLink>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function FinalInvitationBeat() {
+  return (
+    <section data-testid="final-invitation" aria-labelledby="final-invitation-title">
+      <h2 id="final-invitation-title" className={`${heroStyles.nextHeading} [overflow-wrap:anywhere]`}>
+        What’s the idea you keep coming back to?
+      </h2>
+      <AudienceApplyLink
+        size="xl"
+        pill
+        className={`${heroStyles.action} ${heroStyles.primary} mt-2 h-auto! whitespace-normal! border-transparent shadow-none hover:bg-[#ffe368] focus-visible:ring-[#ffd21a]`}
+      >
+        Apply to build with us
+      </AudienceApplyLink>
+    </section>
   );
 }
 
@@ -284,19 +354,10 @@ export function FinalApplicationCta() {
   );
 }
 
-export function HomepageSections({
-  signals = possibilitySignals,
-}: {
-  signals?: readonly PossibilitySignal[];
-}) {
-  return (
-    <>
-      <HomeHero />
-      <AudienceGatewaySection />
-      <OutcomeSystems />
-      <CreationProcess />
-      <TrustAndPossibility signals={signals} />
-      <FinalApplicationCta />
-    </>
-  );
+// Parked while Godstime decides where they go: AudienceGatewaySection,
+// OutcomeSystems, CreationProcess, TrustAndPossibility and FinalApplicationCta.
+// Their copy and tests stay in place; the homepage story now carries the
+// question, the thesis, both paths and the invitation to apply.
+export function HomepageSections() {
+  return <HomeHero />;
 }

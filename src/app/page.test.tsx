@@ -3,7 +3,14 @@ import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 import { startStudio } from "@/components/home/creators/studio";
 import { AudiencePreferenceProvider } from "@/components/audience/audience-preference-provider";
-import { HomepageSections } from "@/components/home/homepage-sections";
+import {
+  AudienceGatewaySection,
+  CreationProcess,
+  FinalApplicationCta,
+  HomepageSections,
+  OutcomeSystems,
+  TrustAndPossibility,
+} from "@/components/home/homepage-sections";
 import { SiteShell } from "@/components/layout/site-shell";
 import { audiences } from "@/content/audiences";
 import { founder } from "@/content/founder";
@@ -33,10 +40,32 @@ const verifiedConcept: PossibilitySignal = {
   },
 };
 
-function renderHomepage(signals: readonly PossibilitySignal[] = []) {
+function renderHomepage() {
   return render(
     <AudiencePreferenceProvider>
-      <HomepageSections signals={signals} />
+      <HomepageSections />
+    </AudiencePreferenceProvider>,
+  );
+}
+
+// Sections parked off the homepage story until the owner decides where they
+// go. Their copy stays in the code, so it stays under test.
+function Parked({ signals = [] }: { signals?: readonly PossibilitySignal[] }) {
+  return (
+    <>
+      <AudienceGatewaySection />
+      <OutcomeSystems />
+      <CreationProcess />
+      <TrustAndPossibility signals={signals} />
+      <FinalApplicationCta />
+    </>
+  );
+}
+
+function renderParked(signals: readonly PossibilitySignal[] = []) {
+  return render(
+    <AudiencePreferenceProvider>
+      <Parked signals={signals} />
     </AudiencePreferenceProvider>,
   );
 }
@@ -55,22 +84,36 @@ function expectTextInOrder(container: HTMLElement, values: readonly string[]) {
 }
 
 describe("HomePage", () => {
-  it("preserves the approved belief-to-commitment journey and ordered copy", () => {
+  it("tells the story in five beats, in the homepage's order and wording", () => {
     renderHomepage();
 
     const hero = screen.getByTestId("home-hero");
-    expect(
-      within(hero).getByRole("heading", {
-        level: 1,
-        name: "What will you bring to life?",
-      }),
-    ).toBeInTheDocument();
-    expect(hero).toHaveTextContent("The future needs ambitious creators.");
-    expect(hero).toHaveTextContent(
+    expect(hero.querySelectorAll("[data-beat]")).toHaveLength(5);
+    expectTextInOrder(hero, [
+      "The future needs ambitious creators.",
+      "to life?",
       "We’ll show you what your app or website could become, then build what people need first.",
-    );
+      "You can build more than you think.",
+      "Choose your path",
+      "Where are you starting from?",
+      audiences.founder.headline,
+      audiences.business.headline,
+      "What’s the idea you keep coming back to?",
+      "Apply to build with us",
+    ]);
+    expect(screen.queryByTestId("outcome-systems")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("creation-process")).not.toBeInTheDocument();
+    for (const id of ["bring-to-life", "build-more", "choose-your-path", "your-path", "apply-now"]) {
+      expect(document.getElementById(id)).toBeInTheDocument();
+    }
+  });
 
-    const imaginationGap = screen.getByTestId("imagination-gap");
+  it("keeps the parked sections' approved copy intact", () => {
+    renderParked();
+
+    const imaginationGap = render(
+      <AudiencePreferenceProvider><HomepageSections /></AudiencePreferenceProvider>,
+    ).getByTestId("imagination-gap");
     expect(
       within(imaginationGap).getByRole("heading", {
         level: 2,
@@ -182,7 +225,7 @@ describe("HomePage", () => {
     expect(hero).not.toHaveAttribute("data-question");
     act(() => vi.mocked(startStudio).mock.calls.at(-1)![4]());
     expect(hero).not.toHaveAttribute("data-question");
-    expect(within(hero).getAllByRole("link")).toHaveLength(2);
+    expect(within(hero.querySelector<HTMLElement>("[data-beat=\"0\"]")!).getAllByRole("link")).toHaveLength(2);
   });
 
   it("keeps the cast mounted and the question visible across repeated ten-second loops", () => {
@@ -247,7 +290,7 @@ describe("HomePage", () => {
     fireEvent.keyDown(window, { key: "Escape" });
     expect(hero).not.toHaveAttribute("data-question");
     expect(player.pause).not.toHaveBeenCalled();
-    expect(within(hero).getAllByRole("link")).toHaveLength(2);
+    expect(within(hero.querySelector<HTMLElement>("[data-beat=\"0\"]")!).getAllByRole("link")).toHaveLength(2);
   });
 
   it("reveals the actions on a slow connection and never replays over them", () => {
@@ -271,15 +314,10 @@ describe("HomePage", () => {
 
     const founderHero = screen.getByTestId("hero-founder-path");
     const businessHero = screen.getByTestId("hero-business-path");
-    const gateway = screen.getByTestId("audience-gateway");
-    const founderGateway = within(gateway).getByRole("link", {
-      name: /I have an idea/,
-    });
-    const businessGateway = within(gateway).getByRole("link", {
-      name: /I have a business/,
-    });
+    const founderGateway = screen.getByTestId("choice-founder-path");
+    const businessGateway = screen.getByTestId("choice-business-path");
     const application = within(
-      screen.getByTestId("final-application-cta"),
+      screen.getByTestId("final-invitation"),
     ).getByRole("link", { name: "Apply to build with us" });
 
     expect(founderHero).toHaveAttribute("href", "/for-founders");
@@ -300,19 +338,7 @@ describe("HomePage", () => {
     }
     expect(founderHero).toHaveAttribute("href", "/for-founders");
     expect(businessHero).toHaveAttribute("href", "/for-businesses");
-    expect(founderGateway).toHaveClass("min-h-64");
-    expect(businessGateway).toHaveClass("min-h-64");
-    expect(application).toHaveClass("min-h-12");
-    expect(application).toHaveClass(
-      "bg-[#0a0a0a]",
-      "text-white",
-      "h-auto!",
-      "w-full",
-      "min-w-0",
-      "max-w-full",
-      "whitespace-normal!",
-      "sm:w-auto",
-    );
+    expect(application).toHaveClass("h-auto!", "whitespace-normal!");
 
     const preventNavigation = (event: MouseEvent) => event.preventDefault();
     window.addEventListener("click", preventNavigation);
@@ -323,8 +349,31 @@ describe("HomePage", () => {
     expect(window.sessionStorage.getItem(AUDIENCE_SESSION_KEY)).toBe("founder");
   });
 
+  it("keeps the parked gateway cards and invitation at practical targets", () => {
+    renderParked();
+
+    const gateway = screen.getByTestId("audience-gateway");
+    for (const link of within(gateway).getAllByRole("link")) {
+      expect(link).toHaveClass("min-h-64");
+    }
+    const application = within(
+      screen.getByTestId("final-application-cta"),
+    ).getByRole("link", { name: "Apply to build with us" });
+    expect(application).toHaveClass(
+      "min-h-12",
+      "bg-[#0a0a0a]",
+      "text-white",
+      "h-auto!",
+      "w-full",
+      "min-w-0",
+      "max-w-full",
+      "whitespace-normal!",
+      "sm:w-auto",
+    );
+  });
+
   it("keeps launch-null process, collaborator, portrait, and proof fields absent", () => {
-    renderHomepage();
+    renderParked();
 
     expect(screen.queryByText(/^Output:/)).not.toBeInTheDocument();
     expect(document.querySelector("[data-process-output]")).not.toBeInTheDocument();
@@ -337,13 +386,13 @@ describe("HomePage", () => {
   });
 
   it("omits empty and unverified Possibility Signal collections", () => {
-    const { rerender } = renderHomepage([]);
+    const { rerender } = renderParked([]);
 
     expect(screen.queryByTestId("possibility-signal")).not.toBeInTheDocument();
 
     rerender(
       <AudiencePreferenceProvider>
-        <HomepageSections
+        <Parked
           signals={[
             {
               ...verifiedConcept,
@@ -362,7 +411,7 @@ describe("HomePage", () => {
   });
 
   it("shows one accurately labelled, verified Studio Concept when injected", () => {
-    renderHomepage([
+    renderParked([
       verifiedConcept,
       {
         ...verifiedConcept,
@@ -393,11 +442,11 @@ describe("HomePage", () => {
     ).toEqual([
       "You can build more than you think.",
       "Where are you starting from?",
-      "What could you build?",
-      "How we work together",
-      "Meet the founder",
       "What’s the idea you keep coming back to?",
     ]);
+    expect(
+      screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent),
+    ).toEqual([audiences.founder.headline, audiences.business.headline]);
 
     unmount();
 
@@ -433,7 +482,7 @@ describe("HomePage", () => {
   });
 
   it("keeps the five-stage layout two-column at md and five-column at xl", () => {
-    renderHomepage();
+    renderParked();
 
     const process = screen.getByTestId("creation-process");
     const list = within(process).getByRole("list");
@@ -441,20 +490,21 @@ describe("HomePage", () => {
     expect(list).toHaveClass("mt-10", "md:mt-12", "md:grid-cols-2", "xl:grid-cols-5");
   });
 
-  it("hands the hero over to the thesis beside the pinned bulb", () => {
+  it("puts each message in its own beat beside the pinned bulb", () => {
     renderHomepage();
 
     const hero = screen.getByTestId("home-hero");
-    const thesis = screen.getByTestId("imagination-gap");
-    const panel = thesis.closest("[data-panel]");
+    const beatOf = (id: string) => screen.getByTestId(id).closest("[data-beat]");
 
-    expect(hero).toContainElement(thesis);
-    expect(panel).toHaveAttribute("data-panel", "next");
+    expect(beatOf("imagination-gap")).toHaveAttribute("data-beat", "1");
+    expect(beatOf("choose-your-path")).toHaveAttribute("data-beat", "2");
+    expect(beatOf("audience-choices")).toHaveAttribute("data-beat", "3");
+    expect(beatOf("final-invitation")).toHaveAttribute("data-beat", "4");
     expect(within(hero).getAllByRole("heading", { level: 1 })).toHaveLength(1);
   });
 
   it("lets the audience gateway reflow below 360 CSS pixels", () => {
-    renderHomepage();
+    renderParked();
 
     const gateway = screen.getByTestId("audience-gateway");
     for (const link of within(gateway).getAllByRole("link")) {
@@ -481,6 +531,10 @@ describe("HomePage", () => {
         name: /What’s the idea you keep coming back to/,
       }),
     ).toHaveClass("[overflow-wrap:anywhere]");
+    for (const heading of within(screen.getByTestId("audience-choices")).getAllByRole("heading", { level: 3 })) {
+      expect(heading).toHaveClass("[overflow-wrap:anywhere]");
+    }
+    renderParked();
     for (const heading of within(
       screen.getByTestId("creation-process"),
     ).getAllByRole("heading", { level: 3 })) {

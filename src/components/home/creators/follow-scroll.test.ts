@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { springStep } from "./follow-scroll";
+import { BEATS, restAt, springStep, STORY, storyAt } from "./follow-scroll";
 
 function run(kick: number) {
   const dt = 1 / 60;
@@ -21,5 +21,18 @@ describe("scroll-driven light drift", () => {
 
   it("mirrors the motion when the page scrolls up", () => {
     expect(run(40).peak).toBeCloseTo(-run(-40).peak, 6);
+  });
+});
+
+describe("story position", () => {
+  it("rests on each beat at its page link and moves forward only as the page scrolls", () => {
+    BEATS.forEach((_, i) => expect(storyAt(restAt(i))).toBeCloseTo(i, 6));
+    expect(storyAt(STORY)).toBe(BEATS.length - 1);
+    let previous = -1;
+    for (let s = 0; s <= STORY; s += .01) {
+      const pos = storyAt(s);
+      expect(pos).toBeGreaterThanOrEqual(previous);
+      previous = pos;
+    }
   });
 });
