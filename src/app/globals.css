@@ -143,7 +143,7 @@ body {
     pointer-events: auto;
   }
   body:has([data-creators-home]:not([data-creators-intro])) header {
-    transition: opacity .55s .52s;
+    transition: opacity .44s .42s; /* the opening runs at 1.25x */
   }
 }
 

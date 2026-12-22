@@ -173,8 +173,8 @@ export function ImaginationGap() {
           <Words text="You can build more than you think." />
         </h2>
         <p className={heroStyles.nextBody} data-unit="">
-          Could your neighbours use an app to lend each other tools? A question
-          like that is enough to start. You don’t need to know how to code.
+          If you can describe the problem, we can help you build the answer.
+          You don’t need to know how to code.
         </p>
       </div>
     </section>

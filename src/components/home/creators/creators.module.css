@@ -1,5 +1,7 @@
 .hero {
   --nav: 88px;
+  /* The opening's pace: 1 / INTRO_PACE in studio.ts. */
+  --intro-time: .8;
   --size: min(52vw, calc(96svh - var(--nav)), 824px);
   --ease: cubic-bezier(.22,.74,.19,1);
   position: relative;
@@ -11,7 +13,7 @@
   background: #0a0a0a;
 }
 
-/* The bulb is pinned on the left and the copy changes on the right while the
+/* The bulb is pinned on the right and the copy changes on the left while the
    visitor scrolls through the track below. */
 .inner {
   position: sticky;
@@ -23,7 +25,7 @@
   min-height: 520px;
   display: grid;
   align-items: center;
-  grid-template-columns: 54% 46%;
+  grid-template-columns: 46% 54%;
 }
 /* The scroll length of the story. One screen of it is one unit of --at. */
 .track { height: calc(var(--story) * 100svh); }
@@ -33,7 +35,7 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  --travel: 22cqw;
+  --travel: -22cqw; /* negative: the bulb rests on the right */
   --rest: calc(-1 * var(--travel));
   transform: translateX(var(--rest));
 }
@@ -104,23 +106,23 @@
 .mark svg { display: block; width: 100%; }
 .hero[data-ready] canvas { opacity: 1; }
 .still { position: absolute; inset: 0; height: auto; }
-/* The column of light reaches above and beside the bulb (see column.ts, REACH),
-   and fades out before the copy so the text keeps its contrast. */
+/* The light the bulb gives off reaches above and around it (see column.ts,
+   REACH); the script fades it out before the copy so the text keeps its contrast. */
 .column {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: calc(var(--size) * 1.8);
+  width: calc(var(--size) * 1.9);
   height: calc(var(--size) * 1.45);
   transform: translate(-50%, calc(-50% - var(--size) * .215));
   pointer-events: none;
-  mask-image: linear-gradient(90deg, black 50%, transparent 62%);
   transition: opacity .8s;
 }
 .hero[data-creators-intro] .column { opacity: 0; }
-@media (min-width: 1200px) and (min-aspect-ratio: 10/11) {
-  .column { mask-image: linear-gradient(90deg, black 72%, transparent 85%); }
-}
+/* After the opening, the lights around the bulb are the ones it emits, so the
+   fixed lights of the opening hand over to the column. */
+.hero:not([data-creators-intro]) .aura { opacity: 0; transition: opacity 1.2s; }
+
 .hero[data-returning] .mark,
 .hero[data-ready] .still { display: none; }
 .hero[data-ready] .mark { opacity: 0; }
@@ -148,8 +150,9 @@
   width: 100%;
   height: 100%;
   display: block;
-  mask-image: linear-gradient(90deg, transparent 12%, black 32% 62%, transparent var(--light-edge, 88%));
+  mask-image: linear-gradient(270deg, transparent 12%, black 32% 62%, transparent var(--light-edge, 88%));
   mask-repeat: no-repeat;
+  mask-position: 100% 0;
 }
 .layer:nth-child(2) { opacity: .82; }
 .layer:nth-child(3) { opacity: .61; }
@@ -174,7 +177,7 @@
   --light-edge: 66.5%;
 }
 .hero:not([data-creators-intro]) .atmosphere::before {
-  mask-image: linear-gradient(to right, black 62%, transparent 74%);
+  mask-image: linear-gradient(to left, black 62%, transparent 74%);
 }
 
 .hero[data-creators-intro]:not([data-ready]) .atmosphere { opacity: .085; }
@@ -195,7 +198,7 @@
 /* The beats share the right-hand column. Script places each one by the
    scroll position; the soft mask lets them arrive and leave at the edges. */
 .content {
-  grid-column: 2;
+  grid-column: 1;
   grid-row: 1;
   align-self: stretch;
   position: relative;
@@ -206,8 +209,8 @@
 .beat {
   position: absolute;
   top: 50%;
-  left: 0;
-  right: 5vw;
+  left: 5vw;
+  right: 0;
   transform: translateY(-50%);
   will-change: transform;
 }
@@ -216,9 +219,12 @@
 /* Wide screens: move the bulb further left and the copy further right, so
    the headline has room to breathe beside the glass. */
 @media (min-width: 1200px) and (min-aspect-ratio: 10/11) {
-  .inner { grid-template-columns: 60% 40%; }
-  .stage { --travel: 25cqw; }
-  .beat { right: 4cqw; }
+  .inner { grid-template-columns: 42% 58%; }
+  .stage { --travel: -22cqw; }
+  .beat { left: 10cqw; }
+  .beat .nextHeading { font-size: clamp(2.6rem, min(5.2vw, 9.5vh), 6rem); max-width: none; }
+  /* Paragraphs no wider than the headline, so no text sits closer to the bulb. */
+  .beat .intro, .beat .nextBody { max-width: 29cqw; }
 }
 .choices { display: grid; gap: clamp(28px, 5vh, 56px); margin: 0; padding: 0; list-style: none; }
 .choiceTitle {
@@ -290,9 +296,9 @@
   font-size: 14px;
   min-height: 44px;
   padding: 0 12px;
-  animation: arrive .4s .8s both;
+  animation: arrive calc(.4s * var(--intro-time)) calc(.8s * var(--intro-time)) both;
 }
-.controls { display: flex; bottom: 1rem; left: 5%; animation: arrive .45s .85s both; }
+.controls { display: flex; bottom: 1rem; right: 5%; animation: arrive .45s .85s both; }
 .controls button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; }
 .controls button:hover, .skip:hover { color: #ffd21a; }
 .controls button:focus-visible, .skip:focus-visible { outline: 2px solid #ffd21a; }
@@ -315,7 +321,6 @@
   .stage { --travel: 0px; height: var(--size); position: relative; grid-row: 1; }
   .atmosphere { mask-image: linear-gradient(black 74%, transparent 92%); }
   .aura { --light-edge: 88%; --spread: 100%; }
-  .column { mask-image: none; }
   .hero:not([data-creators-intro]) .atmosphere::before { mask-image: none; }
   .content { grid-column: 1; grid-row: 2; align-self: stretch; text-align: center; }
   .beat { left: 5vw; right: 5vw; }
@@ -344,11 +349,10 @@
 }
 @media (max-height: 580px) and (min-aspect-ratio: 3/2) {
   .hero { --size: min(50vw, calc(99svh - var(--nav))); }
-  .inner { grid-template-columns: 51% 49%; grid-template-rows: auto; align-content:center; }
-  .stage { position: absolute; height: auto; --travel: 24cqw; }
-  .column { mask-image: linear-gradient(90deg, black 62%, transparent 74%); }
-  .content { grid-column: 2; grid-row: 1; align-self: stretch; text-align: left; }
-  .beat { right: 3vw; }
+  .inner { grid-template-columns: 49% 51%; grid-template-rows: auto; align-content:center; }
+  .stage { position: absolute; height: auto; --travel: -24cqw; }
+  .content { grid-column: 1; grid-row: 1; align-self: stretch; text-align: left; }
+  .beat { left: 3vw; right: 0; }
   .choiceTitle { font-size: min(3vw, 5.5svh); margin: 4px 0 8px; }
   .nextHeading { font-size: min(6vw,9svh); margin: 2vh 0; }
   .nextBody { font-size: .9rem; margin: 0; }
@@ -357,7 +361,7 @@
   .intro { font-size: .9rem; margin: 0; }
   .actions { margin-top: 2vh; gap: 6px; justify-content: flex-start; }
   .action { padding: .65em .92em; min-height: 40px; font-size: .8rem; }
-  .controls { inset: auto auto 2% 1%; flex-direction: column; }
+  .controls { inset: auto 1% 2% auto; flex-direction: column; }
 }
 
 /* Keep the stage on the same baseline before and after the reveal. */
@@ -370,17 +374,17 @@
     mask-composite: exclude;
     mask-repeat: no-repeat;
     mask-position: 49.4% 63%, center;
-    animation: kindle 1.58s ease-in-out both;
+    animation: kindle calc(1.58s * var(--intro-time)) ease-in-out both;
   }
   .hero[data-creators-intro][data-ready] .mark use:last-child { color: inherit; }
-  .hero[data-creators-intro][data-ready] canvas { animation: arrive .65s .22s both; }
-  .hero[data-creators-intro][data-ready] .atmosphere { animation: spill 4.28s ease both; }
+  .hero[data-creators-intro][data-ready] canvas { animation: arrive calc(.65s * var(--intro-time)) calc(.22s * var(--intro-time)) both; }
+  .hero[data-creators-intro][data-ready] .atmosphere { animation: spill calc(4.28s * var(--intro-time)) ease both; }
   .hero[data-creators-intro]:not([data-ready]) .aura { opacity: 0; }
-  .hero[data-creators-intro][data-ready] .aura { animation: arrive 2.45s .87s both; }
+  .hero[data-creators-intro][data-ready] .aura { animation: arrive calc(2.45s * var(--intro-time)) calc(.87s * var(--intro-time)) both; }
   .hero[data-question] .stage,
-  .hero[data-question] .origin { animation: release 1s both; }
-  .hero[data-question] .layer { animation: follow 1.05s cubic-bezier(.44,.02,.23,1) both; }
-  .hero[data-question] .aura { animation: gather .76s cubic-bezier(.32,0,.4,1) both; }
+  .hero[data-question] .origin { animation: release calc(1s * var(--intro-time)) both; }
+  .hero[data-question] .layer { animation: follow calc(1.05s * var(--intro-time)) cubic-bezier(.44,.02,.23,1) both; }
+  .hero[data-question] .aura { animation: gather calc(.76s * var(--intro-time)) cubic-bezier(.32,0,.4,1) both; }
   .hero[data-ready] .layer circle {
     --drift: -29px;
     animation: float 6.8s ease-in-out infinite;
@@ -391,9 +395,9 @@
   .hero[data-paused] .layer circle { animation-play-state: paused; }
   .hero[data-creators-intro] .content { opacity: 0; pointer-events: none; }
   .hero[data-creators-intro] .content:focus-within { opacity: 1; }
-  .hero[data-question] .eyebrow { animation: copyIn .58s .64s var(--ease) both; }
-  .hero[data-question] .intro { animation: copyIn .48s 2.26s var(--ease) both; }
-  .hero[data-question] .actions { animation: copyIn .48s 2.39s var(--ease) both; }
+  .hero[data-question] .eyebrow { animation: copyIn calc(.58s * var(--intro-time)) calc(.64s * var(--intro-time)) var(--ease) both; }
+  .hero[data-question] .intro { animation: copyIn calc(.48s * var(--intro-time)) calc(2.26s * var(--intro-time)) var(--ease) both; }
+  .hero[data-question] .actions { animation: copyIn calc(.48s * var(--intro-time)) calc(2.39s * var(--intro-time)) var(--ease) both; }
 }
 @media (scripting: none) {
   .mark, .glass canvas, .skip { display: none; }
@@ -406,4 +410,13 @@
 @media (prefers-reduced-motion: reduce) {
   .controls, .skip { display: none; }
   .hero .atmosphere { opacity: .8; }
+}
+
+/* Phones: the opening starts with the bulb in the middle of the screen, then
+   it rises into its place at the top as the question appears beneath it. */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) and (max-width: 740px),
+  (scripting: enabled) and (prefers-reduced-motion: no-preference) and (max-aspect-ratio: 10/11) {
+  .stage { transition: transform calc(1s * var(--intro-time)) var(--ease); }
+  .hero[data-creators-intro] .stage { transform: translateY(calc((100svh - var(--nav) - var(--size)) / 2)); }
+  .hero[data-question] .stage { animation: none; }
 }

@@ -1,3 +1,5 @@
+import { INTRO_PACE } from "./studio";
+
 // The heading is always real, selectable text. Only the pen is an SVG overlay.
 export function writeQuestion(bulb: HTMLCanvasElement, ink: SVGSVGElement) {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -31,7 +33,7 @@ export function writeQuestion(bulb: HTMLCanvasElement, ink: SVGSVGElement) {
   const animations = [lines[0].animate([
     { clipPath: "inset(-50% 100% -50% -50%)" },
     { clipPath: `inset(-50% ${100 - w.w / first.w * 100}% -50% -50%)` },
-  ], { delay: runs[0].start, duration: runs[0].sweep - runs[0].start })];
+  ], { delay: runs[0].start / INTRO_PACE, duration: (runs[0].sweep - runs[0].start) / INTRO_PACE })];
   lines.forEach((line, i) => {
     const { start, sweep, end, from, to } = runs[i];
     for (const letter of line.children) {
@@ -43,7 +45,7 @@ export function writeQuestion(bulb: HTMLCanvasElement, ink: SVGSVGElement) {
         { opacity: 0, color: "#ffbf45" },
         { opacity: 1, color: "#fff2bc", textShadow: "0 0 .14em #ffae33", offset: .32 },
         { opacity: 1, color: i === 2 ? "#ffd21a" : "#fff", textShadow: "none" },
-      ], { delay, duration: letter.textContent === "?" ? 340 : 195, fill: "backwards" }));
+      ], { delay: delay / INTRO_PACE, duration: (letter.textContent === "?" ? 340 : 195) / INTRO_PACE, fill: "backwards" }));
     }
   });
 
@@ -93,8 +95,10 @@ export function writeQuestion(bulb: HTMLCanvasElement, ink: SVGSVGElement) {
       ? `C${at(.37, -.055)} ${at(.04, .02)} ${at(.073, .28)}
          C${at(.08, .55)} ${at(.36, .72)} ${at(.24, .93)}
          S${startX - h * .84} ${startY} ${startX} ${startY}`
-      : `C${at(.81, 0)} ${at(.953, .143)} ${at(.923, .235)}
-         S${startX - h * .43} ${startY - h * .15} ${startX} ${startY}`;
+      // The copy sits left of the bulb: leave over the crown, then sweep
+      // above the first line to the start of the W.
+      : `C${at(.52, -.1)} ${at(.16, -.06)} ${at(.06, .08)}
+         S${startX + h * .6} ${startY - h * 1.25} ${startX} ${startY}`;
     const path = `M${at(810 / 1254, 190 / 1254)} ${arc}`;
     thread.setAttribute("d", path);
     lead = thread.getTotalLength();
@@ -112,9 +116,9 @@ export function writeQuestion(bulb: HTMLCanvasElement, ink: SVGSVGElement) {
     window.removeEventListener("resize", finish);
   }
   const draw = (now: number) => {
-    const t = Math.max(0, now - start);
+    const t = Math.max(0, now - start) * INTRO_PACE;
     if (t >= 2700) return finish();
-    if (!lead || (!stacked && t < 830)) launch();
+    if (!lead || t < 830) launch();
     const at = (time: number) => lead * clamp((time - 85) / (runs[0].start - 85)) + distance(time);
     const head = at(t);
     // Let the launch stretch out, then shorten the tail as it enters the type

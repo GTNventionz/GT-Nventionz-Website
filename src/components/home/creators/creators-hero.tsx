@@ -6,7 +6,7 @@ import { LoadingMark } from "./loading-mark";
 import { rememberIntro } from "@/lib/intro";
 import { startColumn } from "./column";
 import { followScroll, restAt, STORY } from "./follow-scroll";
-import { artwork, startStudio } from "./studio";
+import { artwork, INTRO_PACE, startStudio } from "./studio";
 import { writeQuestion } from "./write-question";
 import styles from "./creators.module.css";
 
@@ -85,6 +85,7 @@ export function CreatorsHero({ beats, introSeen = false }: { beats: Beat[]; intr
   const track = useRef<HTMLDivElement>(null);
   const area = useRef<HTMLDivElement>(null);
   const stream = useRef<HTMLCanvasElement>(null);
+  const lights = useRef<ReturnType<typeof startColumn> | null>(null);
   const aura = useRef<SVGSVGElement>(null);
   const pausedNow = useRef(false);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -115,7 +116,7 @@ export function CreatorsHero({ beats, introSeen = false }: { beats: Beat[]; intr
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const escape = (e: KeyboardEvent) => { if (e.key === "Escape") skip(); };
     const skipOnScroll = () => { if (window.scrollY > 24) skip(); };
-    const safety = window.setTimeout(skip, 6500);
+    const safety = window.setTimeout(skip, 6500 / INTRO_PACE);
     function show() {
       window.clearTimeout(safety);
       setReady(true);
@@ -142,7 +143,7 @@ export function CreatorsHero({ beats, introSeen = false }: { beats: Beat[]; intr
     };
   }, [skip, introSeen]);
 
-  useEffect(() => { pausedNow.current = paused; }, [paused]);
+  useEffect(() => { pausedNow.current = paused; lights.current?.wake(); }, [paused]);
   // Once the intro has played, or been skipped, don't show it again here.
   useEffect(() => { if (phase !== "opening") rememberIntro(); }, [phase]);
   useEffect(() => {
@@ -150,9 +151,13 @@ export function CreatorsHero({ beats, introSeen = false }: { beats: Beat[]; intr
     if (!section || !rail || !svg || !text || typeof ResizeObserver !== "function") return;
     const layers = Array.from(svg.querySelectorAll<SVGGElement>("[data-drift]"));
     const panels = Array.from(text.querySelectorAll<HTMLElement>("[data-beat]"));
-    const column = stream.current ? startColumn(stream.current) : undefined;
+    const still = matchMedia("(prefers-reduced-motion: reduce)");
+    const column = stream.current
+      ? startColumn(stream.current, () => !pausedNow.current && !still.matches, text)
+      : undefined;
+    lights.current = column ?? null;
     const stop = followScroll(section, rail, text, panels, svg, layers, () => pausedNow.current, column);
-    return () => { stop(); column?.dispose(); };
+    return () => { stop(); column?.dispose(); lights.current = null; };
   }, []);
 
   function replay() {

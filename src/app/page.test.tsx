@@ -127,7 +127,7 @@ describe("HomePage", () => {
       }),
     ).toBeInTheDocument();
     expect(imaginationGap).toHaveTextContent(
-      "Could your neighbours use an app to lend each other tools?",
+      "If you can describe the problem, we can help you build the answer.",
     );
     expect(imaginationGap).toHaveTextContent("You don’t need to know how to code.");
     expect(imaginationGap).not.toHaveTextContent("Technological capability");

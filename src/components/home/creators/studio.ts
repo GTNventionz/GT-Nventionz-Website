@@ -1,6 +1,8 @@
 import type { createScene } from "./scene.mjs";
 
 export const artwork = "/hero/creators/studio.webp";
+// The opening plays this much faster than real time (the CSS keeps --intro-time = 1 / INTRO_PACE).
+export const INTRO_PACE = 1.25;
 type Draw = ReturnType<typeof createScene>;
 // The sun peaks at 0.48 + 3.57 s. Move only after the light has reached it.
 const SLIDE_AT = 4.28;
@@ -75,7 +77,7 @@ export function startStudio(
       // Smooth bursty network reads, including a single response from cache.
       if (water < desired) {
         // A returning visitor skips the loading fill; so does reduced motion.
-        water = reduced.matches || quick ? desired : Math.min(desired, water + dt * 1.15);
+        water = reduced.matches || quick ? desired : Math.min(desired, water + dt * 1.15 * INTRO_PACE);
         fill(level, water, now);
       }
       if (water === 1) {
@@ -85,7 +87,8 @@ export function startStudio(
       }
     } else {
       const previous = elapsed;
-      elapsed += dt;
+      // Only the opening is quickened; the people's loop keeps its own time.
+      elapsed += dt * (skipped || elapsed >= SLIDE_AT ? 1 : INTRO_PACE);
       paint();
       if (!skipped && previous < SLIDE_AT && elapsed >= SLIDE_AT) slide();
     }
