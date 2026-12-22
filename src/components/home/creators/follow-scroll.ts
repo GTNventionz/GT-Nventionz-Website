@@ -69,6 +69,26 @@ export function momentsAt(s: number) {
   return { light, pull, lift, swell };
 }
 
+// Hand one beat to the next: the leaving beat lifts away top line first, word
+// by word, while the arriving one rises in top line first. Half-way through,
+// the end of one and the start of the next are both fully there to read.
+export function leadInAt(d: number, r: number) {
+  const p = clamp(Math.abs(d));
+  const q = d < 0 ? clamp(p * 1.7 - r * .7) : clamp(p * 1.7 - (1 - r) * .7);
+  return smooth(q);
+}
+
+function leadIn(units: HTMLElement[], d: number, lift: number) {
+  const last = Math.max(1, units.length - 1);
+  units.forEach((unit, k) => {
+    const away = leadInAt(d, k / last);
+    unit.style.opacity = (1 - away).toFixed(3);
+    unit.style.transform = lift ? `translate3d(0, ${(Math.sign(d) * away * lift).toFixed(1)}px, 0)` : "";
+  });
+}
+
+type Column = { draw: (s: number, pull: number, light: number) => void };
+
 export function followScroll(
   hero: HTMLElement,
   track: HTMLElement,
@@ -77,11 +97,14 @@ export function followScroll(
   aura: SVGSVGElement,
   layers: SVGGElement[],
   still: () => boolean,
+  column?: Column,
 ) {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const drift = layers.map(() => ({ y: 0, v: 0 }));
-  let frame = 0, last = 0, lastScroll = scrollY, units = 1;
-  let centres: number[] = [], active = -1, placed = "";
+  let frame = 0, last = 0, lastScroll = scrollY, svgUnits = 1;
+  let centres: number[] = [], active = -1, placed = "", areaHeight = 0;
+  // The lines and words of each beat, top to bottom, for the lead-in.
+  let units: HTMLElement[][] = [];
   let moment = momentsAt(0), rate = 1;
   const glass = hero.querySelector<HTMLElement>("[data-glass]");
   const flare = hero.querySelector<HTMLElement>("[data-flare]");
@@ -90,8 +113,9 @@ export function followScroll(
 
   function measure() {
     const width = aura.getBoundingClientRect().width;
-    units = width ? aura.viewBox.baseVal.width / width : 1;
-    const areaHeight = area.clientHeight;
+    svgUnits = width ? aura.viewBox.baseVal.width / width : 1;
+    areaHeight = area.clientHeight;
+    units = beats.map(beat => Array.from(beat.querySelectorAll<HTMLElement>("[data-unit]")));
     const heights = beats.map(beat => beat.offsetHeight);
     // Space each pair so that, at rest, its neighbour is fully out of view.
     centres = heights.map(() => 0);
@@ -112,6 +136,8 @@ export function followScroll(
     // Reduced motion keeps the dimming and brightening, never the surge or swell.
     if (reduced.matches) moment = { light: Math.min(moment.light, 1.18), pull: 0, lift: 0, swell: 0 };
     if (glass) glass.style.opacity = Math.min(1, moment.light).toFixed(3);
+    // Reduced motion shows the column at rest: it never streams.
+    column?.draw(reduced.matches ? 0 : s, moment.pull, moment.light);
     if (flare) flare.style.opacity = clamp((moment.light - 1) / .8).toFixed(3);
     // While the bulb waits for an answer, the lights drift more slowly.
     const next = Math.round((moment.light < 1 ? 1 - (1 - moment.light) / .28 * .6 : 1) * 20) / 20;
@@ -127,6 +153,8 @@ export function followScroll(
     const centre = centres[low] + (centres[high] - centres[low]) * (pos - low);
     beats.forEach((beat, i) => {
       beat.style.transform = `translate3d(0, calc(-50% + ${(centres[i] - centre).toFixed(1)}px), 0)`;
+      const d = i - pos;
+      if (Math.abs(d) < 1.3) leadIn(units[i], d, reduced.matches ? 0 : areaHeight * .09);
     });
     hero.style.setProperty("--pos", pos.toFixed(4));
     const now = Math.round(pos);
@@ -157,7 +185,7 @@ export function followScroll(
       if (Math.abs(d.y) > .05 || Math.abs(d.v) > .5) busy = true;
       else d.y = d.v = 0;
       // Spring offset and surge move the layer; pull scales it toward the bulb.
-      const offset = (LIMIT * Math.tanh(d.y / LIMIT) + moment.lift * DEPTH[i]) * units;
+      const offset = (LIMIT * Math.tanh(d.y / LIMIT) + moment.lift * DEPTH[i]) * svgUnits;
       const k = 1 - moment.pull * (.75 + .25 * DEPTH[i]);
       layers[i].setAttribute("transform",
         `matrix(${k.toFixed(4)} 0 0 ${k.toFixed(4)} ${(CX * (1 - k)).toFixed(2)} ${(CY * (1 - k) + offset).toFixed(2)})`);

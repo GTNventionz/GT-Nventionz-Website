@@ -1,4 +1,5 @@
 import { ArrowRight, Lightbulb } from "lucide-react";
+import { Fragment } from "react";
 import { AudienceApplyLink } from "@/components/audience/audience-apply-link";
 import { AudienceGateway } from "@/components/audience/audience-gateway";
 import { AudiencePathLink } from "@/components/audience/audience-path-link";
@@ -29,10 +30,18 @@ const whiteBand = "bg-white text-[#0a0a0a]";
 const lightMuted = "text-[#585858]";
 const outcomeBadgeColors = ["#FFD21A", "#B14CFF", "#B6FF3B"];
 
+// One word at a time, so the story can lift a line away word by word as the
+// visitor scrolls. The words stay real text, joined by real spaces.
+function Words({ text }: { text: string }) {
+  return text.split(" ").map((word, index) => (
+    <Fragment key={index}>{index ? " " : null}<span data-unit="" className="inline-block">{word}</span></Fragment>
+  ));
+}
+
 // Keep the full question in the layout so the text never shifts while typing.
 function titleLine(text: string) {
   return (
-    <span data-ink-line="">
+    <span data-ink-line="" data-unit="">
       {Array.from(text, (letter, index) => <span key={index}>{letter}</span>)}
     </span>
   );
@@ -58,7 +67,7 @@ export function HomeHero({ introSeen = false }: { introSeen?: boolean }) {
 function QuestionBeat() {
   return (
       <div className={heroStyles.copy}>
-        <p className={heroStyles.eyebrow}>
+        <p className={heroStyles.eyebrow} data-unit="">
           The future needs ambitious creators.
         </p>
         <h1 className={heroStyles.headline} aria-label="What will you bring to life?">
@@ -66,11 +75,12 @@ function QuestionBeat() {
           {titleLine("you bring")}<br />
           <em>{titleLine("to life?")}</em>
         </h1>
-        <p className={heroStyles.intro}>
+        <p className={heroStyles.intro} data-unit="">
           We’ll show you what your app or website could become, then build what people need first.
         </p>
         <div
           data-testid="hero-actions"
+          data-unit=""
           className={heroStyles.actions}
         >
           <AudiencePathLink
@@ -97,9 +107,9 @@ function QuestionBeat() {
 function ChoosePathBeat() {
   return (
     <section data-testid="choose-your-path" aria-labelledby="choose-your-path-title">
-      <p className={heroStyles.eyebrow}>Choose your path</p>
+      <p className={heroStyles.eyebrow} data-unit="">Choose your path</p>
       <h2 id="choose-your-path-title" className={`${heroStyles.nextHeading} [overflow-wrap:anywhere]`}>
-        Where are you starting from?
+        <Words text="Where are you starting from?" />
       </h2>
     </section>
   );
@@ -114,9 +124,10 @@ export function AudienceChoices() {
         const founder = path === "founder";
         return (
           <li key={path} className="min-w-0">
-            <p className={heroStyles.eyebrow}>{audience.eyebrow}</p>
-            <h3 className={`${heroStyles.choiceTitle} [overflow-wrap:anywhere]`}>{audience.headline}</h3>
+            <p className={heroStyles.eyebrow} data-unit="">{audience.eyebrow}</p>
+            <h3 className={`${heroStyles.choiceTitle} [overflow-wrap:anywhere]`}><Words text={audience.headline} /></h3>
             <AudiencePathLink
+              data-unit=""
               audience={path}
               href={audience.href}
               data-testid={`choice-${path}-path`}
@@ -136,8 +147,9 @@ function FinalInvitationBeat() {
   return (
     <section data-testid="final-invitation" aria-labelledby="final-invitation-title">
       <h2 id="final-invitation-title" className={`${heroStyles.nextHeading} [overflow-wrap:anywhere]`}>
-        What’s the idea you keep coming back to?
+        <Words text="What’s the idea you keep coming back to?" />
       </h2>
+      <div data-unit="">
       <AudienceApplyLink
         size="xl"
         pill
@@ -145,6 +157,7 @@ function FinalInvitationBeat() {
       >
         Apply to build with us
       </AudienceApplyLink>
+      </div>
     </section>
   );
 }
@@ -155,11 +168,11 @@ export function ImaginationGap() {
   return (
     <section data-testid="imagination-gap" aria-labelledby="imagination-gap-title">
       <div data-testid="imagination-gap-layout" className="min-w-0">
-        <p className={heroStyles.eyebrow}>Start with a question</p>
+        <p className={heroStyles.eyebrow} data-unit="">Start with a question</p>
         <h2 id="imagination-gap-title" className={`${heroStyles.nextHeading} [overflow-wrap:anywhere]`}>
-          You can build more than you think.
+          <Words text="You can build more than you think." />
         </h2>
-        <p className={heroStyles.nextBody}>
+        <p className={heroStyles.nextBody} data-unit="">
           Could your neighbours use an app to lend each other tools? A question
           like that is enough to start. You don’t need to know how to code.
         </p>

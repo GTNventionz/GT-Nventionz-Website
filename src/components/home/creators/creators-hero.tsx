@@ -4,6 +4,7 @@ import { Pause, Play, RotateCcw } from "lucide-react";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { LoadingMark } from "./loading-mark";
 import { rememberIntro } from "@/lib/intro";
+import { startColumn } from "./column";
 import { followScroll, restAt, STORY } from "./follow-scroll";
 import { artwork, startStudio } from "./studio";
 import { writeQuestion } from "./write-question";
@@ -83,6 +84,7 @@ export function CreatorsHero({ beats, introSeen = false }: { beats: Beat[]; intr
   const hero = useRef<HTMLElement>(null);
   const track = useRef<HTMLDivElement>(null);
   const area = useRef<HTMLDivElement>(null);
+  const stream = useRef<HTMLCanvasElement>(null);
   const aura = useRef<SVGSVGElement>(null);
   const pausedNow = useRef(false);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -148,7 +150,9 @@ export function CreatorsHero({ beats, introSeen = false }: { beats: Beat[]; intr
     if (!section || !rail || !svg || !text || typeof ResizeObserver !== "function") return;
     const layers = Array.from(svg.querySelectorAll<SVGGElement>("[data-drift]"));
     const panels = Array.from(text.querySelectorAll<HTMLElement>("[data-beat]"));
-    return followScroll(section, rail, text, panels, svg, layers, () => pausedNow.current);
+    const column = stream.current ? startColumn(stream.current) : undefined;
+    const stop = followScroll(section, rail, text, panels, svg, layers, () => pausedNow.current, column);
+    return () => { stop(); column?.dispose(); };
   }, []);
 
   function replay() {
@@ -186,6 +190,8 @@ export function CreatorsHero({ beats, introSeen = false }: { beats: Beat[]; intr
             {returning ? <div className={`${styles.poster} ${styles.still}`} style={{backgroundImage:`url(${artwork})`}} aria-hidden="true" /> : null}
             <noscript><div className={styles.poster} style={{backgroundImage:`url(${artwork})`}} /></noscript>
           </div>
+          {/* The column of light the bulb emits and draws back in as the page scrolls. */}
+          <canvas ref={stream} className={styles.column} aria-hidden="true" />
         </div>
         <div ref={area} className={styles.content}>
           {beats.map(({ id, content }, i) => (

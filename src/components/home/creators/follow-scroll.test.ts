@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BEATS, momentsAt, restAt, springStep, STORY, storyAt } from "./follow-scroll";
+import { BEATS, leadInAt, momentsAt, restAt, springStep, STORY, storyAt } from "./follow-scroll";
 
 function run(kick: number) {
   const dt = 1 / 60;
@@ -69,5 +69,18 @@ describe("bulb and light moments", () => {
   it("is a function of the scroll position only, so scrolling back reverses it", () => {
     for (let s = 0; s <= STORY; s += .37) expect(momentsAt(s)).toEqual(momentsAt(s));
     expect(momentsAt(0)).toEqual({ light: 1, pull: 0, lift: 0, swell: 0 });
+  });
+});
+
+describe("lead-in between beats", () => {
+  it("lifts the leaving beat away top line first and brings the next in top line first", () => {
+    expect(leadInAt(0, 0)).toBe(0);
+    expect(leadInAt(-.5, 0)).toBeGreaterThan(leadInAt(-.5, 1));
+    expect(leadInAt(.5, 0)).toBeLessThan(leadInAt(.5, 1));
+  });
+
+  it("leaves something fully readable half-way through", () => {
+    expect(leadInAt(-.5, 1)).toBeLessThan(.1);
+    expect(leadInAt(.5, 0)).toBeLessThan(.1);
   });
 });

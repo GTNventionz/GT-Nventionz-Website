@@ -104,6 +104,23 @@
 .mark svg { display: block; width: 100%; }
 .hero[data-ready] canvas { opacity: 1; }
 .still { position: absolute; inset: 0; height: auto; }
+/* The column of light reaches above and beside the bulb (see column.ts, REACH),
+   and fades out before the copy so the text keeps its contrast. */
+.column {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--size) * 1.8);
+  height: calc(var(--size) * 1.45);
+  transform: translate(-50%, calc(-50% - var(--size) * .215));
+  pointer-events: none;
+  mask-image: linear-gradient(90deg, black 50%, transparent 62%);
+  transition: opacity .8s;
+}
+.hero[data-creators-intro] .column { opacity: 0; }
+@media (min-width: 1200px) and (min-aspect-ratio: 10/11) {
+  .column { mask-image: linear-gradient(90deg, black 72%, transparent 85%); }
+}
 .hero[data-returning] .mark,
 .hero[data-ready] .still { display: none; }
 .hero[data-ready] .mark { opacity: 0; }
@@ -298,6 +315,7 @@
   .stage { --travel: 0px; height: var(--size); position: relative; grid-row: 1; }
   .atmosphere { mask-image: linear-gradient(black 74%, transparent 92%); }
   .aura { --light-edge: 88%; --spread: 100%; }
+  .column { mask-image: none; }
   .hero:not([data-creators-intro]) .atmosphere::before { mask-image: none; }
   .content { grid-column: 1; grid-row: 2; align-self: stretch; text-align: center; }
   .beat { left: 5vw; right: 5vw; }
@@ -328,6 +346,7 @@
   .hero { --size: min(50vw, calc(99svh - var(--nav))); }
   .inner { grid-template-columns: 51% 49%; grid-template-rows: auto; align-content:center; }
   .stage { position: absolute; height: auto; --travel: 24cqw; }
+  .column { mask-image: linear-gradient(90deg, black 62%, transparent 74%); }
   .content { grid-column: 2; grid-row: 1; align-self: stretch; text-align: left; }
   .beat { right: 3vw; }
   .choiceTitle { font-size: min(3vw, 5.5svh); margin: 4px 0 8px; }
