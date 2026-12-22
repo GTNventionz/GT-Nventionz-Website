@@ -441,18 +441,16 @@ describe("HomePage", () => {
     expect(list).toHaveClass("mt-10", "md:mt-12", "md:grid-cols-2", "xl:grid-cols-5");
   });
 
-  it("keeps the thesis stacked through tablet widths", () => {
+  it("hands the hero over to the thesis beside the pinned bulb", () => {
     renderHomepage();
 
-    const layout = screen.getByTestId("imagination-gap-layout");
+    const hero = screen.getByTestId("home-hero");
+    const thesis = screen.getByTestId("imagination-gap");
+    const panel = thesis.closest("[data-panel]");
 
-    expect(layout).toHaveClass(
-      "lg:grid-cols-2",
-      "lg:gap-20",
-    );
-    expect(layout).not.toHaveClass(
-      "md:grid-cols-2",
-    );
+    expect(hero).toContainElement(thesis);
+    expect(panel).toHaveAttribute("data-panel", "next");
+    expect(within(hero).getAllByRole("heading", { level: 1 })).toHaveLength(1);
   });
 
   it("lets the audience gateway reflow below 360 CSS pixels", () => {

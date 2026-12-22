@@ -93,8 +93,10 @@ export function writeQuestion(bulb: HTMLCanvasElement, ink: SVGSVGElement) {
       ? `C${at(.37, -.055)} ${at(.04, .02)} ${at(.073, .28)}
          C${at(.08, .55)} ${at(.36, .72)} ${at(.24, .93)}
          S${startX - h * .84} ${startY} ${startX} ${startY}`
-      : `C${at(.81, 0)} ${at(.953, .143)} ${at(.923, .235)}
-         S${startX - h * .43} ${startY - h * .15} ${startX} ${startY}`;
+      // The copy sits left of the bulb: leave over the crown, then sweep
+      // above the first line to the start of the W.
+      : `C${at(.52, -.1)} ${at(.16, -.06)} ${at(.06, .08)}
+         S${startX + h * .6} ${startY - h * 1.25} ${startX} ${startY}`;
     const path = `M${at(810 / 1254, 190 / 1254)} ${arc}`;
     thread.setAttribute("d", path);
     lead = thread.getTotalLength();

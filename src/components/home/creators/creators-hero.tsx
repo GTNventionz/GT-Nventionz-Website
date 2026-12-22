@@ -1,8 +1,9 @@
 "use client";
 
 import { Pause, Play, RotateCcw } from "lucide-react";
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { LoadingMark } from "./loading-mark";
+import { followScroll } from "./follow-scroll";
 import { artwork, startStudio } from "./studio";
 import { writeQuestion } from "./write-question";
 import styles from "./creators.module.css";
@@ -29,12 +30,12 @@ function makeLights() {
 }
 const lights = makeLights();
 
-function Atmosphere() {
+function Atmosphere({ aura }: { aura: RefObject<SVGSVGElement | null> }) {
   const glow = useId();
   const outside = useId();
   return (
     <div aria-hidden="true" className={styles.atmosphere}>
-      <svg className={styles.aura} viewBox="-1254 -314 3762 1881">
+      <svg ref={aura} className={styles.aura} viewBox="-1254 -314 3762 1881">
         <defs>
           <radialGradient id={glow}>
             <stop stopColor="#fffad5" />
@@ -55,10 +56,13 @@ function Atmosphere() {
           <g className={styles.origin} fill={`url(#${glow})`}>
             {lights.map((layer, depth) => (
               <g className={styles.layer} key={depth} style={{animationDelay: `${75 + depth * 85}ms`}}>
-                {layer.map(({ x, y, radius, opacity, delay }, i) => (
-                  <circle key={i} cx={x} cy={y} r={radius} fillOpacity={opacity}
-                    style={{animationDelay: `${delay}s`}} />
-                ))}
+                {/* Scroll moves this inner group, so it never fights the CSS animations. */}
+                <g data-drift="">
+                  {layer.map(({ x, y, radius, opacity, delay }, i) => (
+                    <circle key={i} cx={x} cy={y} r={radius} fillOpacity={opacity}
+                      style={{animationDelay: `${delay}s`}} />
+                  ))}
+                </g>
               </g>
             ))}
           </g>
@@ -68,7 +72,13 @@ function Atmosphere() {
   );
 }
 
-export function CreatorsHero({ children }: { children: ReactNode }) {
+// `next` is the copy that replaces the question as the visitor scrolls on,
+// while the bulb stays pinned beside it.
+export function CreatorsHero({ children, next }: { children: ReactNode; next?: ReactNode }) {
+  const hero = useRef<HTMLElement>(null);
+  const track = useRef<HTMLDivElement>(null);
+  const aura = useRef<SVGSVGElement>(null);
+  const pausedNow = useRef(false);
   const canvas = useRef<HTMLCanvasElement>(null);
   const ink = useRef<SVGSVGElement>(null);
   const level = useRef<SVGPathElement>(null);
@@ -121,6 +131,14 @@ export function CreatorsHero({ children }: { children: ReactNode }) {
     };
   }, [skip]);
 
+  useEffect(() => { pausedNow.current = paused; }, [paused]);
+  useEffect(() => {
+    const section = hero.current, rail = track.current, svg = aura.current;
+    if (!section || !rail || !svg || typeof ResizeObserver !== "function") return;
+    const layers = Array.from(svg.querySelectorAll<SVGGElement>("[data-drift]"));
+    return followScroll(section, rail, svg, layers, () => pausedNow.current);
+  }, []);
+
   function replay() {
     window.scrollTo({ top: 0, behavior: "instant" });
     setPhase("opening");
@@ -131,6 +149,7 @@ export function CreatorsHero({ children }: { children: ReactNode }) {
 
   return (
     <section
+      ref={hero}
       className={styles.hero}
       data-testid="home-hero"
       data-creators-home=""
@@ -144,13 +163,16 @@ export function CreatorsHero({ children }: { children: ReactNode }) {
         <div className={styles.stage}>
           <div className={styles.glass} role="img"
             aria-label="Inside a glowing light bulb, people sketch, build and try a new app together.">
-            <Atmosphere />
+            <Atmosphere aura={aura} />
             <canvas ref={canvas} width="1254" height="1254" aria-hidden="true" />
             <div className={styles.mark}><LoadingMark level={level} /></div>
             <noscript><div className={styles.poster} style={{backgroundImage:`url(${artwork})`}} /></noscript>
           </div>
         </div>
-        <div className={styles.content} onFocus={skip}>{children}</div>
+        <div className={styles.content}>
+          <div className={styles.panel} data-panel="first" onFocus={skip}>{children}</div>
+          {next ? <div className={styles.panel} data-panel="next">{next}</div> : null}
+        </div>
         <svg ref={ink} aria-hidden="true" className={styles.ink} fill="none">
           <path stroke="#ff9417" strokeWidth="6" opacity=".78" />
           <path stroke="#ffe294" strokeWidth="1.85" />
@@ -179,6 +201,7 @@ export function CreatorsHero({ children }: { children: ReactNode }) {
           </div>
         )}
       </div>
+      <div ref={track} className={styles.track} data-has-next={next ? "" : undefined} aria-hidden="true" />
     </section>
   );
 }

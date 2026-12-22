@@ -16,6 +16,9 @@ import { creationProcess } from "@/content/process";
 
 const sectionFrame = "mx-auto w-full px-5 md:px-8 lg:w-5/6 lg:max-w-[75rem] lg:px-0";
 const section = `${sectionFrame} py-20 lg:py-[120px]`;
+// Each section fills the screen below the sticky header, content centred.
+const fullScreen =
+  "flex min-h-[calc(100svh-66px)] flex-col justify-center lg:min-h-[calc(100svh-88px)]";
 const sectionHeading =
   "[overflow-wrap:anywhere] text-4xl font-bold leading-[1.08] tracking-[-0.025em] max-[359px]:text-3xl sm:text-[3.5rem]";
 const coordinate =
@@ -36,7 +39,7 @@ function titleLine(text: string) {
 
 export function HomeHero() {
   return (
-    <CreatorsHero>
+    <CreatorsHero next={<ImaginationGap />}>
       <div className={heroStyles.copy}>
         <p className={heroStyles.eyebrow}>
           The future needs ambitious creators.
@@ -75,20 +78,17 @@ export function HomeHero() {
   );
 }
 
+// The second panel of the hero: it takes over from the question as the
+// visitor scrolls, while the bulb stays pinned.
 export function ImaginationGap() {
   return (
-    <section data-testid="imagination-gap" className={whiteBand}>
-      <div
-        data-testid="imagination-gap-layout"
-        className={`${section} grid gap-8 lg:min-h-[484px] lg:grid-cols-2 lg:gap-20`}
-      >
-        <div className="min-w-0">
-          <p className={violetLabel}>Start with a question</p>
-          <h2 className="mt-5 [overflow-wrap:anywhere] text-4xl font-bold leading-[1.13] tracking-[-0.025em] sm:text-[2.75rem]">
-            You can build more than you think.
-          </h2>
-        </div>
-        <p className={`max-w-2xl text-xl leading-8 ${lightMuted} lg:pt-10`}>
+    <section data-testid="imagination-gap" aria-labelledby="imagination-gap-title">
+      <div data-testid="imagination-gap-layout" className="min-w-0">
+        <p className={heroStyles.eyebrow}>Start with a question</p>
+        <h2 id="imagination-gap-title" className={`${heroStyles.nextHeading} [overflow-wrap:anywhere]`}>
+          You can build more than you think.
+        </h2>
+        <p className={heroStyles.nextBody}>
           Could your neighbours use an app to lend each other tools? A question
           like that is enough to start. You don’t need to know how to code.
         </p>
@@ -103,7 +103,7 @@ export function AudienceGatewaySection() {
       data-testid="audience-gateway-section"
       className="bg-[#f1f1ef] text-[#0a0a0a]"
     >
-      <div className={`${section} lg:min-h-[681px]`}>
+      <div className={`${section} ${fullScreen}`}>
         <div className="mb-10 md:mb-12">
           <p className={violetLabel}>Choose your path</p>
           <h2 className={`mt-4 ${sectionHeading}`}>
@@ -134,7 +134,7 @@ const examples = {
 export function OutcomeSystems() {
   return (
     <section data-testid="outcome-systems" className={whiteBand}>
-      <div className={`${section} lg:min-h-[629px]`}>
+      <div className={`${section} ${fullScreen}`}>
         <p className={violetLabel}>Examples</p>
         <h2 className={`mt-4 ${sectionHeading}`}>
           What could you build?
@@ -177,7 +177,7 @@ const steps: Record<string, string> = {
 export function CreationProcess() {
   return (
     <section data-testid="creation-process" className="bg-[#0a0a0a] text-white">
-      <div className={`${section} lg:min-h-[577px]`}>
+      <div className={`${section} ${fullScreen}`}>
         <p className={`${coordinate} text-ion`}>From idea to launch</p>
         <h2 className={`mt-4 ${sectionHeading}`}>
           How we work together
@@ -222,7 +222,7 @@ export function TrustAndPossibility({
   return (
     <div className={whiteBand}>
       <div
-        className={`${section} grid items-center gap-12 ${signal ? "lg:grid-cols-2" : "lg:max-w-[60rem]"}`}
+        className={`${section} grid min-h-[calc(100svh-66px)] content-center items-center gap-12 lg:min-h-[calc(100svh-88px)] ${signal ? "lg:grid-cols-2" : "lg:max-w-[60rem]"}`}
       >
         <section data-testid="founder-accountability" className="min-w-0">
           <h2 className={`${violetLabel} [overflow-wrap:anywhere] font-sans`}>
@@ -268,7 +268,7 @@ export function FinalApplicationCta() {
       data-testid="final-application-cta"
       className="bg-ion text-[#0a0a0a]"
     >
-      <div className={`${section} text-center lg:flex lg:min-h-[488px] lg:flex-col lg:items-center lg:justify-center`}>
+      <div className={`${section} ${fullScreen} items-center text-center`}>
         <h2 className="mx-auto max-w-[64rem] [overflow-wrap:anywhere] text-4xl font-bold leading-[1.08] tracking-[-0.025em] max-[359px]:text-3xl sm:text-5xl">
           What’s the idea you keep coming back to?
         </h2>
@@ -292,7 +292,6 @@ export function HomepageSections({
   return (
     <>
       <HomeHero />
-      <ImaginationGap />
       <AudienceGatewaySection />
       <OutcomeSystems />
       <CreationProcess />
