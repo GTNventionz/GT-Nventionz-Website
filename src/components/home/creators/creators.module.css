@@ -5,6 +5,8 @@
   --size: min(52vw, calc(96svh - var(--nav)), 824px);
   --ease: cubic-bezier(.22,.74,.19,1);
   position: relative;
+  /* Container units below measure the page, like the header does. */
+  container-type: inline-size;
   margin-top: calc(0px - var(--nav));
   padding-top: var(--nav);
   isolation: isolate;
@@ -18,7 +20,6 @@
 .inner {
   position: sticky;
   top: var(--nav);
-  container-type: inline-size;
   width: min(100%, 1600px);
   margin: auto;
   height: calc(100svh - var(--nav));
@@ -209,22 +210,39 @@
 .beat {
   position: absolute;
   top: 50%;
-  left: 5vw;
+  /* The header's side padding at this width (see site-header: px-5, md:px-8). */
+  left: 1.25rem;
   right: 0;
   transform: translateY(-50%);
   will-change: transform;
 }
 /* Before the script has placed them, show only the first beat. */
 .hero:not([data-story]) .beat + .beat { visibility: hidden; }
-/* Wide screens: move the bulb further left and the copy further right, so
-   the headline has room to breathe beside the glass. */
+@media (min-width: 768px) { .beat { left: 2rem; } }
+/* Laptops and up: the story starts on the logo's left edge, and the bulb sits
+   a set gap beyond the headline (196px at 1280, growing to 230px at 1920).
+   The header centres a 1440px row with a twelfth of the page as padding. */
+@media (min-width: 1024px) and (min-aspect-ratio: 10/11) {
+  .hero {
+    --headline: clamp(3rem, min(7.5vw, 12vh), 7.8rem); /* .headline's size */
+    --copy-left: calc(max(0px, (100cqw - 1440px) / 2) + 100cqw / 12);
+    --copy-width: calc(var(--headline) * 3.75 + 1rem); /* its widest line is 3.744em */
+    --gap: clamp(196px, 196px + (100cqw - 1280px) * .053, 230px);
+  }
+  .content { grid-column: 1 / -1; }
+  .beat {
+    left: calc(var(--copy-left) - (100cqw - min(100cqw, 1600px)) / 2);
+    right: auto;
+    width: var(--copy-width);
+  }
+  /* The glass's visible edge is .357 of the bulb's box from its centre. */
+  .stage { --travel: calc(50cqw - var(--copy-left) - var(--headline) * 3.75 - var(--gap) - var(--size) * .357); }
+  /* Cancel the W's side bearing so the drawn edge meets the logo's. */
+  .beat .headline { margin-left: -.024em; }
+}
 @media (min-width: 1200px) and (min-aspect-ratio: 10/11) {
-  .inner { grid-template-columns: 42% 58%; }
-  .stage { --travel: -22cqw; }
-  .beat { left: 10cqw; }
-  .beat .nextHeading { font-size: clamp(2.6rem, min(5.2vw, 9.5vh), 6rem); max-width: none; }
-  /* Paragraphs no wider than the headline, so no text sits closer to the bulb. */
-  .beat .intro, .beat .nextBody { max-width: 29cqw; }
+  /* Sized so "You can build" fits the headline's width on one line. */
+  .beat .nextHeading { font-size: clamp(2.4rem, min(4.3vw, 8vh), 5.2rem); max-width: none; }
 }
 .choices { display: grid; gap: clamp(28px, 5vh, 56px); margin: 0; padding: 0; list-style: none; }
 .choiceTitle {
