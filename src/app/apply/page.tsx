@@ -39,7 +39,7 @@ export default async function ApplyPage({
   return (
     <EditorialPage
       eyebrow="Start a project"
-      // The words of the button they pressed, so they know they’re in the right place.
+      // In the words of the path they took, so they know they’re in the right place.
       title={audience ? audiences[audience].apply : "Tell us about your project"}
       introduction="Answer three short questions by email. Rough notes are fine, and you don’t need a plan."
     >
@@ -66,7 +66,7 @@ export default async function ApplyPage({
           <Button asChild size="xl" className="min-h-11 w-full min-[450px]:w-auto min-[450px]:px-7" pill>
             <a href={buildDraftHref(audience ? subjects[audience] : "A new project")}>Open the email</a>
           </Button>
-          <CopyButton text={lines.join("\n")}>Copy the questions</CopyButton>
+          <CopyButton text={[`To: ${applicationsEmail}`, "", ...lines].join("\n")}>Copy the questions</CopyButton>
         </div>
         <p>We can’t take on every project, so tell us enough to see if we’re a good fit.</p>
       </EditorialSection>

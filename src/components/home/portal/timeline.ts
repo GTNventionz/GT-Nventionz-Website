@@ -65,6 +65,6 @@ export function reach(p: number, asked: number, ready: (place: number) => boolea
 // The stop that Space or Page Down goes to next, or the one before; -1 for none.
 export const stopAfter = (p: number) => BEATS.findIndex(beat => beat.at > p + .15);
 export const stopBefore = (p: number) => BEATS.findLastIndex(beat => beat.at < p - .15);
-// A stop next door is a walk. Anything further is a short dip to dark, so
-// nobody has to watch the whole journey flash by.
-export const isWalk = (p: number, stop: number) => Math.abs(stop - nearestStop(p)) <= 1;
+// The two paths, one and two stops on from the choice, are a walk. Anything
+// further is a short dip to dark, so nobody watches the whole journey flash by.
+export const isWalk = (p: number, stop: number) => Math.abs(stop - nearestStop(p)) <= 2;

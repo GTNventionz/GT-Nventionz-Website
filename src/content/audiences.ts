@@ -7,7 +7,7 @@ export const audiences = {
     message:
       "Say it’s an app for borrowing a neighbour’s drill. We sketch it, you click through it, then we build it.",
     // What each button does: glide to the scene, write to us, read more.
-    glide: "See an idea get built",
+    glide: "Have an idea? See how it starts",
     apply: "Tell us your idea",
     more: "See what you need first",
     page: {
@@ -19,7 +19,7 @@ export const audiences = {
       ["Do I need to know how to code?", "No. You explain it and we build it."],
       ["What should I bring?", "Who you’d like to help, and what gets in their way."],
       ["Will I see it before it’s built?", "Yes. You try a clickable sketch before we start coding."],
-      ["Who will I talk to?", "Godstime, our founder."],
+      ["Who’s responsible for my project?", "Godstime, our founder."],
     ],
   },
   business: {
@@ -29,7 +29,7 @@ export const audiences = {
     headline: "Make it easy to buy, book or ask.",
     message:
       "Say people keep ringing to ask what’s in stock. We could let them check and reserve it on their phone.",
-    glide: "See how we help businesses",
+    glide: "Run a business? See how we help",
     apply: "Tell us the problem",
     more: "See more examples",
     page: {
@@ -37,9 +37,9 @@ export const audiences = {
       introduction: "These are examples. Yours can be something else entirely.",
     },
     examples: [
-      "Let customers check what’s in stock and reserve it for collection.",
       "Let people shop or book from their phone.",
       "Bring orders and enquiries into one place.",
+      "Let customers check what’s in stock and reserve it for collection.",
       "Turn a voice note into a draft quote you can check and send.",
     ],
   },

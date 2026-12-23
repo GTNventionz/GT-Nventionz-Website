@@ -274,7 +274,9 @@ describe("server-rendered narrative routes", () => {
     renderRoute(await ApplyPage({ searchParams: Promise.resolve({}) }));
     const copy = screen.getByRole("button", { name: "Copy the questions" });
     await user.click(copy);
-    expect(await navigator.clipboard.readText()).toContain("Who is it for?");
+    const copied = await navigator.clipboard.readText();
+    expect(copied).toContain("Who is it for?");
+    expect(copied).toContain(applicationsEmail);
     expect(screen.getByRole("status")).toHaveTextContent("Copied");
     vi.spyOn(navigator.clipboard, "writeText").mockRejectedValueOnce(new Error("blocked"));
     await user.click(copy);

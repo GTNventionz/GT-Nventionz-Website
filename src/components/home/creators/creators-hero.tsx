@@ -1,7 +1,7 @@
 "use client";
 
 import { Pause, Play, RotateCcw } from "lucide-react";
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { LoadingMark } from "./loading-mark";
 import { startColumn } from "./column";
 import { hoverAt, startHover } from "./hover";
@@ -74,9 +74,19 @@ function Atmosphere() {
 
 export type Beat = { id: string; side?: "left" | "right"; content: ReactNode };
 
-// Where each visit to the homepage was left, so Back returns to that scene. The
-// browser's own memory can be applied too early, to the shorter page before it.
-const places = new Map<string, number>();
+// Each visit to the homepage carries a name in the browser's history, and where it
+// was left is kept under that name, so Back returns to that scene. The browser's
+// own memory can be applied too early, to the shorter page before it.
+const PLACE = "gt-home-place:";
+// Loading the homepage itself is always a new visit, even at an address the
+// browser remembers a name for: the opening plays every time.
+let loaded = false;
+function isNewLoad() {
+  const page = performance.getEntriesByType?.("navigation")[0] as PerformanceNavigationTiming | undefined;
+  const fresh = !loaded && !!page && page.type !== "back_forward" && new URL(page.name).pathname === window.location.pathname;
+  loaded = true;
+  return fresh;
+}
 
 // The homepage story. It opens on the floating bulb and the question; scrolling
 // takes you through the glass into the world inside it, and the beats arrive
@@ -108,12 +118,32 @@ export function CreatorsHero({ beats }: { beats: Beat[] }) {
     setPhase("skipped");
   }, []);
 
+  // A down-arrow button pressed before the world has taken over, or where it cannot
+  // be drawn: go straight there. A plain #link would leave an entry in the history
+  // that Back cannot return from.
+  const glide = (e: MouseEvent) => {
+    const link = (e.target as Element).closest<HTMLAnchorElement>("a[data-go]"), to = link?.dataset.go;
+    if (!to || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    document.getElementById(to)?.scrollIntoView({ behavior: "instant" });
+    area.current?.children[beats.findIndex(({ id }) => id === to)]?.querySelector<HTMLElement>("h1, h2")?.focus({ preventScroll: true });
+  };
+
   useLayoutEffect(() => {
-    const visit = (window as { navigation?: { currentEntry?: { key: string } } }).navigation?.currentEntry?.key;
-    if (!visit) return;
-    const left = places.get(visit);
-    if (left) window.scrollTo({ top: left, behavior: "instant" });
-    return () => { places.set(visit, window.scrollY); };
+    let visit: string | undefined = isNewLoad() ? undefined : window.history.state?.homeVisit;
+    const keep = () => {
+      try { window.sessionStorage.setItem(PLACE + visit, String(Math.round(window.scrollY))); } catch { /* then the browser's own memory has to do */ }
+    };
+    if (visit) {
+      let left = 0;
+      try { left = Number(window.sessionStorage.getItem(PLACE + visit)); } catch { /* as above */ }
+      if (left) window.scrollTo({ top: left, behavior: "instant" });
+    } else {
+      visit = `${Date.now()}-${Math.random()}`;
+      window.history.replaceState({ ...window.history.state, homeVisit: visit }, "");
+    }
+    window.addEventListener("pagehide", keep);
+    return () => { window.removeEventListener("pagehide", keep); keep(); };
   }, []);
 
   useLayoutEffect(() => {
@@ -203,6 +233,7 @@ export function CreatorsHero({ beats }: { beats: Beat[] }) {
       data-ready={ready || undefined}
       data-paused={paused || undefined}
       data-failed={failed || undefined}
+      onClick={glide}
     >
       <div className={styles.inner}>
         {/* It outlives both drawings of the bulb, so it is always there to be read. */}

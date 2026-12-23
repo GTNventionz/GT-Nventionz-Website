@@ -66,6 +66,8 @@ describe("the journey's timeline", () => {
   it("walks to the next stop from anywhere before it, and dips only to a far one", () => {
     for (const p of [0, 1.4, 3.3, 5, 7.3, 9.8]) expect(isWalk(p, stopAfter(p)), `from ${p}`).toBe(true);
     for (const p of [1.4, 3.3, 5, 7.3, END]) expect(isWalk(p, stopBefore(p)), `back from ${p}`).toBe(true);
+    // From the choice, both paths are walked to.
+    expect([3, 4].map(i => isWalk(BEATS[2].at, i))).toEqual([true, true]);
     expect(isWalk(0, 4)).toBe(false);
     expect(stopAfter(END)).toBe(-1);
     expect(stopBefore(0)).toBe(-1);

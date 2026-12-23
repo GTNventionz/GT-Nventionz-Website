@@ -43,7 +43,7 @@ export function ThemeToggle({ initialTheme }: ThemeToggleProps) {
       ) : (
         <Moon aria-hidden="true" size={16} className="lg:hidden" />
       )}
-      <span className="hidden min-[360px]:inline">
+      <span className="hidden min-[22.5rem]:inline">
         {isDark ? "Light" : "Dark"}
       </span>
     </Button>

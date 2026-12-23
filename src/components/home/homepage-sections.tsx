@@ -190,7 +190,7 @@ function WhatWeBuild() {
       <div className="min-w-0">
         <p className={heroStyles.eyebrow} data-unit="">What we build</p>
         <h2 id="what-we-build-title" tabIndex={-1} className={`${heroStyles.nextHeading} [overflow-wrap:anywhere]`}>
-          <Words text="A booking page. A shop. An app." />
+          <Words text={"A booking page. A\u00a0shop. An\u00a0app."} />
         </h2>
         <p className={heroStyles.nextBody} data-unit="">
           Or a tool that drafts your quotes. Tell us the problem in your own words, and leave the code to us.

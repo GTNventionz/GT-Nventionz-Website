@@ -26,7 +26,7 @@ describe("approved brand content contract", () => {
   // A button says what it does; one that only describes the visitor doesn't.
   it("names what happens on every button, for ideas and for businesses", () => {
     for (const { glide, apply, more } of Object.values(audiences)) {
-      expect(glide).toMatch(/^See /);
+      expect(glide).toMatch(/\? See how /);
       expect(apply).toMatch(/^Tell us /);
       expect(more).toMatch(/^See /);
     }

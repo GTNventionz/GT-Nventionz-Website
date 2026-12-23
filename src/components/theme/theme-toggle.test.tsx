@@ -15,7 +15,7 @@ describe("ThemeToggle", () => {
     );
     expect(screen.getByText("Dark")).toHaveClass(
       "hidden",
-      "min-[360px]:inline",
+      "min-[22.5rem]:inline",
     );
   });
 

@@ -95,7 +95,7 @@ describe("HomePage", () => {
       "to life?",
       whatWeDo,
       "What we build",
-      "A booking page. A shop. An app.",
+      "A booking page. A\u00a0shop. An\u00a0app.",
       "Where are you starting from?",
       audiences.founder.headline,
       audiences.founder.message,
@@ -162,7 +162,7 @@ describe("HomePage", () => {
       creationProcess.flatMap((stage) => [stage.index, stage.title]),
     );
     expectTextInOrder(process, [
-      "Who would you like to help?",
+      "We ask who you’d like to help",
       "Together, we pick one problem to solve first.",
       "You try a clickable sketch before we start coding.",
       "We build and test the first version with you.",
@@ -434,7 +434,7 @@ describe("HomePage", () => {
     expect(
       screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent),
     ).toEqual([
-      "A booking page. A shop. An app.",
+      "A booking page. A\u00a0shop. An\u00a0app.",
       "Where are you starting from?",
       audiences.founder.headline,
       audiences.business.headline,
@@ -530,24 +530,36 @@ describe("HomePage", () => {
 
   it("returns to the scene you left with Back, and starts a new visit at the top", () => {
     const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
-    const visit = (key: string) => vi.stubGlobal("navigation", { currentEntry: { key } });
     try {
-      visit("first");
+      window.history.pushState(null, "");
       const { unmount } = renderHomepage();
       expect(scroll).not.toHaveBeenCalled();
       vi.stubGlobal("scrollY", 5022);
       unmount();
+      const first = window.history.state;
       vi.stubGlobal("scrollY", 0);
-      visit("second");
+      window.history.pushState(null, "");
       renderHomepage().unmount();
       expect(scroll).not.toHaveBeenCalled();
-      visit("first");
+      window.history.replaceState(first, "");
       renderHomepage();
       expect(scroll).toHaveBeenCalledWith({ top: 5022, behavior: "instant" });
     } finally {
       vi.unstubAllGlobals();
       scroll.mockRestore();
+      window.history.replaceState(null, "");
     }
+  });
+
+  it("takes you there even when a button is pressed before the world is drawn", () => {
+    renderHomepage();
+    const place = document.getElementById("build-more")!, entries = window.history.length;
+    place.scrollIntoView = vi.fn();
+    const link = within(screen.getByTestId("hero-actions")).getByRole("link", { name: "See what we build" });
+    expect(fireEvent.click(link)).toBe(false); // no #address, which Back could not return from
+    expect(place.scrollIntoView).toHaveBeenCalledWith({ behavior: "instant" });
+    expect(screen.getByRole("heading", { name: /A booking page/ })).toHaveFocus();
+    expect(window.history.length).toBe(entries);
   });
 
   it("plays the opening on every load, however often it has been seen", async () => {

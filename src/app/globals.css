@@ -58,7 +58,7 @@
   --surface-alt: #f4f0e7;
   --card: #ffffff;
   --card-foreground: #131313;
-  --primary: #775800;
+  --primary: #6e5100;
   --primary-foreground: #ffffff;
   --primary-hover: #624800;
   --ion: #ffd21a;
@@ -68,7 +68,7 @@
   --border: rgba(19, 19, 19, 0.16);
   --input: rgba(19, 19, 19, 0.24);
   --focus: #0866b6;
-  --hero-accent: #775800;
+  --hero-accent: #6e5100;
   --header-background: #ffffff;
   --ring: var(--focus);
   --destructive: #b42318;
