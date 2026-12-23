@@ -1,5 +1,5 @@
 import { blinkAt, CASTS, lipsAt, LOOP, track, type CastName } from "./cast";
-import { BALCONY } from "./cast-data";
+import { CREW } from "./scenes";
 
 const calm = { x: 0, y: 0 };
 const names = Object.keys(CASTS) as CastName[];
@@ -54,9 +54,22 @@ describe("the people in the world", () => {
   });
 
   it("starts and ends every track in the same place", () => {
-    for (const { track: keys } of BALCONY) {
+    for (const name of names) for (const { track: keys } of CASTS[name].parts) {
+      if (!keys) continue;
       expect(track(keys, 0)).toBeCloseTo(track(keys, LOOP - 1e-6), 3);
       expect(keys.map(k => k[0])).toEqual([...keys.map(k => k[0])].sort((a, b) => a - b));
+    }
+  });
+
+  it("moves the people on the balconies enough to see, and no further than the paint allows", () => {
+    for (const { cast, box, strength } of CREW.groups) {
+      let most = 0;
+      for (let t = 0; t < LOOP; t += .05) for (const { turn = 0, x = 0, y = 0 } of CASTS[cast].act(t, { x: 1, y: 1 }, strength).poses) {
+        expect(Math.abs(turn)).toBeLessThan(12);
+        expect(Math.hypot(x, y)).toBeLessThan(18);
+        most = Math.max(most, Math.abs(turn));
+      }
+      expect(most, `${cast} at ${box[0]} units wide`).toBeGreaterThan(4);
     }
   });
 });

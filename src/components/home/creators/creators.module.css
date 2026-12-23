@@ -488,7 +488,7 @@
 /* Without script, or where the world cannot be drawn, the same story simply
    stacks: each beat in its own painted place, and the page scrolls past them. The
    two cases are written twice because CSS cannot join them: keep them alike. */
-.beat[data-beat="1"], .beat[data-beat="2"] { --place: url(/world/plaza.webp); }
+.beat[data-beat="1"], .beat[data-beat="2"] { --place: url(/world/plaza-people.webp); } /* with its people painted in */
 .beat[data-beat="3"] { --place: url(/world/terrace.webp); }
 .beat[data-beat="4"] { --place: url(/world/shops.webp); }
 .beat[data-beat="5"] { --place: url(/world/summit.webp); }

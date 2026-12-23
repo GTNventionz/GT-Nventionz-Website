@@ -13,16 +13,17 @@ const CLIP = "vec4 clip(vec2 px) { return vec4(px / res * vec2(2., -2.) + vec2(-
 
 export const SHADERS: Record<string, [vertex: string, fragment: string]> = {
   // A painted scene with depth: leaves sway, clouds drift, light turns around
-  // the sun, and the small people far off lean and nod.
+  // the sun, and the people on the balconies are laid over it.
   scene: [FULL, `${HEAD}
 in vec2 q;
-uniform sampler2D tex, mask, live, wide;
+uniform sampler2D tex, mask, live, wide, crew;
 uniform vec2 res, c, cam, f, sun, size;
-uniform vec4 box, liveBox, partA[8], partB[8];
+uniform vec4 box, liveBox, crewBox;
 uniform vec4 dusk;
 uniform vec3 lamp;
 uniform float s, dolly, t, lod;
-uniform int parts, hasLive, hasWide;
+uniform vec2 crewPart;
+uniform int hasLive, hasWide, hasCrew;
 // Phones hold a sharp middle strip of the scene and a lighter whole one around it.
 vec3 paint(vec2 w) {
   vec2 k = (w - box.xy) / box.zw; vec3 near = textureLod(tex, k, lod).rgb;
@@ -37,12 +38,6 @@ void main() {
     w = (at - cam * (m.r - .35) + f * dolly * m.r) / (1. + dolly * m.r);
   }
   w += m.g * vec2(sin(t * 1.05 + w.x * .011 + w.y * .017) * 1.9 + sin(t * 2.2 + w.x * .031) * .7, cos(t * 1.25 + w.x * .02) * .8);
-  for (int i = 0; i < parts; i++) {
-    float k = 1. - smoothstep(.45, 1., length((w - partA[i].xy) / partA[i].zw));
-    if (k <= 0.) continue;
-    float a = -partB[i].z * k; vec2 v = w - partB[i].xy;
-    w = partB[i].xy + vec2(v.x * cos(a) - v.y * sin(a), v.x * sin(a) + v.y * cos(a)) - vec2(0., partB[i].w) * k;
-  }
   vec3 col = paint(w);
   if (m.b > .01) {
     // Two copies of the sky drift and hand over to each other, so it never ends or jumps.
@@ -57,7 +52,11 @@ void main() {
     vec2 l = (w - liveBox.xy) / liveBox.zw;
     if (l.x > 0. && l.y > 0. && l.x < 1. && l.y < 1.) { vec4 v = texture(live, l); col = v.rgb + col * (1. - v.a); }
   }
-  // The left one stands behind the words, so it glows less.
+  if (hasCrew == 1) {
+    vec2 l = (w - crewBox.xy) / crewBox.zw;
+    if (l.x > 0. && l.y > 0. && l.x < 1. && l.y < 1.) { vec4 v = texture(crew, vec2(l.x, 1. - l.y) * crewPart); col = v.rgb + col * (1. - v.a); }
+  }
+  // A lit balcony. The left one stands behind the words, so it glows less.
   col *= 1. + lamp.z * (lamp.x < 0. ? .6 : 1.) * exp(-dot(w - lamp.xy, w - lamp.xy) / 26000.);
   // Evening falls behind the words, on the place only: the people stay lit, and
   // lamps and the golden path hold out longest.

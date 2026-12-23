@@ -76,6 +76,20 @@ export const SCENES: Scene[] = [
     ] },
 ];
 
+// The two groups on the plaza's balconies are the people you meet later on,
+// smaller. They are drawn into one picture that covers `box` (x, y, width and
+// height), with the railings over them, and that picture is laid on the plaza.
+// `floor` is where the balcony's edge hides the rest of them.
+// Each keeps its own time, so nobody moves in step with their later self.
+export const CREW: { box: [number, number, number, number]; rail: string; groups: (Spot & { cast: CastName; picture: string; floor: number; later: number; strength: number })[] } = {
+  box: [-436, -190.5, 920, 216],
+  rail: "plaza-rail",
+  groups: [
+    { cast: "founders", picture: "founders-small", at: [-262, -98], box: [390, 260], floor: 13, later: 5, strength: 2.6 },
+    { cast: "business", picture: "business-small", at: [283, -82], box: [330, 220], floor: -33, later: 2, strength: 2 },
+  ],
+};
+
 // The first sketch on the founders' board, and the phone in the next scene:
 // four corners each, in the pixels of their own 1536 x 1024 pictures.
 export const SKETCH: Point[] = [[497.7, 254.9], [662.7, 265.5], [662.7, 565.3], [496.5, 560.2]];

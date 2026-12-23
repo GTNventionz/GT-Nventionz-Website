@@ -3,7 +3,7 @@
 // so the loop never shows. Turns come from the tracks in cast-data; the rest
 // (lips, blinks, hair that follows the head) is worked out here.
 import {
-  BALCONY, BUSINESS_FACES, BUSINESS_PARTS, CREATORS_PARTS, FOUNDERS_FACES, FOUNDERS_PARTS, TABLE_FACES, TABLE_PARTS,
+  BUSINESS_FACES, BUSINESS_PARTS, CREATORS_PARTS, FOUNDERS_FACES, FOUNDERS_PARTS, TABLE_FACES, TABLE_PARTS,
   type FaceData, type PartData,
 } from "./cast-data";
 import type { Point, Pose } from "./skin";
@@ -60,7 +60,8 @@ function stage(picture: [number, number], data: PartData[], faces: FaceData[], o
   const find = (who: string, part: string) => data.find(d => d.who === who && d.part === part);
   const turnOf = (d: PartData, t: number) => (d.track ? track(d.track, t) : 0) + (d.waves ?? []).reduce((sum, [amp, period]) => sum + amp * Math.sin(t / period * TAU + d.who.length), 0);
 
-  function act(time: number, look: Look): { poses: Pose[]; looks: Record<string, Mouth> } {
+  // strength: people far away move more, or it would not show at their size.
+  function act(time: number, look: Look, strength = 1): { poses: Pose[]; looks: Record<string, Mouth> } {
     const t = ((time + offset) % LOOP + LOOP) % LOOP;
     const poses = data.map((d): Pose => {
       const voice = voices[d.who], laugh = voice?.laughs ? during(t, voice.laughs) : 0, shake = laugh * Math.abs(Math.sin(t * 9.4 + d.who.length));
@@ -87,6 +88,11 @@ function stage(picture: [number, number], data: PartData[], faces: FaceData[], o
     });
     const looks: Record<string, Mouth> = {};
     Object.entries(voices).forEach(([who, voice], i) => { looks[who] = { ...lipsAt(t, voice, i + 1), blink: blinkAt(t, voice.blinks) }; });
+    if (strength !== 1) for (const pose of poses) {
+      pose.turn = (pose.turn ?? 0) * strength;
+      pose.x = (pose.x ?? 0) * strength;
+      pose.y = (pose.y ?? 0) * strength;
+    }
     return { poses, looks };
   }
   return { picture, parts: data, faces, act };
@@ -111,11 +117,3 @@ export const CASTS = {
   creators: stage([1024, 1536], CREATORS_PARTS, [], 0, {}),
 };
 export type CastName = keyof typeof CASTS;
-
-// The far-off people on the plaza's balconies, as the scene shader wants them:
-// an oval each, and the point it turns about with the turn in radians.
-export const balconyOvals = Float32Array.from(BALCONY.flatMap(b => b.oval));
-export function balconyAt(time: number, into: Float32Array) {
-  BALCONY.forEach((b, i) => into.set([b.pivot[0], b.pivot[1], track(b.track, time + b.offset) * Math.PI / 180, 0], i * 4));
-  return into;
-}

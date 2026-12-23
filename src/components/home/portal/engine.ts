@@ -2,15 +2,15 @@
 // around you, and the painted world behind it with people who move.
 import { createStairs } from "../creators/scene.mjs";
 import { artwork } from "../creators/studio";
-import { balconyAt, balconyOvals, CASTS } from "./cast";
+import { CASTS, type CastName } from "./cast";
 import { createFigures, type Sheet } from "./figures";
 import type { Pointer, Setting } from "./glitter";
 import { createGl, type Uniforms } from "./gl";
 import { createLights } from "./lights";
 import { measureOutlines } from "./outlines";
 import { createPace } from "./pace";
-import { createPictures } from "./pictures";
-import { fromArt, PHONE, PHONE_WIDTH, SCENES, SKETCH, WIDE, type Layer } from "./scenes";
+import { createPictures, type Picture } from "./pictures";
+import { CREW, fromArt, PHONE, PHONE_WIDTH, SCENES, SKETCH, WIDE, type Full, type Layer } from "./scenes";
 import { drawScreens } from "./screens";
 import { SHADERS } from "./shaders";
 import type { Point } from "./skin";
@@ -19,7 +19,11 @@ import { COLUMN, END, GLASS, HANDOVER, SCREEN, SUNRISE, clamp, mix, ramp, smooth
 const ART = 1254; // the bulb painting's own size
 const PIN = [623, 405] as const; // the point of the glass you walk through
 const PIXELS = 6.2e6; // never draw more than this many
-const EXTRAS = [["leaves"], ["column", "vista"], [], []]; // pictures that go with each place
+const EXTRAS = [ // pictures that go with each place
+  ["leaves", CREW.rail, ...CREW.groups.flatMap(({ cast, picture }) => [picture, `${cast}-faces`])],
+  ["column", "vista"], [], [],
+];
+const FINE_CREW = 2.4; // the sharpest the people on the balconies are ever drawn, px per unit
 const soft = (t: number) => t < .5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
 const idle = () => new Promise<void>(done => {
   if (typeof requestIdleCallback === "function") requestIdleCallback(() => done(), { timeout: 300 });
@@ -102,6 +106,7 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
       await idle();
       figures.troupe(layer.cast, narrow ? layer.phone?.full : undefined);
     }
+    if (i === 0) for (const { cast } of CREW.groups) if (!gone) { await idle(); figures.troupe(cast); }
     ready.add(i);
     if (narrow !== phoneFirst()) void loadScene(i); // turned while it was loading
   }
@@ -125,6 +130,38 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
       c.setTransform(FINE, 0, 0, FINE, -sx * FINE, -sy * FINE);
       walk(c, time);
     };
+  }
+
+  // ---- the people on the plaza's balconies -----------------------------------
+  const [crewX, crewY, crewW, crewH] = CREW.box, crewSize = [Math.round(crewW * FINE_CREW), Math.round(crewH * FINE_CREW)];
+  const crewFrame = gl.createFramebuffer(), crewTexture = g.texture();
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, crewSize[0], crewSize[1], 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, crewFrame);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, crewTexture, 0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  let crewPart: Point | null = null; // how much of that picture is in use, or nothing yet
+  // Draw them at the size the plaza is on the screen (px per unit), so they are never jagged.
+  function drawCrew(scale: number) {
+    const rail = pictures.get(CREW.rail);
+    if (!rail) return;
+    const s = clamp(scale * dpr, .4, FINE_CREW), size = [Math.ceil(crewW * s), Math.ceil(crewH * s)];
+    crewPart = [crewW * s / crewSize[0], crewH * s / crewSize[1]];
+    gl.bindFramebuffer(gl.FRAMEBUFFER, crewFrame);
+    gl.viewport(0, 0, size[0], size[1]);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    blend.over();
+    const on: Uniforms = { ...onGlass(rail.texture), res: size, c: [-crewX * s, -crewY * s], s };
+    gl.enable(gl.SCISSOR_TEST);
+    for (const { picture: name, cast, at, box, floor, later, strength } of CREW.groups) {
+      const found = pictures.get(name), seen = Math.round((floor - crewY) * s);
+      gl.scissor(0, size[1] - seen, size[0], seen);
+      if (found) drawPeople(cast, undefined, now.time + later, pointer.near * .5, strength, { ...on, tex: found.texture, at, box, alpha: arriving(found) });
+    }
+    gl.disable(gl.SCISSOR_TEST);
+    figures.show(figures.flat, false, { ...on, at: [crewX + crewW / 2, crewY + crewH / 2], box: [crewW, crewH], alpha: arriving(rail) });
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, canvas.width, canvas.height);
   }
 
   // ---- size -----------------------------------------------------------------
@@ -167,7 +204,6 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
       -pointer.lookY * 26 + Math.cos(t * .17) * sway * .5,
     ];
   }
-  const small = new Float32Array(balconyOvals.length);
   let petals = 0; // how many are in the air, 0..1
   function drawScene(asked: number, view: Shot, move: Move) {
     let i = asked;
@@ -193,8 +229,8 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
     if (!found) return;
     const { plate, box, around } = found, t = now.time, s = view.s * dpr, f = scene.focus;
     // Buildings bend if a painting is pushed too far, so the place itself holds back.
-    const cam = camera(drift, 56), dolly = clamp(move.walk * .62, -.08, .1), lively = i === 0 && !now.still;
-    const living = lively && climb;
+    const cam = camera(drift, 56), dolly = clamp(move.walk * .62, -.08, .1);
+    const living = i === 0 && !now.still && climb;
     if (living && turn % 2 === 0) { living(t); g!.fill(walkers, stairs); } // 30 a second is plenty at their size
     blend.off();
     sheet("scene", {
@@ -203,7 +239,7 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
       lod: Math.max(0, Math.log2(plate.width / box[2] / s)),
       dusk: [now.dusk.amount * scene.dusk, now.dusk.side === "right" ? 1 : -1, now.dusk.edge, 0],
       lamp: i === 0 ? [now.lamp < 0 ? -250 : 290, now.lamp < 0 ? -80 : -120, Math.abs(now.lamp) * .75] : [0, 0, 0],
-      partA: balconyOvals, partB: lively ? balconyAt(t, small) : small, parts: { int: lively ? balconyOvals.length / 4 : 0 },
+      crew: crewTexture, crewBox: CREW.box, crewPart: crewPart ?? [1, 1], hasCrew: { int: i === 0 && crewPart ? 1 : 0 },
       wide: around ?? plate.texture, hasWide: { int: around ? 1 : 0 },
       live: walkers, liveBox: STAIRS, hasLive: { int: living ? 1 : 0 },
     });
@@ -243,8 +279,7 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
     const where = standing(layer, enter), found = pictures.get(where.name);
     if (!found) return;
     const t = now.time, alive = layer.glow && !now.still;
-    // Someone who arrives late fades in.
-    const here = now.dt ? smooth((performance.now() - found.born) / 500) : 1;
+    const here = arriving(found);
     const values: Uniforms = {
       ...spot, tex: found.texture, d: layer.d, tint: [1, 1, 1], soften: 0, shadow: 0,
       at: [where.at[0], where.at[1] + (alive ? Math.sin(t * .9) * 3 : 0)], box: where.box,
@@ -253,18 +288,24 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
     blend.over();
     if (where.shadow) figures.show(figures.flat, false, { ...values, ...where.shadow, shadow: .62, alpha: here * smooth(enter * 2) });
     if (!layer.cast) { figures.show(figures.flat, false, values); return; }
-    const { body, faces } = figures.troupe(layer.cast, where.full), cast = CASTS[layer.cast], watch = pointer.near * enter;
+    drawPeople(layer.cast, where.full, t, pointer.near * enter, 1, values);
+  }
+  // Someone who arrives late fades in.
+  const arriving = ({ born }: Picture) => now.dt ? smooth((performance.now() - born) / 500) : 1;
+  // A group in conversation. `watch`: how much they notice the pointer, 0..1.
+  function drawPeople(name: CastName, full: Full | undefined, time: number, watch: number, strength: number, values: Uniforms) {
+    const { body, faces } = figures.troupe(name, full), cast = CASTS[name];
     if (now.still) { figures.show(body, false, values); return; }
-    const { poses, looks } = cast.act(t, { x: pointer.lookX * watch, y: pointer.lookY * watch });
+    const { poses, looks } = cast.act(time, { x: pointer.lookX * watch, y: pointer.lookY * watch }, strength);
     figures.bendTo(body, poses);
     figures.show(body, true, values);
-    const lips = picture(`${layer.picture}-faces`);
+    const lips = picture(`${name}-faces`);
     if (!lips) return;
     cast.faces.forEach((face, k) => {
       const amount = looks[face.who]?.[face.kind] ?? 0;
       if (amount < .02) return;
       figures.bendTo(faces[k], poses);
-      figures.show(faces[k], true, { ...values, tex: lips, alpha: amount * here });
+      figures.show(faces[k], true, { ...values, tex: lips, alpha: amount * (values.alpha as number) });
     });
   }
   // Leaves that hang from the window's own corner.
@@ -335,6 +376,7 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
     petals = ramp(u, [.62, .9]);
     const reveal = plateOf(0) ? smooth(ramp(p, HANDOVER)) : 0;
     if (reveal > 0) {
+      drawCrew(view.s);
       gl.bindFramebuffer(gl.FRAMEBUFFER, inside ? null : behind);
       gl.viewport(0, 0, canvas.width, canvas.height);
       drawScene(0, view, { walk: walked(0, p), enter: smooth(ramp(u, narrow ? [.3, 1] : [.5, 1])) });
@@ -387,6 +429,7 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
 
   function world(p: number) {
     petals = 1;
+    if (p < COLUMN[1]) drawCrew(shot(0).s * 1.15);
     const between = (a: number, b: number, [from, to]: readonly [number, number]) => p < from ? a : p > to ? b : -1;
     const i = p < COLUMN[1] ? between(0, 1, COLUMN) : p < SCREEN[1] ? between(1, 2, SCREEN) : between(2, 3, SUNRISE);
     if (i >= 0) drawScene(i, shot(i), { walk: walked(i, p), lead: leading(i, p) });
