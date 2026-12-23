@@ -28,6 +28,7 @@ export function Logo({ className = "", preloadTheme }: LogoProps) {
         aria-hidden="true"
         fill
         preload={preloadTheme === "dark"}
+        loading="eager" // the homepage switches to it as you scroll, in either theme
         sizes="132px"
         className="hidden object-contain dark:block"
       />

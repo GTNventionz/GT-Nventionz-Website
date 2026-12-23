@@ -28,16 +28,16 @@ describe("SiteShell", () => {
     expect(screen.getByTestId("site-header-inner")).toHaveClass(
       "gap-1",
       "px-2",
-      "min-[360px]:gap-5",
-      "min-[360px]:px-5",
+      "min-[360px]:gap-[20px]",
+      "min-[360px]:px-[20px]",
     );
     expect(
       screen.getByRole("link", { name: "GT Nventionz home" }).firstElementChild,
     ).toHaveClass(
-      "h-12",
-      "w-14",
-      "min-[360px]:h-14",
-      "min-[360px]:w-[4.6rem]",
+      "h-[48px]",
+      "w-[56px]",
+      "min-[360px]:h-[56px]",
+      "min-[360px]:w-[74px]",
     );
     expect(screen.getByTestId("desktop-navigation")).toHaveAccessibleName(
       "Primary navigation",

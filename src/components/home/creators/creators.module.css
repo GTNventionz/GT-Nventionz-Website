@@ -16,8 +16,7 @@
   background: #0a0a0a;
 }
 
-/* The bulb is pinned on the right and the copy changes on the left while the
-   visitor scrolls through the track below. */
+/* The stage is pinned while the visitor scrolls through the track below. */
 .inner {
   position: sticky;
   top: var(--nav);
@@ -221,7 +220,7 @@
 /* Phones only: the picture dims just above the words, wherever they start. */
 .shade {
   opacity: 0;
-  background: linear-gradient(transparent calc(var(--top, 60svh) - 20svh), rgba(14, 7, 2, .84) calc(var(--top, 60svh) - 1.5svh), rgba(14, 7, 2, .95) 92%);
+  background: linear-gradient(transparent calc(var(--top, 60svh) - 11svh), rgba(14, 7, 2, .84) calc(var(--top, 60svh) - 1.5svh), rgba(14, 7, 2, .95) 92%);
 }
 /* A long jump dips to dark instead of playing the journey at speed. */
 .hero[data-veil] .world, .hero[data-veil] .content { opacity: 0; }
@@ -259,7 +258,7 @@
    The header centres a 1440px row with a twelfth of the page as padding. */
 @media (min-width: 1024px) and (min-aspect-ratio: 10/11) {
   .hero {
-    --headline: clamp(3rem, min(7.5vw, 12vh), 7.8rem); /* .headline's size */
+    --headline: clamp(min(3rem, 10svh), min(7.5vw, 12vh), 7.8rem); /* .headline's size */
     --copy-left: calc(max(0px, (100cqw - 1440px) / 2) + 100cqw / 12);
     --copy-width: calc(var(--headline) * 3.75 + 1rem); /* its widest line is 3.744em */
     --gap: clamp(196px, 196px + (100cqw - 1280px) * .053, 230px);
@@ -284,17 +283,19 @@
   /* Sized so "You can build" fits the headline's width on one line. */
   .beat .nextHeading { font-size: clamp(2.4rem, min(4.3vw, 8vh), 5.2rem); max-width: none; }
 }
+/* The smallest sizes are held to the window too: the stage is pinned, so
+   doubled text that outgrew it could not be scrolled to. */
 .pathHeading {
   margin: clamp(14px,2.4vh,26px) 0;
-  font: 700 clamp(2rem,min(3.5vw,6.8vh),3.7rem)/1.04 var(--font-display), sans-serif;
+  font: 700 clamp(min(2rem,6svh),min(3.5vw,6.8vh),3.7rem)/1.04 var(--font-display), sans-serif;
   letter-spacing: -.028em;
   text-wrap: balance;
 }
-.beat[data-side="right"] .pathHeading { font-size: clamp(1.9rem,min(2.9vw,6vh),3.1rem); }
+.beat[data-side="right"] .pathHeading { font-size: clamp(min(1.9rem,5.4svh),min(2.9vw,6vh),3.1rem); }
 .choiceLink { gap: 6px; }
 .nextHeading {
   margin: clamp(16px,2.7vh,32px) 0;
-  font: 700 clamp(2.6rem,min(6vw,10vh),6.2rem)/1 var(--font-display), sans-serif;
+  font: 700 clamp(min(2.6rem,8svh),min(6vw,10vh),6.2rem)/1 var(--font-display), sans-serif;
   letter-spacing: -.032em;
   max-width: 11ch;
 }
@@ -302,14 +303,14 @@
   max-width: 25em;
   color: #ebe7df;
   text-wrap: balance;
-  font-size: clamp(1rem,1.35vw,1.45rem);
+  font-size: clamp(min(1rem,3.2svh),1.35vw,1.45rem);
   line-height: 1.45;
   letter-spacing: -.018em;
 }
 .eyebrow {
   text-wrap: balance;
   color: #ffd21a;
-  font-size: clamp(.72rem,.88vw, .95rem);
+  font-size: clamp(min(.72rem,2svh),.88vw,.95rem);
   line-height: 1.35;
   letter-spacing: .14em;
   font-weight: 650;
@@ -317,7 +318,7 @@
 }
 .headline {
   margin: clamp(16px,2.7vh,32px) 0;
-  font: 700 clamp(3rem,min(7.5vw,12vh),7.8rem)/.95 var(--font-display), sans-serif;
+  font: 700 clamp(min(3rem,10svh),min(7.5vw,12vh),7.8rem)/.95 var(--font-display), sans-serif;
   letter-spacing: -.036em;
   text-wrap: initial;
 }
@@ -326,7 +327,7 @@
 .intro {
   text-wrap: balance;
   color: #c1c1c1;
-  font-size: clamp(1rem,1.35vw,1.45rem);
+  font-size: clamp(min(1rem,3.2svh),1.35vw,1.45rem);
   line-height: 1.45;
   letter-spacing: -.018em;
 }
@@ -334,7 +335,7 @@
 .action {
   min-height: 50px;
   padding: 14px clamp(19px,1.85vw,32px);
-  font-size: clamp(.89rem,1.08vw,1.12rem);
+  font-size: clamp(min(.89rem,2.6svh),1.08vw,1.12rem);
   font-weight: 600;
   line-height: 1.25;
   border-radius: 100px;
@@ -358,10 +359,11 @@
   animation: arrive calc(.4s * var(--intro-time)) calc(.8s * var(--intro-time)) both;
 }
 .controls { display: flex; bottom: 1rem; right: 5%; animation: arrive .45s .85s both; }
-.controls button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; }
-/* Over the bright world they need their own dark ground. */
-.hero[data-portal] .controls { gap: 8px; }
-.hero[data-portal] .controls button { color: #fff; background: rgba(14, 7, 2, .66); }
+.controls button { position: relative; isolation: isolate; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; transition: color .4s; }
+/* Over the bright world they get their own dark ground. */
+.controls button::before { content: ""; position: absolute; inset: 3px; z-index: -1; border-radius: 50%; background: rgba(14, 7, 2, .66); opacity: 0; transition: opacity .4s; }
+.hero[data-in-world] .controls button { color: #fff; }
+.hero[data-in-world] .controls button::before { opacity: 1; }
 .controls button:hover, .skip:hover { color: #ffd21a; }
 .controls button:focus-visible, .skip:focus-visible { outline: 2px solid #ffd21a; }
 
@@ -396,18 +398,16 @@
   .beat, .beat[data-side="right"] { left: 5vw; right: 5vw; width: auto; }
   /* In the world the words sit at the foot of the screen, under the people. */
   .beat + .beat { top: auto; bottom: max(3.4svh, env(safe-area-inset-bottom)); transform: none; }
-  .beat .pathHeading, .beat[data-side="right"] .pathHeading { font-size: clamp(1.65rem,min(7.6vw,4.5svh),3rem); margin: 1.3svh auto; }
-  .nextHeading { font-size: clamp(2rem,min(10vw,5.6svh),4.4rem); margin: 1.65vh auto; }
-  .nextBody { font-size: clamp(.92rem,3.45vw,1.25rem); margin: auto; }
-  .headline { font-size: clamp(2.2rem,min(12vw,6.6svh),5rem); margin-block: 1.65vh; }
-  .intro { font-size: clamp(.92rem,3.45vw,1.25rem); max-width: 30em; margin: auto; }
+  .beat .pathHeading, .beat[data-side="right"] .pathHeading { font-size: clamp(min(1.65rem,8.3vw,4.7svh),min(7.6vw,4.5svh),3rem); margin: 1.3svh auto; }
+  .nextHeading { font-size: clamp(min(2rem,10vw,5.7svh),min(10vw,5.6svh),4.4rem); margin: 1.65vh auto; }
+  .nextBody { font-size: clamp(min(.92rem,4.8vw,2.6svh),3.45vw,1.25rem); margin: auto; }
+  .headline { font-size: clamp(min(2.2rem,11.5vw,6.6svh),min(12vw,6.6svh),5rem); margin-block: 1.65vh; }
+  .intro { font-size: clamp(min(.92rem,4.8vw,2.6svh),3.45vw,1.25rem); max-width: 30em; margin: auto; }
   .actions { justify-content: center; gap: 10px; margin-top: 2.45vh; }
-  .action { min-height: 45px; font-size: clamp(.82rem, 3.45vw, 1rem); padding: 11px 1.2em; }
+  .action { min-height: 45px; font-size: clamp(min(.82rem,4.2vw), 3.45vw, 1rem); padding: 11px 1.2em; }
   .controls { left: auto; right: 2%; top: 0; bottom: auto; flex-direction: column; }
-  /* A smaller disc on a full-size target, so it covers less of the picture. */
-  .hero[data-portal] .controls { gap: 0; }
-  .hero[data-portal] .controls button { background: radial-gradient(circle, rgba(14, 7, 2, .6) 16.5px, transparent 17.5px); }
-  .eyebrow { font-size: clamp(.64rem, 2.5vw, .84rem); }
+  .controls button::before { inset: 5px; } /* it covers less of the picture */
+  .eyebrow { font-size: clamp(min(.64rem,3.2vw), 2.5vw, .84rem); }
 }
 @media (max-width: 359px) {
   .eyebrow { letter-spacing: .09em; }
@@ -423,8 +423,8 @@
 }
 @media (max-height: 580px) and (min-aspect-ratio: 3/2) {
   .hero { --size: min(50vw, calc(99svh - var(--nav))); }
-  .inner { grid-template-columns: 49% 51%; grid-template-rows: auto; align-content:center; }
-  .stage { position: absolute; height: auto; --travel: -24cqw; }
+  .inner { min-height: 0; grid-template-columns: 49% 51%; grid-template-rows: auto; align-content:center; }
+  .stage { position: absolute; grid-row: auto; height: auto; --travel: -24cqw; }
   .content { grid-column: 1 / -1; grid-row: 1; align-self: stretch; text-align: left; }
   .beat, .beat + .beat { left: 3vw; right: auto; width: 46%; top: 50%; bottom: auto; transform: translateY(-50%); }
   .beat[data-side="right"] { left: auto; right: 6vw; width: 34%; }
@@ -471,7 +471,7 @@
   .hero[data-ready] .layer circle:nth-child(even) { --drift: 29px; }
   .hero[data-ready] .layer circle:nth-child(3n) { animation-duration: 8.4s; }
   .hero[data-ready] .layer circle:nth-child(5n) { animation-duration: 5.3s; }
-  .hero[data-paused] .layer circle { animation-play-state: paused; }
+  .hero[data-paused] .layer circle, .hero[data-portal] .layer circle { animation-play-state: paused; }
   .hero[data-creators-intro] .content { opacity: 0; pointer-events: none; }
   .hero[data-creators-intro] .content:focus-within { opacity: 1; }
   /* Only the opening's own words: the later beats use the same styles. */
@@ -483,7 +483,12 @@
   .mark, .glass canvas, .skip { display: none; }
 }
 /* Without script, or where the world cannot be drawn, the same story simply
-   stacks: each beat in its own painted place, and the page scrolls past them. */
+   stacks: each beat in its own painted place, and the page scrolls past them. The
+   two cases are written twice because CSS cannot join them: keep them alike. */
+.beat[data-beat="1"], .beat[data-beat="2"] { --place: url(/world/plaza.webp); }
+.beat[data-beat="3"] { --place: url(/world/terrace.webp); }
+.beat[data-beat="4"] { --place: url(/world/shops.webp); }
+.beat[data-beat="5"] { --place: url(/world/summit.webp); }
 .hero[data-flat] .track, .hero[data-flat] .world, .hero[data-flat] .shade { display: none; }
 .hero[data-flat] .inner { position: relative; height: auto; width: 100%; }
 .hero[data-flat] .stage { position: absolute; height: calc(100svh - var(--nav)); }
@@ -492,10 +497,6 @@
 .hero[data-flat] .beat, .hero[data-flat] .beat + .beat { position: relative; inset: auto; width: auto; transform: none; opacity: 1; pointer-events: auto; min-height: calc(100svh - var(--nav)); padding: 12vh 6vw; display: flex; align-items: center; }
 .hero[data-flat] .beat > * { max-width: min(34rem, 100%); }
 .hero[data-flat] .beat + .beat { background: linear-gradient(90deg, rgba(14, 7, 2, .92), rgba(14, 7, 2, .8) 50%, rgba(14, 7, 2, .3)), var(--place) center / cover; }
-.hero[data-flat] .beat[data-beat="1"], .hero[data-flat] .beat[data-beat="2"] { --place: url(/world/plaza.webp); }
-.hero[data-flat] .beat[data-beat="3"] { --place: url(/world/terrace.webp); }
-.hero[data-flat] .beat[data-beat="4"] { --place: url(/world/shops.webp); }
-.hero[data-flat] .beat[data-beat="5"] { --place: url(/world/summit.webp); }
 @media (scripting: none) {
   .hero .track, .hero .world, .hero .shade { display: none; }
   .hero .inner { position: relative; height: auto; width: 100%; }
@@ -505,22 +506,20 @@
   .hero .beat, .hero .beat + .beat { position: relative; inset: auto; width: auto; transform: none; opacity: 1; pointer-events: auto; min-height: calc(100svh - var(--nav)); padding: 12vh 6vw; display: flex; align-items: center; }
   .hero .beat > * { max-width: min(34rem, 100%); }
   .hero .beat + .beat { background: linear-gradient(90deg, rgba(14, 7, 2, .92), rgba(14, 7, 2, .8) 50%, rgba(14, 7, 2, .3)), var(--place) center / cover; }
-  .hero .beat[data-beat="1"], .hero .beat[data-beat="2"] { --place: url(/world/plaza.webp); }
-  .hero .beat[data-beat="3"] { --place: url(/world/terrace.webp); }
-  .hero .beat[data-beat="4"] { --place: url(/world/shops.webp); }
-  .hero .beat[data-beat="5"] { --place: url(/world/summit.webp); }
 }
 /* Stacked on a phone: the bulb first, then its words beneath it. */
 @media (max-width: 740px), (max-aspect-ratio: 10/11) {
   .hero[data-flat] .stage { position: relative; height: var(--size); }
   .hero[data-flat] .content { grid-row: 2; }
-  .hero[data-flat] .beat:first-child { min-height: 0; padding: 3vh 5vw 8vh; }
+  .hero[data-flat] .beat:first-child { min-height: calc(100svh - var(--nav) - var(--size)); padding: 3vh 5vw 5vh; }
   .hero[data-flat] .beat { justify-content: center; }
+  .hero[data-flat] .beat + .beat { background: linear-gradient(rgba(14, 7, 2, .84), rgba(14, 7, 2, .84)), var(--place) center / cover; }
   @media (scripting: none) {
     .hero .stage { position: relative; height: var(--size); }
     .hero .content { grid-row: 2; }
-    .hero .beat:first-child { min-height: 0; padding: 3vh 5vw 8vh; }
+    .hero .beat:first-child { min-height: calc(100svh - var(--nav) - var(--size)); padding: 3vh 5vw 5vh; }
     .hero .beat { justify-content: center; }
+    .hero .beat + .beat { background: linear-gradient(rgba(14, 7, 2, .84), rgba(14, 7, 2, .84)), var(--place) center / cover; }
   }
 }
 @media (prefers-reduced-motion: reduce) {

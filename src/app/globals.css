@@ -133,11 +133,15 @@ body {
 }
 
 /* Inside the homepage's world the header is light on the picture, in both themes. */
+header {
+  transition: background-color 0.4s, color 0.4s;
+}
 header[data-over-world] {
   --header-background: transparent;
   --foreground: #ffffff;
   --muted: #ffffff;
   --border: rgba(255, 255, 255, 0.3);
+  --ring: #159bff;
   color: #ffffff;
 }
 header::before {
@@ -165,7 +169,7 @@ header[data-over-world]::before {
     pointer-events: auto;
   }
   body:has([data-creators-home]:not([data-creators-intro])) header {
-    transition: opacity .44s .42s; /* the opening runs at 1.25x */
+    transition: opacity .44s .42s, background-color .4s, color .4s; /* the opening runs at 1.25x */
   }
 }
 

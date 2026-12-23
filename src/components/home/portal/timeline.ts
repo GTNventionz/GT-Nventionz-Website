@@ -42,3 +42,29 @@ export function lift(away: number, r: number) {
 export function nearestStop(p: number) {
   return BEATS.reduce((best, beat, i) => Math.abs(beat.at - p) < Math.abs(BEATS[best].at - p) ? i : best, 0);
 }
+
+// Each place is on the screen between these two points.
+export const PLACES = [[-1, COLUMN[1]], [COLUMN[0], SCREEN[1]], [SCREEN[0], SUNRISE[1]], [SUNRISE[0], 99]] as const;
+export const placeAt = (p: number) => PLACES.findIndex(([, gone]) => p < gone);
+
+// How far the story can go from p towards `asked` while some places are still
+// on their way. It waits at the door of a missing one. When only the way there
+// is missing, `dip` says to go straight across.
+export function reach(p: number, asked: number, ready: (place: number) => boolean) {
+  const missing = PLACES.filter((_, i) => !ready(i));
+  if (!missing.some(([from, to]) => asked > from && asked < to)) {
+    const low = Math.min(p, asked), high = Math.max(p, asked);
+    return { to: asked, dip: missing.some(([from, to]) => from >= low && to <= high) };
+  }
+  const to = asked > p
+    ? Math.max(p, Math.min(asked, ...missing.filter(([, to]) => to > p).map(([from]) => from)))
+    : Math.min(p, Math.max(asked, ...missing.filter(([from]) => from < p).map(([, to]) => to)));
+  return { to, dip: false };
+}
+
+// The stop that Space or Page Down goes to next, or the one before; -1 for none.
+export const stopAfter = (p: number) => BEATS.findIndex(beat => beat.at > p + .15);
+export const stopBefore = (p: number) => BEATS.findLastIndex(beat => beat.at < p - .15);
+// A stop next door is a walk. Anything further is a short dip to dark, so
+// nobody has to watch the whole journey flash by.
+export const isWalk = (p: number, stop: number) => Math.abs(stop - nearestStop(p)) <= 1;

@@ -1,5 +1,5 @@
-// The sketch on the founders' board and the finished app in the next scene are
-// the same picture, drawn here at a size that stays crisp when it fills the screen.
+// The first sketch on the founders' board and the finished app in the next scene
+// are the same picture (this very sketch is painted into board.webp), drawn here at a size that stays crisp when it fills the screen.
 const W = 1000, H = 1900;
 
 type Look = { page: string; sky: [string, string]; sun: string; hills: [string, string, string, string]; line?: string };
@@ -50,7 +50,7 @@ export function drawScreens() {
     c.fill();
   };
   return {
-    sketch: paint({ page: "#f7ddb8", sky: ["#b4a6d6", "#c3b6dd"], sun: "#ffd012", hills: ["#4d8fd6", "#5a9ade", "#8f9f22", "#7f9420"] }, c => {
+    sketch: paint({ page: "#fde0bb", sky: ["#b4a6d6", "#c3b6dd"], sun: "#ffd012", hills: ["#4d8fd6", "#5a9ade", "#8f9f22", "#7f9420"] }, c => {
       c.strokeStyle = "#d8ae7e";
       c.lineCap = "round";
       c.lineWidth = 20;

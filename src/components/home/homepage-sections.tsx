@@ -163,7 +163,7 @@ function FinalInvitationBeat() {
       <AudienceApplyLink
         size="xl"
         pill
-        className={`${heroStyles.action} ${heroStyles.primary} mt-2 h-auto! whitespace-normal! border-transparent shadow-none hover:bg-[#ffe368] focus-visible:ring-[#ffd21a]`}
+        className={`${heroStyles.action} ${heroStyles.primary} mt-2 h-auto! whitespace-normal! border-transparent shadow-none hover:bg-[#ffe368]`}
       >
         Apply to build with us
       </AudienceApplyLink>

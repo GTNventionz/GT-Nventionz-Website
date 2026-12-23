@@ -52,14 +52,13 @@ export function createGl(canvas: HTMLCanvasElement) {
     }
   }
 
-  function texture(options: { mip?: boolean; mirror?: boolean } = {}) {
+  function texture(options: { mip?: boolean } = {}) {
     const made = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, made);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, options.mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    const wrap = options.mirror ? gl.MIRRORED_REPEAT : gl.CLAMP_TO_EDGE;
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     return made;
   }
   function fill(into: WebGLTexture, source: TexImageSource, options: { mip?: boolean; clear?: boolean } = {}) {

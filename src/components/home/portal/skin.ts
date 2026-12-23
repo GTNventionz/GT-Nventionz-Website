@@ -1,5 +1,5 @@
 // Bends a painted figure. Each figure is a grid of points over its picture, and
-// each moving part (a head, a forearm) turns, slides or swells the points in
+// each moving part (a head, a forearm) turns or slides the points in
 // its soft area. The motion fades to nothing at the area's edge, so nothing is
 // cut and no gap opens. Parts are applied in order: a later part rides on the earlier ones.
 
@@ -9,17 +9,21 @@ export type Part = {
   area: Point[]; // the outline where the motion begins
   soft: number; // how far inside it the motion is full, px
 };
-export type Pose = { turn?: number; x?: number; y?: number; sx?: number; sy?: number };
+export type Pose = { turn?: number; x?: number; y?: number };
 
-// Distance from a point to an outline: negative inside.
+// Distance from a point to an outline: negative inside. It runs millions of
+// times while the page opens, so it makes no small arrays on the way.
 export function distance(x: number, y: number, outline: Point[]) {
   let best = Infinity, inside = false;
   for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
-    const [ax, ay] = outline[j], [bx, by] = outline[i];
-    const ex = bx - ax, ey = by - ay;
-    const t = Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey || 1)));
-    best = Math.min(best, (x - ax - ex * t) ** 2 + (y - ay - ey * t) ** 2);
-    if ((by > y) !== (ay > y) && x < (ax - bx) * (y - by) / (ay - by) + bx) inside = !inside;
+    const a = outline[j], b = outline[i];
+    const ax = a[0], ay = a[1], by = b[1], ex = b[0] - ax, ey = by - ay;
+    const length = ex * ex + ey * ey;
+    let t = length ? ((x - ax) * ex + (y - ay) * ey) / length : 0;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const dx = x - ax - ex * t, dy = y - ay - ey * t, far = dx * dx + dy * dy;
+    if (far < best) best = far;
+    if ((by > y) !== (ay > y) && x < -ex * (y - by) / (ay - by) + b[0]) inside = !inside;
   }
   return Math.sqrt(best) * (inside ? -1 : 1);
 }
@@ -48,12 +52,12 @@ export function bindSkin(points: Float32Array, parts: Part[]) {
     out.set(points);
     const pivots = parts.map(part => [...part.pivot] as Point);
     parts.forEach((_, i) => {
-      const { turn = 0, x = 0, y = 0, sx = 1, sy = 1 } = poses[i] ?? {};
-      if (!turn && !x && !y && sx === 1 && sy === 1) return;
+      const { turn = 0, x = 0, y = 0 } = poses[i] ?? {};
+      if (!turn && !x && !y) return;
       const angle = turn * Math.PI / 180, cos = Math.cos(angle), sin = Math.sin(angle);
       const [px, py] = pivots[i];
       const move = (vx: number, vy: number, w: number): Point => {
-        const dx = (vx - px) * sx, dy = (vy - py) * sy;
+        const dx = vx - px, dy = vy - py;
         return [vx + (px + x + dx * cos - dy * sin - vx) * w, vy + (py + y + dx * sin + dy * cos - vy) * w];
       };
       const { index, amount } = pulls[i];

@@ -26,7 +26,7 @@ export function hoverAt(shape: number, amount: number, lift: number) {
 // tell: hears where the bulb is, for whoever else draws it.
 export function startHover(hero: HTMLElement, float: HTMLElement, pool: HTMLElement | null, tell?: (h: ReturnType<typeof hoverAt>) => void) {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  const stacked = matchMedia("(max-width: 740px), (max-aspect-ratio: 10/11)");
+  const stacked = matchMedia("(max-width: 740px) and (max-aspect-ratio: 3/2), (max-aspect-ratio: 10/11)");
   let frame = 0, last = 0, phase = 0, amount = 0, holdUntil = 0, intro = hero.hasAttribute("data-creators-intro");
 
   const still = () => reduced.matches || document.hidden ||

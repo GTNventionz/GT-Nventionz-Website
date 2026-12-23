@@ -88,6 +88,7 @@ export function CreatorsHero({ beats }: { beats: Beat[] }) {
   const stream = useRef<HTMLCanvasElement>(null);
   const lights = useRef<ReturnType<typeof startColumn> | null>(null);
   const pausedNow = useRef(false);
+  const painting = useRef(true); // the picture in the glass is on show
   const canvas = useRef<HTMLCanvasElement>(null);
   const ink = useRef<SVGSVGElement>(null);
   const level = useRef<SVGPathElement>(null);
@@ -143,9 +144,9 @@ export function CreatorsHero({ beats }: { beats: Beat[] }) {
 
   useEffect(() => { pausedNow.current = paused; lights.current?.wake(); }, [paused]);
   useEffect(() => {
-    const section = hero.current, rail = track.current, text = area.current, view = world.current, painting = canvas.current, dim = shade.current;
+    const section = hero.current, rail = track.current, text = area.current, view = world.current, bulb = canvas.current, dim = shade.current;
     const float = section?.querySelector<HTMLElement>("[data-float]"), glass = section?.querySelector<HTMLElement>("[data-glass]");
-    if (!section || !rail || !text || !view || !painting || !dim || !float || !glass || typeof ResizeObserver !== "function") return;
+    if (!section || !rail || !text || !view || !bulb || !dim || !float || !glass || typeof ResizeObserver !== "function") return;
     const panels = Array.from(text.querySelectorAll<HTMLElement>("[data-beat]"));
     const still = matchMedia("(prefers-reduced-motion: reduce)");
     const column = stream.current
@@ -153,15 +154,19 @@ export function CreatorsHero({ beats }: { beats: Beat[] }) {
       ? startColumn(stream.current, () => !pausedNow.current && !still.matches && section.dataset.portal === undefined, panels[0])
       : undefined;
     lights.current = column ?? null;
-    let hover = hoverAt(0, 0, 0), portal: ReturnType<typeof startPortal> | undefined, left = false, shown = true;
+    let hover = hoverAt(0, 0, 0), portal: ReturnType<typeof startPortal> | undefined, left = false;
     const stopHover = startHover(section, float, section.querySelector<HTMLElement>("[data-pool]"), h => { hover = h; });
     void import("../portal/portal").then(({ startPortal }) => {
       if (left) return;
       portal = startPortal({
-        hero: section, track: rail, canvas: view, painting, glass, float, shade: dim, beats: panels,
-        motes: () => column?.time() ?? 0, hover: () => hover, paused: () => pausedNow.current,
+        hero: section, track: rail, canvas: view, painting: bulb, glass, float, shade: dim, beats: panels,
+        motes: () => column?.time() ?? 0, released: () => column?.wake(), hover: () => hover, paused: () => pausedNow.current,
         // Nobody sees the painting once you are inside, so it can rest.
-        atWork: drawing => { if (drawing !== shown) { shown = drawing; player.current?.pause(!drawing || pausedNow.current); } },
+        atWork: drawing => {
+          if (drawing === painting.current) return;
+          painting.current = drawing;
+          player.current?.pause(!drawing || pausedNow.current);
+        },
       });
     }, () => { section.dataset.flat = ""; });
     return () => { left = true; portal?.dispose(); stopHover(); column?.dispose(); lights.current = null; };
@@ -188,19 +193,20 @@ export function CreatorsHero({ beats }: { beats: Beat[] }) {
       data-failed={failed || undefined}
     >
       <div className={styles.inner}>
+        {/* It outlives both drawings of the bulb, so it is always there to be read. */}
+        <span className="sr-only" role="img" aria-label="Inside a glowing light bulb, people sketch, build and try a new app together." />
         {/* The bulb as you walk up to it, and the world inside. */}
         <canvas ref={world} className={styles.world} aria-hidden="true" />
         <div className={styles.stage}>
           {/* Everything that hovers moves together, so no seam opens between them. */}
           <div className={styles.float} data-float="">
-          <div className={styles.glass} data-glass="" role="img"
-            aria-label="Inside a glowing light bulb, people sketch, build and try a new app together.">
+          <div className={styles.glass} data-glass="" aria-hidden="true">
             <Atmosphere />
             <canvas ref={canvas} width="1254" height="1254" aria-hidden="true" />
             <div className={styles.mark}><LoadingMark level={level} /></div>
             <noscript><div className={styles.poster} style={{backgroundImage:`url(${artwork})`}} /></noscript>
           </div>
-          {/* The column of light the bulb emits and draws back in as the page scrolls. */}
+          {/* The bulb's own lights, floating around it until the portal draws them. */}
           <canvas ref={stream} className={styles.column} aria-hidden="true" />
           </div>
           {/* The pool of light under the bulb stays on the ground as it hovers. */}
@@ -234,7 +240,7 @@ export function CreatorsHero({ beats }: { beats: Beat[] }) {
               title={paused ? "Play animation" : "Pause animation"}
               onClick={() => {
                 if (!paused) skip();
-                player.current?.pause(!paused);
+                player.current?.pause(!paused || !painting.current);
                 setPaused(!paused);
               }}>
               {paused ? <Play size={16} aria-hidden="true" /> : <Pause size={16} aria-hidden="true" />}

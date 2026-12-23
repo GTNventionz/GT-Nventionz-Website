@@ -57,11 +57,12 @@ void main() {
     vec2 l = (w - liveBox.xy) / liveBox.zw;
     if (l.x > 0. && l.y > 0. && l.x < 1. && l.y < 1.) { vec4 v = texture(live, l); col = v.rgb + col * (1. - v.a); }
   }
-  col *= 1. + lamp.z * exp(-dot(w - lamp.xy, w - lamp.xy) / 26000.);
+  // The left one stands behind the words, so it glows less.
+  col *= 1. + lamp.z * (lamp.x < 0. ? .6 : 1.) * exp(-dot(w - lamp.xy, w - lamp.xy) / 26000.);
   // Evening falls behind the words, on the place only: the people stay lit, and
   // lamps and the golden path hold out longest.
   float side = dusk.y > 0. ? 1. - q.x : q.x, dim = dusk.x * (1. - smoothstep(dusk.z, dusk.z + .28, side)) * (1. - .92 * exp(-far * far / 30000.));
-  dim *= 1. - .8 * min(1., lamp.z * 1.4) * exp(-dot(w - lamp.xy, w - lamp.xy) / 15000.); // a lit balcony shines through
+  dim *= 1. - (lamp.x < 0. ? .12 : .8) * min(1., lamp.z * 1.4) * exp(-dot(w - lamp.xy, w - lamp.xy) / 15000.); // a lit balcony shines through
   float lit = smoothstep(.50, .85, col.r - col.b) * smoothstep(dusk.z - .02, dusk.z + .2, side);
   o = vec4(col * mix(vec3(1.), mix(vec3(.17, .145, .155), vec3(.40, .33, .24), lit), dim), 1.);
 }`],
@@ -108,13 +109,13 @@ void main() {
   // The live painting, screened over the halo.
   painting: [FULL, `${HEAD}
 in vec2 q;
-uniform sampler2D art; uniform vec2 res, at, pin; uniform float s, turn, keep;
+uniform sampler2D art; uniform vec2 res, at, pin; uniform float s, turn;
 void main() {
   vec2 v = vec2(q.x, 1. - q.y) * res - at;
   vec2 a = (pin + vec2(v.x * cos(turn) + v.y * sin(turn), v.y * cos(turn) - v.x * sin(turn)) / s) / 1254.;
   if (a.x < 0. || a.y < 0. || a.x > 1. || a.y > 1.) discard;
   float edge = clamp(a.y / .018, 0., 1.) * clamp((1. - a.y) / .022, 0., 1.);
-  o = vec4(texture(art, a).rgb * edge * keep, 1.);
+  o = vec4(texture(art, a).rgb * edge, 1.);
 }`],
 
   // The world through the glass, bent near its thick edge, with the painted rim over it.
@@ -125,10 +126,10 @@ float D(vec2 a) { return texture(sdf, a / 1254.).r; }
 void main() {
   vec2 px = vec2(q.x, 1. - q.y) * res, v = px - at;
   vec2 a = pin + vec2(v.x * cos(turn) + v.y * sin(turn), v.y * cos(turn) - v.x * sin(turn)) / s;
-  vec2 e = vec2(6., 0.), n = vec2(D(a + e) - D(a - e), D(a + e.yx) - D(a - e.yx)) / 12.;
+  vec2 e = vec2(8., 0.), n = vec2(D(a + e) - D(a - e), D(a + e.yx) - D(a - e.yx)) / 16.;
   float d = D(a), edge = clamp(1. + d / 62., 0., 1.); edge *= edge * edge;
   vec3 w;
-  for (int i = 0; i < 3; i++) { vec2 uv = (px - n * edge * 34. * s * (1. + float(i - 1) * .08)) / res; w[i] = texture(world, vec2(uv.x, 1. - uv.y))[i]; }
+  for (int i = 0; i < 3; i++) { vec2 uv = (px - n * edge * 34. * min(s, 1.) * (1. + float(i - 1) * .03)) / res; w[i] = texture(world, vec2(uv.x, 1. - uv.y))[i]; }
   w = (w + vec3(1., .72, .34) * edge * .16) * (1. + flash);
   float in_ = smoothstep(.9 / s, -.9 / s, d - 3.) * show;
   vec4 r = all(lessThan(abs(a - 627.), vec2(626.))) ? texture(rim, a / 1254.) * crisp : vec4(0.);
@@ -200,9 +201,9 @@ void main() {
 in vec2 p; out vec2 q; uniform vec2 res, corner[4];
 ${CLIP}
 void main() { q = p; gl_Position = clip(mix(mix(corner[0], corner[1], p.x), mix(corner[3], corner[2], p.x), p.y)); }`, `${HEAD}
-in vec2 q; uniform sampler2D sketch, app; uniform vec2 span; uniform vec3 ink; uniform float real, round, alpha, glow, plain;
+in vec2 q; uniform sampler2D sketch, app; uniform vec2 span; uniform vec3 ink; uniform float real, round, alpha, plain;
 void main() {
   vec2 e = abs(q - .5) * span - (span * .5 - round); float d = length(max(e, 0.)) + min(max(e.x, e.y), 0.) - round, a = smoothstep(.8, -.8, d) * alpha;
-  o = vec4(plain > 0. ? ink : mix(texture(sketch, q).rgb, texture(app, q).rgb, real) + vec3(1., .85, .55) * glow, 1.) * a;
+  o = vec4(plain > 0. ? ink : mix(texture(sketch, q).rgb, texture(app, q).rgb, real), 1.) * a;
 }`],
 };

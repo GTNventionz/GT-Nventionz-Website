@@ -56,7 +56,7 @@ export function SiteHeader({ initialTheme }: { initialTheme: Theme }) {
     >
       <div
         data-testid="site-header-inner"
-        className="relative mx-auto flex h-[66px] max-w-[90rem] items-center gap-1 px-2 min-[360px]:gap-5 min-[360px]:px-5 md:px-8 lg:h-[88px] lg:gap-8 lg:px-[8.3333%]"
+        className="relative mx-auto flex h-[66px] max-w-[90rem] items-center gap-1 px-2 min-[360px]:gap-[20px] min-[360px]:px-[20px] md:px-8 lg:h-[88px] lg:gap-8 lg:px-[8.3333%]"
       >
         <Link
           href="/"
@@ -64,7 +64,7 @@ export function SiteHeader({ initialTheme }: { initialTheme: Theme }) {
           className="mr-auto shrink-0 rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
         >
           <Logo
-            className="h-12 w-14 min-[360px]:h-14 min-[360px]:w-[4.6rem] lg:h-[68px] lg:w-[92px]"
+            className="h-[48px] w-[56px] min-[360px]:h-[56px] min-[360px]:w-[74px] lg:h-[68px] lg:w-[92px]"
             preloadTheme={initialTheme}
           />
         </Link>

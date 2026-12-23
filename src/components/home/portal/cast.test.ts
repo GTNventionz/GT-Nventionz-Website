@@ -43,10 +43,11 @@ describe("the people in the world", () => {
     for (const { talk, rest } of spoken) expect(talk + rest).toBeLessThanOrEqual(1.0001);
   });
 
-  it("never has everyone talking over each other", () => {
-    for (const name of names) for (let t = 0; t < LOOP; t += .1) {
-      const { looks } = CASTS[name].act(t, calm);
-      expect(Object.keys(looks).length).toBeLessThanOrEqual(3);
+  it("never has two people talking at once, until they all laugh together", () => {
+    for (const name of names) for (let t = 0; t < LOOP; t += .05) {
+      if (t > 9.3 && t < 11.4) continue; // the laugh
+      const speaking = Object.entries(CASTS[name].act(t, calm).looks).filter(([, { talk }]) => talk > .3).map(([who]) => who);
+      expect(speaking.length, `${name} at ${t.toFixed(2)}: ${speaking}`).toBeLessThanOrEqual(1);
     }
   });
 
