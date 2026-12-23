@@ -34,6 +34,9 @@ type GeneralSiteRoute = SiteRouteContent & {
 
 export type SiteRoute = AudienceSiteRoute | GeneralSiteRoute;
 
+// Where applications go. Shown on the Apply page, so it is public.
+export const applicationsEmail = "gtnvention@gmail.com";
+
 const possibilityRoute: SiteRoute = {
   href: "/possibilities",
   label: "Possibilities",

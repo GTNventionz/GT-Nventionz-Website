@@ -3,13 +3,14 @@ import Link from "next/link";
 import { EditorialPage, EditorialSection } from "@/components/shared/editorial-page";
 import { Button } from "@/components/ui/button";
 import { audiences } from "@/content/audiences";
+import { applicationsEmail } from "@/content/site";
 import { isAudiencePath, type AudiencePath } from "@/lib/audience";
 
 const defaultCopy = {
   introduction:
-    "Use this page to begin a focused application. There is no backend intake yet, so this route prepares a clean application draft you can send through your preferred email client.",
+    "Tell us about your idea or your business. We’ll start with what you want to change and what you need first.",
   prompt:
-    "Please tell us: what outcome you want, current stage, constraints, and what support you need first.",
+    "Share the outcome you want, where things are now, your constraints, and what support you need first.",
   bulletPoint: "Tell us the goal you are trying to move forward.",
 };
 
@@ -31,42 +32,37 @@ const audienceCopy: Record<AudiencePath, typeof defaultCopy> = {
   },
 };
 
-function buildDraftBody(audience: AudiencePath | null) {
-  const label = audience ? audiences[audience].label : "I have an idea or a business need";
-  const prompt = audience ? audienceCopy[audience].prompt : defaultCopy.prompt;
-
-  return [
+// An email the applicant fills in. It speaks in their voice, not ours.
+function buildDraftHref(audience: AudiencePath | null) {
+  const subject = audience
+    ? `Application from a ${audience}`
+    : "Application to GT Nventionz";
+  const body = [
     "Hello GT Nventionz,",
     "",
-    `Audience: ${label}`,
-    `Project intent: ${prompt}`,
+    ...(audience ? [`${audiences[audience].label}.`, ""] : []),
+    "What I want to build or improve:",
     "",
-    "Additional notes:",
-    "- Primary goal:",
-    "- Budget range (optional):",
-    "- Team size / collaborators:",
-    "- Timeline and constraints:",
-    "- Current tools and systems:",
+    "Where it is now:",
+    "",
+    "Timeline and constraints:",
+    "",
+    "Team size and collaborators:",
+    "",
+    "Tools and systems we use now:",
+    "",
+    "Budget range (optional):",
     "",
     "Thank you.",
   ].join("\r\n"); // what the mailto standard asks for
-}
 
-function buildDraftHref(audience: AudiencePath | null) {
-  const subject = audience
-    ? `Application for ${audiences[audience].label}`
-    : "Application for GT Nventionz";
-  const body = buildDraftBody(audience);
-
-  return `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(
-    body,
-  )}`;
+  return `mailto:${applicationsEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
 export const metadata: Metadata = {
   title: "Apply | GT Nventionz",
   description:
-    "Start a selective GT Nventionz application with an audience-aware draft and clear next steps.",
+    "Tell GT Nventionz about your idea or your business, and apply to build with us by email.",
 };
 
 export default async function ApplyPage({
@@ -97,13 +93,16 @@ export default async function ApplyPage({
 
       <EditorialSection title="Immediate next step">
         <p className="max-w-3xl text-base leading-7 text-muted-foreground">
-          Your application is not yet connected to a live backend. Use this draft to
-          begin the process transparently via email or manually copy it into your
-          preferred channel.
+          Applications come to us by email. Open the draft, fill it in and send it.
+          If it doesn’t open, write to{" "}
+          <strong className="font-medium text-foreground [overflow-wrap:anywhere]">
+            {applicationsEmail}
+          </strong>
+          .
         </p>
         <div className="mt-6 flex flex-col gap-3 min-[450px]:flex-row min-[450px]:flex-wrap min-[450px]:items-center min-[450px]:gap-4">
           <Button asChild size="xl" className="min-h-11 w-full min-[450px]:w-auto min-[450px]:px-7" pill>
-            <Link href={buildDraftHref(audience)}>Open email draft</Link>
+            <a href={buildDraftHref(audience)}>Open email draft</a>
           </Button>
           <Button
             asChild
@@ -115,12 +114,6 @@ export default async function ApplyPage({
             <Link href="/">Return home</Link>
           </Button>
         </div>
-        <p className="mt-4 max-w-3xl text-sm text-muted-foreground">
-          The query value remains respected on this page, so links that include{" "}
-          <code className="whitespace-nowrap">?audience=founder</code> or{" "}
-          <code className="whitespace-nowrap">?audience=business</code>{" "}
-          continue to surface relevant context.
-        </p>
       </EditorialSection>
     </EditorialPage>
   );

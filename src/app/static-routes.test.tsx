@@ -10,6 +10,7 @@ import { founder } from "@/content/founder";
 import { hasApprovedLegalContent } from "@/content/legal";
 import { creationProcess } from "@/content/process";
 import type { PossibilitySignal } from "@/content/possibilities";
+import { applicationsEmail } from "@/content/site";
 import AboutPage, { metadata as aboutMetadata } from "./about/page";
 import AccessibilityPage, {
   metadata as accessibilityMetadata,
@@ -239,12 +240,12 @@ describe("server-rendered narrative routes", () => {
   });
 
   it.each([
-    ["founder", /thanks for coming as a founder/i, audiences.founder.label],
-    ["business", /thanks for coming as a business partner/i, audiences.business.label],
-    ["agency", /use this page to begin a focused application/i, "I have an idea or a business need"],
-    [undefined, /use this page to begin a focused application/i, "I have an idea or a business need"],
-    [["founder", "business"], /use this page to begin a focused application/i, "I have an idea or a business need"],
-  ])("greets ?audience=%s on /apply and starts the matching draft", async (audience, greeting, label) => {
+    ["founder", /thanks for coming as a founder/i, "Application from a founder", "I have an idea."],
+    ["business", /thanks for coming as a business partner/i, "Application from a business", "I have a business."],
+    ["agency", /tell us about your idea or your business/i, "Application to GT Nventionz", null],
+    [undefined, /tell us about your idea or your business/i, "Application to GT Nventionz", null],
+    [["founder", "business"], /tell us about your idea or your business/i, "Application to GT Nventionz", null],
+  ])("greets ?audience=%s on /apply and addresses the matching draft to us", async (audience, greeting, subject, opening) => {
     const { container } = renderRoute(
       await ApplyPage({ searchParams: Promise.resolve({ audience }) }),
     );
@@ -254,10 +255,16 @@ describe("server-rendered narrative routes", () => {
       screen.getByRole("heading", { level: 1, name: "Apply with GT Nventionz" }),
     ).toBeInTheDocument();
     expect(screen.getByText(greeting)).toBeInTheDocument();
+    // The address is there to copy, for anyone without a mail app.
+    expect(screen.getByText(applicationsEmail)).toBeInTheDocument();
+    expect(container).not.toHaveTextContent(/backend|route|query/i);
 
-    const draft = screen.getByRole("link", { name: "Open email draft" }).getAttribute("href")!;
-    expect(draft).toMatch(/^mailto:/);
-    expect(new URL(draft).searchParams.get("body")).toContain(`Audience: ${label}\r\n`);
+    const draft = new URL(screen.getByRole("link", { name: "Open email draft" }).getAttribute("href")!);
+    expect(draft.protocol + draft.pathname).toBe(`mailto:${applicationsEmail}`);
+    expect(draft.searchParams.get("subject")).toBe(subject);
+    const lines = draft.searchParams.get("body")!.split("\r\n");
+    expect(lines[0]).toBe("Hello GT Nventionz,");
+    expect(lines[2]).toBe(opening ?? "What I want to build or improve:");
   });
 
   it("renders a pure open Possibilities view from two injected verified fixtures", () => {
@@ -336,7 +343,7 @@ describe("server-rendered narrative routes", () => {
       {
         title: "Apply | GT Nventionz",
         description:
-          "Start a selective GT Nventionz application with an audience-aware draft and clear next steps.",
+          "Tell GT Nventionz about your idea or your business, and apply to build with us by email.",
       },
       {
         title: "Possibilities | GT Nventionz",
