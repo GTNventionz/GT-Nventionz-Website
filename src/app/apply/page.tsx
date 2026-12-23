@@ -49,7 +49,7 @@ function buildDraftBody(audience: AudiencePath | null) {
     "- Current tools and systems:",
     "",
     "Thank you.",
-  ].join("\n");
+  ].join("\r\n"); // what the mailto standard asks for
 }
 
 function buildDraftHref(audience: AudiencePath | null) {
@@ -101,7 +101,7 @@ export default async function ApplyPage({
           begin the process transparently via email or manually copy it into your
           preferred channel.
         </p>
-        <div className="mt-6 flex flex-col gap-3 min-[450px]:flex-row min-[450px]:items-center min-[450px]:gap-4">
+        <div className="mt-6 flex flex-col gap-3 min-[450px]:flex-row min-[450px]:flex-wrap min-[450px]:items-center min-[450px]:gap-4">
           <Button asChild size="xl" className="min-h-11 w-full min-[450px]:w-auto min-[450px]:px-7" pill>
             <Link href={buildDraftHref(audience)}>Open email draft</Link>
           </Button>
@@ -116,8 +116,9 @@ export default async function ApplyPage({
           </Button>
         </div>
         <p className="mt-4 max-w-3xl text-sm text-muted-foreground">
-          The query value remains respected on this page, so links that include
-          <code> ?audience=founder</code> or <code> ?audience=business</code>{" "}
+          The query value remains respected on this page, so links that include{" "}
+          <code className="whitespace-nowrap">?audience=founder</code> or{" "}
+          <code className="whitespace-nowrap">?audience=business</code>{" "}
           continue to surface relevant context.
         </p>
       </EditorialSection>

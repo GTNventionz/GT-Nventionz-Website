@@ -257,7 +257,7 @@ describe("server-rendered narrative routes", () => {
 
     const draft = screen.getByRole("link", { name: "Open email draft" }).getAttribute("href")!;
     expect(draft).toMatch(/^mailto:/);
-    expect(new URL(draft).searchParams.get("body")).toContain(`Audience: ${label}\n`);
+    expect(new URL(draft).searchParams.get("body")).toContain(`Audience: ${label}\r\n`);
   });
 
   it("renders a pure open Possibilities view from two injected verified fixtures", () => {
