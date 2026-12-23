@@ -6,29 +6,32 @@ import { audiences } from "@/content/audiences";
 const content = audiences.business;
 
 export const metadata: Metadata = {
-  title: "For Businesses | GT Nventionz",
-  description: content.message,
+  title: "For businesses | GT Nventionz",
+  description: `${content.headline} ${content.message}`,
 };
 
 export default function ForBusinessesPage() {
   return (
     <EditorialPage
-      eyebrow={content.eyebrow}
-      title={content.headline}
-      introduction={content.message}
+      eyebrow="For businesses"
+      title={content.page.title}
+      introduction={content.page.introduction}
     >
       <ul className="grid max-w-3xl list-disc gap-3 ps-5 text-base leading-7 text-muted-foreground">
-        {content.needs.map((need) => (
-          <li key={need}>{need}</li>
+        {content.examples.map((example) => (
+          <li key={example}>{example}</li>
         ))}
       </ul>
+      <p className="max-w-3xl text-base leading-7 text-muted-foreground">
+        You don’t have to change everything. Together, we pick one problem to solve first.
+      </p>
       <AudienceApplyLink
         audience="business"
         className="min-h-11 w-fit"
         size="xl"
         pill
       >
-        Apply to build with us
+        {content.apply}
       </AudienceApplyLink>
     </EditorialPage>
   );

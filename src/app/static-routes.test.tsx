@@ -4,13 +4,14 @@ import { vi } from "vitest";
 import { AudiencePreferenceProvider } from "@/components/audience/audience-preference-provider";
 import { SiteShell } from "@/components/layout/site-shell";
 import { LegalReviewPage } from "@/components/shared/legal-review-page";
+import userEvent from "@testing-library/user-event";
 import { audiences } from "@/content/audiences";
 import { brand } from "@/content/brand";
 import { founder } from "@/content/founder";
 import { hasApprovedLegalContent } from "@/content/legal";
-import { creationProcess } from "@/content/process";
+import { creationProcess, plainSteps } from "@/content/process";
 import type { PossibilitySignal } from "@/content/possibilities";
-import { applicationsEmail } from "@/content/site";
+import { applicationsEmail, whatWeDo } from "@/content/site";
 import AboutPage, { metadata as aboutMetadata } from "./about/page";
 import AccessibilityPage, {
   metadata as accessibilityMetadata,
@@ -76,9 +77,9 @@ describe("server-rendered narrative routes", () => {
   });
 
   it.each([
-    [ForFoundersPage, audiences.founder.headline],
-    [ForBusinessesPage, audiences.business.headline],
-    [HowWeCreatePage, "How We Create"],
+    [ForFoundersPage, audiences.founder.page.title],
+    [ForBusinessesPage, audiences.business.page.title],
+    [HowWeCreatePage, "How it works"],
     [AboutPage, "About GT Nventionz"],
     [PrivacyPage, "Privacy"],
     [TermsPage, "Terms"],
@@ -124,24 +125,24 @@ describe("server-rendered narrative routes", () => {
       "founder",
       ForFoundersPage,
       "/apply?audience=founder",
-      audiences.founder.needs,
+      audiences.founder.questions.flat(),
     ],
     [
       "business",
       ForBusinessesPage,
       "/apply?audience=business",
-      audiences.business.needs,
+      audiences.business.examples,
     ],
   ] as const)(
-    "renders the exact %s message, complete capabilities, and explicit CTA",
+    "answers the %s visitor in full and says what its button does",
     (audience, Page, href, capabilities) => {
       renderRoute(<Page />);
 
       expect(
-        screen.getByText(audiences[audience].message),
+        screen.getByText(audiences[audience].page.introduction),
       ).toBeInTheDocument();
       expect(
-        screen.getByRole("link", { name: "Apply to build with us" }),
+        screen.getByRole("link", { name: audiences[audience].apply }),
       ).toHaveAttribute("href", href);
       for (const capability of capabilities) {
         expect(screen.getByText(capability)).toBeInTheDocument();
@@ -150,11 +151,11 @@ describe("server-rendered narrative routes", () => {
     },
   );
 
-  it("renders only exact process contract fields and omits every null output", () => {
+  it("tells the five steps in plain words and omits every null output", () => {
     const { container } = renderRoute(<HowWeCreatePage />);
 
     for (const stage of creationProcess) {
-      expect(screen.getByText(stage.description)).toBeInTheDocument();
+      expect(screen.getByText(plainSteps[stage.id])).toBeInTheDocument();
     }
     expect(screen.queryByText(/^Output:/)).not.toBeInTheDocument();
     expect(container.querySelector("[data-process-output]")).toBeNull();
@@ -163,6 +164,7 @@ describe("server-rendered narrative routes", () => {
   it("renders approved founder facts and omits null founder fields", () => {
     const { container } = renderRoute(<AboutPage />);
 
+    expect(screen.getByText(whatWeDo)).toBeInTheDocument();
     expect(screen.getByText(brand.purpose)).toBeInTheDocument();
     expect(screen.getByText(founder.conviction)).toBeInTheDocument();
     expect(screen.getByText(founder.directResponsibility)).toBeInTheDocument();
@@ -240,31 +242,43 @@ describe("server-rendered narrative routes", () => {
   });
 
   it.each([
-    ["founder", /thanks for coming as a founder/i, "Application from a founder", "I have an idea."],
-    ["business", /thanks for coming as a business partner/i, "Application from a business", "I have a business."],
-    ["agency", /tell us about your idea or your business/i, "Application to GT Nventionz", null],
-    [undefined, /tell us about your idea or your business/i, "Application to GT Nventionz", null],
-    [["founder", "business"], /tell us about your idea or your business/i, "Application to GT Nventionz", null],
-  ])("greets ?audience=%s on /apply and addresses the matching draft to us", async (audience, greeting, subject, opening) => {
+    ["founder", audiences.founder.apply, "A new idea"],
+    ["business", audiences.business.apply, "A problem to solve"],
+    ["agency", "Tell us about your project", "A new project"],
+    [undefined, "Tell us about your project", "A new project"],
+    [["founder", "business"], "Tell us about your project", "A new project"],
+  ])("repeats the button's words for ?audience=%s on /apply and fills the matching email", async (audience, title, subject) => {
     const { container } = renderRoute(
       await ApplyPage({ searchParams: Promise.resolve({ audience }) }),
     );
 
     expect(container.firstElementChild?.tagName).toBe("ARTICLE");
-    expect(
-      screen.getByRole("heading", { level: 1, name: "Apply with GT Nventionz" }),
-    ).toBeInTheDocument();
-    expect(screen.getByText(greeting)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: title })).toBeInTheDocument();
     // The address is there to copy, for anyone without a mail app.
     expect(screen.getByText(applicationsEmail)).toBeInTheDocument();
     expect(container).not.toHaveTextContent(/backend|route|query/i);
 
-    const draft = new URL(screen.getByRole("link", { name: "Open email draft" }).getAttribute("href")!);
+    const draft = new URL(screen.getByRole("link", { name: "Open the email" }).getAttribute("href")!);
     expect(draft.protocol + draft.pathname).toBe(`mailto:${applicationsEmail}`);
     expect(draft.searchParams.get("subject")).toBe(subject);
+    // The page promises three questions, already in the email.
+    const questions = screen.getAllByRole("listitem").map((item) => item.textContent);
+    expect(questions).toHaveLength(3);
     const lines = draft.searchParams.get("body")!.split("\r\n");
     expect(lines[0]).toBe("Hello GT Nventionz,");
-    expect(lines[2]).toBe(opening ?? "What I want to build or improve:");
+    expect(lines.filter((line) => questions.includes(line))).toEqual(questions);
+  });
+
+  it("copies the questions for anyone whose email doesn't open, and says if it can't", async () => {
+    const user = userEvent.setup();
+    renderRoute(await ApplyPage({ searchParams: Promise.resolve({}) }));
+    const copy = screen.getByRole("button", { name: "Copy the questions" });
+    await user.click(copy);
+    expect(await navigator.clipboard.readText()).toContain("Who is it for?");
+    expect(screen.getByRole("status")).toHaveTextContent("Copied");
+    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValueOnce(new Error("blocked"));
+    await user.click(copy);
+    expect(screen.getByRole("status")).toHaveTextContent("didn’t copy");
   });
 
   it("renders a pure open Possibilities view from two injected verified fixtures", () => {
@@ -320,30 +334,30 @@ describe("server-rendered narrative routes", () => {
       notFoundMetadata,
     ]).toEqual([
       {
-        title: "GT Nventionz",
-        description: brand.purpose,
+        title: "GT Nventionz | Websites and apps, designed and built",
+        description: whatWeDo,
       },
       {
-        title: "For Founders | GT Nventionz",
-        description: audiences.founder.message,
+        title: "For ideas | GT Nventionz",
+        description: `${audiences.founder.headline} ${audiences.founder.message}`,
       },
       {
-        title: "For Businesses | GT Nventionz",
-        description: audiences.business.message,
+        title: "For businesses | GT Nventionz",
+        description: `${audiences.business.headline} ${audiences.business.message}`,
       },
       {
-        title: "How We Create | GT Nventionz",
+        title: "How it works | GT Nventionz",
         description:
-          "Five-stage creation process, collaboration model, deliverables, and expectations.",
+          "The five steps, from your first message to launch, and what you do at each one.",
       },
       {
         title: "About GT Nventionz",
-        description: brand.purpose,
+        description: whatWeDo,
       },
       {
-        title: "Apply | GT Nventionz",
+        title: "Start a project | GT Nventionz",
         description:
-          "Tell GT Nventionz about your idea or your business, and apply to build with us by email.",
+          "Tell us about your idea or your business. It’s three short questions, by email.",
       },
       {
         title: "Possibilities | GT Nventionz",

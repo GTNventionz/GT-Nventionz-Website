@@ -102,9 +102,9 @@ export function SiteHeader({ initialTheme }: { initialTheme: Theme }) {
         <AudienceApplyLink
           size="xl"
           pill
-          className="hidden min-h-[51px] min-w-[101px] bg-ion text-ion-foreground hover:bg-ion-hover lg:inline-flex"
+          className="hidden min-h-[51px] px-6 bg-ion text-ion-foreground hover:bg-ion-hover lg:inline-flex"
         >
-          Apply
+          Start a project
         </AudienceApplyLink>
         <MobileNavigation />
         <NoScriptMobileNavigation />

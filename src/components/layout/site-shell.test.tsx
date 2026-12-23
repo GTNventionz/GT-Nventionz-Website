@@ -57,20 +57,20 @@ describe("SiteShell", () => {
     );
     expect(screen.queryByRole("link", { name: "Possibilities" })).not.toBeInTheDocument();
     expect(
-      within(header).getByRole("link", { name: "Founders" }),
+      within(header).getByRole("link", { name: "For ideas" }),
     ).toHaveAttribute("href", "/for-founders");
     expect(
-      within(header).getByRole("link", { name: "Businesses" }),
+      within(header).getByRole("link", { name: "For businesses" }),
     ).toHaveAttribute("href", "/for-businesses");
     expect(
-      within(header).getByRole("link", { name: "How We Create" }),
+      within(header).getByRole("link", { name: "How it works" }),
     ).toHaveAttribute("href", "/how-we-create");
     expect(screen.getByTestId("site-main")).toContainElement(
       screen.getByRole("heading", { name: "Page title" }),
     );
     expect(within(footer).getByRole("navigation", { name: "Footer navigation" })).toBeInTheDocument();
-    expect(within(footer).getByRole("link", { name: "Founders" })).toHaveAttribute("href", "/for-founders");
-    expect(within(footer).getByRole("link", { name: "Businesses" })).toHaveAttribute("href", "/for-businesses");
+    expect(within(footer).getByRole("link", { name: "For ideas" })).toHaveAttribute("href", "/for-founders");
+    expect(within(footer).getByRole("link", { name: "For businesses" })).toHaveAttribute("href", "/for-businesses");
     expect(within(footer).getByRole("link", { name: "About" })).toHaveAttribute("href", "/about");
   });
 
@@ -86,7 +86,7 @@ describe("SiteShell", () => {
     const header = screen.getByTestId("site-header");
     const footer = screen.getByTestId("site-footer");
     const founderLink = within(desktopNavigation).getByRole("link", {
-      name: "Founders",
+      name: "For ideas",
     });
     founderLink.focus();
     expect(founderLink).toHaveFocus();
@@ -94,11 +94,11 @@ describe("SiteShell", () => {
     fireEvent.click(founderLink);
 
     expect(window.sessionStorage.getItem(AUDIENCE_SESSION_KEY)).toBe("founder");
-    expect(within(header).getByRole("link", { name: "Apply" })).toHaveAttribute(
+    expect(within(header).getByRole("link", { name: "Start a project" })).toHaveAttribute(
       "href",
       "/apply?audience=founder",
     );
-    expect(within(footer).getByRole("link", { name: "Apply" })).toHaveAttribute(
+    expect(within(footer).getByRole("link", { name: "Start a project" })).toHaveAttribute(
       "href",
       "/apply?audience=founder",
     );
@@ -107,12 +107,12 @@ describe("SiteShell", () => {
     const mobileNavigation = screen.getByRole("dialog");
     expect(
       within(mobileNavigation).getByRole("link", {
-        name: "Apply to build with us",
+        name: "Start a project",
       }),
     ).toHaveAttribute("href", "/apply?audience=founder");
 
     const businessLink = within(mobileNavigation).getByRole("link", {
-      name: "Businesses",
+      name: "For businesses",
     });
     businessLink.setAttribute("target", "_blank");
     fireEvent.click(businessLink);
@@ -122,11 +122,11 @@ describe("SiteShell", () => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
       expect(document.body).not.toHaveAttribute("data-inert");
     });
-    expect(within(header).getByRole("link", { name: "Apply" })).toHaveAttribute(
+    expect(within(header).getByRole("link", { name: "Start a project" })).toHaveAttribute(
       "href",
       "/apply?audience=business",
     );
-    expect(within(footer).getByRole("link", { name: "Apply" })).toHaveAttribute(
+    expect(within(footer).getByRole("link", { name: "Start a project" })).toHaveAttribute(
       "href",
       "/apply?audience=business",
     );
@@ -146,11 +146,11 @@ describe("SiteShell", () => {
       '[data-testid="mobile-navigation-trigger"]',
     );
     for (const [label, href] of [
-      ["Founders", "/for-founders"],
-      ["Businesses", "/for-businesses"],
-      ["How We Create", "/how-we-create"],
+      ["For ideas", "/for-founders"],
+      ["For businesses", "/for-businesses"],
+      ["How it works", "/how-we-create"],
       ["About", "/about"],
-      ["Apply", "/apply"],
+      ["Start a project", "/apply"],
     ]) {
       expect(markup).toContain(`href="${href}"`);
       expect(markup).toContain(`>${label}</a>`);
@@ -175,14 +175,14 @@ describe("SiteShell", () => {
     expect(dialog).toBeInTheDocument();
     await waitFor(() => {
       expect(
-        within(dialog).getByRole("link", { name: "Founders" }),
+        within(dialog).getByRole("link", { name: "For ideas" }),
       ).toHaveFocus();
     });
     expect(screen.getByRole("button", { name: "Close" })).toHaveClass(
       "min-h-11",
       "min-w-11",
     );
-    expect(screen.getByRole("link", { name: "Apply to build with us" })).toHaveClass(
+    expect(screen.getByRole("link", { name: "Start a project" })).toHaveClass(
       "min-h-11",
     );
 

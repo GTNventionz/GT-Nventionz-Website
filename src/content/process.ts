@@ -48,3 +48,12 @@ export const creationProcess: readonly CreationProcessStage[] = [
     output: null,
   },
 ];
+
+// The same five stages in the words we use with visitors.
+export const plainSteps: Record<string, string> = {
+  discover: "Who would you like to help? What gets in their way?",
+  define: "Together, we pick one problem to solve first.",
+  design: "You try a clickable sketch before we start coding.",
+  build: "We build and test the first version with you.",
+  evolve: "We listen to the people using it and decide what to improve.",
+};

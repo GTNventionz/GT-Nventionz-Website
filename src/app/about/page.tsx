@@ -6,15 +6,19 @@ import {
 } from "@/components/shared/editorial-page";
 import { brand } from "@/content/brand";
 import { founder } from "@/content/founder";
+import { whatWeDo } from "@/content/site";
 
 export const metadata: Metadata = {
   title: "About GT Nventionz",
-  description: brand.purpose,
+  description: whatWeDo,
 };
 
 export default function AboutPage() {
   return (
-    <EditorialPage title="About GT Nventionz" introduction={brand.purpose}>
+    <EditorialPage title="About GT Nventionz" introduction={whatWeDo}>
+      <EditorialSection title="Why we do it">
+        <p>{brand.purpose}</p>
+      </EditorialSection>
       <EditorialSection title={`${founder.name}, ${founder.role}`}>
         <p>{founder.conviction}</p>
         <p>{founder.directResponsibility}</p>

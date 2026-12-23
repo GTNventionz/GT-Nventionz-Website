@@ -34,6 +34,10 @@ type GeneralSiteRoute = SiteRouteContent & {
 
 export type SiteRoute = AudienceSiteRoute | GeneralSiteRoute;
 
+// The plain answer to "what do you do?", said the same way everywhere.
+export const whatWeDo =
+  "We design and build websites, online shops and apps, for new ideas and growing businesses.";
+
 // Where applications go. Shown on the Apply page, so it is public.
 export const applicationsEmail = "gtnvention@gmail.com";
 
@@ -47,21 +51,21 @@ const possibilityRoute: SiteRoute = {
 export const primaryRoutes: readonly SiteRoute[] = [
   {
     href: "/for-founders",
-    label: "Founders",
+    label: "For ideas",
     description: "Move from a promising idea to a useful product.",
     audience: "founder",
   },
   {
     href: "/for-businesses",
-    label: "Businesses",
+    label: "For businesses",
     description:
       "Build a stronger digital reality for an established business.",
     audience: "business",
   },
   {
     href: "/how-we-create",
-    label: "How We Create",
-    description: "Understand the five-stage end-to-end partnership.",
+    label: "How it works",
+    description: "The five steps, from your first message to launch.",
   },
   {
     href: "/about",
@@ -71,8 +75,8 @@ export const primaryRoutes: readonly SiteRoute[] = [
   ...(canPublishPossibilities() ? [possibilityRoute] : []),
   {
     href: "/apply",
-    label: "Apply",
-    description: "Apply to build with GT Nventionz.",
+    label: "Start a project",
+    description: "Answer three short questions by email.",
   },
 ];
 

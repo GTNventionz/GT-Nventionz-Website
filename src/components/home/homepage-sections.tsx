@@ -1,4 +1,4 @@
-import { ArrowRight, Lightbulb } from "lucide-react";
+import { ArrowDown, ArrowRight, Lightbulb } from "lucide-react";
 import { Fragment } from "react";
 import { AudienceApplyLink } from "@/components/audience/audience-apply-link";
 import { AudienceGateway } from "@/components/audience/audience-gateway";
@@ -14,7 +14,8 @@ import {
   possibilitySignals,
   type PossibilitySignal,
 } from "@/content/possibilities";
-import { creationProcess } from "@/content/process";
+import { creationProcess, plainSteps } from "@/content/process";
+import { whatWeDo } from "@/content/site";
 
 const sectionFrame = "mx-auto w-full px-5 md:px-8 lg:w-5/6 lg:max-w-[75rem] lg:px-0";
 const section = `${sectionFrame} py-20 lg:py-[120px]`;
@@ -38,6 +39,38 @@ function Words({ text }: { text: string }) {
   ));
 }
 
+const focusRing = "outline-none focus-visible:ring-[3px] focus-visible:ring-ring";
+
+// One rule for every button here: a down arrow stays in the journey and glides
+// to the next scene, a right arrow opens a page.
+function GlideButton({ to, quiet, lamp, children }: { to: string; quiet?: boolean; lamp?: number; children: string }) {
+  return (
+    <a
+      href={`#${to}`}
+      data-go={to}
+      data-lamp={lamp}
+      className={`${heroStyles.action} ${quiet ? heroStyles.secondary : heroStyles.primary} ${heroStyles.choiceLink} ${focusRing}`}
+    >
+      {children}
+      <ArrowDown aria-hidden="true" size={16} className="shrink-0" />
+    </a>
+  );
+}
+
+function ApplyButton({ audience, children }: { audience?: AudiencePath; children: string }) {
+  return (
+    <AudienceApplyLink
+      audience={audience}
+      size="xl"
+      pill
+      className={`${heroStyles.action} ${heroStyles.primary} ${heroStyles.choiceLink} h-auto! whitespace-normal! border-transparent shadow-none hover:bg-[#ffe368]`}
+    >
+      {children}
+      <ArrowRight aria-hidden="true" size={16} className="shrink-0" />
+    </AudienceApplyLink>
+  );
+}
+
 // Keep the full question in the layout so the text never shifts while typing.
 function titleLine(text: string) {
   return (
@@ -47,14 +80,14 @@ function titleLine(text: string) {
   );
 }
 
-// The homepage is one journey. It opens on the bulb; the rest happens in the
-// world inside it, in the homepage's existing order and wording.
+// The homepage is one journey. It opens on the bulb, then each scene answers the
+// next thing a visitor wonders: what do you make, is it for me, how do I start?
 export function HomeHero() {
   return (
     <CreatorsHero
       beats={[
         { id: "bring-to-life", content: <QuestionBeat /> },
-        { id: "build-more", content: <ImaginationGap /> },
+        { id: "build-more", content: <WhatWeBuild /> },
         { id: "choose-your-path", content: <ChoosePathBeat /> },
         { id: "your-path", content: <PathBeat path="founder" /> },
         { id: "your-business", side: "right", content: <PathBeat path="business" /> },
@@ -68,37 +101,21 @@ function QuestionBeat() {
   return (
       <div className={heroStyles.copy}>
         <p className={heroStyles.eyebrow} data-unit="">
-          The future needs ambitious creators.
+          Website and app studio
         </p>
         <h1 tabIndex={-1} className={heroStyles.headline} aria-label="What will you bring to life?">
           {titleLine("What will")}<br />
           {titleLine("you bring")}<br />
           <em>{titleLine("to life?")}</em>
         </h1>
-        <p className={heroStyles.intro} data-unit="">
-          We’ll show you what your app or website could become, then build what people need first.
-        </p>
+        <p className={heroStyles.intro} data-unit="">{whatWeDo}</p>
         <div
           data-testid="hero-actions"
           data-unit=""
           className={heroStyles.actions}
         >
-          <AudiencePathLink
-            audience="founder"
-            href="/for-founders"
-            data-testid="hero-founder-path"
-            className={`${heroStyles.action} ${heroStyles.primary} outline-none focus-visible:ring-[3px] focus-visible:ring-ring`}
-          >
-            {audiences.founder.label}
-          </AudiencePathLink>
-          <AudiencePathLink
-            audience="business"
-            href="/for-businesses"
-            data-testid="hero-business-path"
-            className={`${heroStyles.action} ${heroStyles.secondary} outline-none focus-visible:ring-[3px] focus-visible:ring-ring`}
-          >
-            {audiences.business.label}
-          </AudiencePathLink>
+          <GlideButton to="build-more">See what we build</GlideButton>
+          <span className={heroStyles.cue}>or scroll to step inside</span>
         </div>
       </div>
   );
@@ -109,21 +126,16 @@ function QuestionBeat() {
 function ChoosePathBeat() {
   return (
     <section data-testid="choose-your-path" aria-labelledby="choose-your-path-title">
-      <p className={heroStyles.eyebrow} data-unit="">Choose your path</p>
+      <p className={heroStyles.eyebrow} data-unit="">Your starting point</p>
       <h2 id="choose-your-path-title" tabIndex={-1} className={`${heroStyles.nextHeading} [overflow-wrap:anywhere]`}>
         <Words text="Where are you starting from?" />
       </h2>
+      <p className={heroStyles.nextBody} data-unit="">Pick one and we’ll take you there.</p>
       <div data-unit="" className={heroStyles.actions}>
         {AUDIENCE_PATHS.map((path) => (
-          <a
-            key={path}
-            href={path === "founder" ? "#your-path" : "#your-business"}
-            data-go={path === "founder" ? "your-path" : "your-business"}
-            data-lamp={path === "founder" ? -1 : 1}
-            className={`${heroStyles.action} ${path === "founder" ? heroStyles.primary : heroStyles.secondary} outline-none focus-visible:ring-[3px] focus-visible:ring-ring`}
-          >
-            {audiences[path].eyebrow}
-          </a>
+          <GlideButton key={path} to={path === "founder" ? "your-path" : "your-business"} quiet={path === "business"} lamp={path === "founder" ? -1 : 1}>
+            {audiences[path].glide}
+          </GlideButton>
         ))}
       </div>
     </section>
@@ -139,13 +151,14 @@ function PathBeat({ path }: { path: AudiencePath }) {
       <h2 id={title} tabIndex={-1} className={`${heroStyles.pathHeading} [overflow-wrap:anywhere]`}><Words text={audience.headline} /></h2>
       <p className={heroStyles.nextBody} data-unit="">{audience.message}</p>
       <div data-unit="" className={heroStyles.actions}>
+        <ApplyButton audience={path}>{audience.apply}</ApplyButton>
         <AudiencePathLink
           audience={path}
           href={audience.href}
           data-testid={`choice-${path}-path`}
-          className={`${heroStyles.action} ${heroStyles.primary} ${heroStyles.choiceLink} outline-none focus-visible:ring-[3px] focus-visible:ring-ring`}
+          className={`${heroStyles.action} ${heroStyles.secondary} ${heroStyles.choiceLink} ${focusRing}`}
         >
-          {audience.label}
+          {audience.more}
           <ArrowRight aria-hidden="true" size={16} className="shrink-0" />
         </AudiencePathLink>
       </div>
@@ -156,35 +169,35 @@ function PathBeat({ path }: { path: AudiencePath }) {
 function FinalInvitationBeat() {
   return (
     <section data-testid="final-invitation" aria-labelledby="final-invitation-title">
+      <p className={heroStyles.eyebrow} data-unit="">Your turn</p>
       <h2 id="final-invitation-title" tabIndex={-1} className={`${heroStyles.nextHeading} [overflow-wrap:anywhere]`}>
-        <Words text="What’s the idea you keep coming back to?" />
+        <Words text="So, what will you bring to life?" />
       </h2>
-      <div data-unit="">
-      <AudienceApplyLink
-        size="xl"
-        pill
-        className={`${heroStyles.action} ${heroStyles.primary} mt-2 h-auto! whitespace-normal! border-transparent shadow-none hover:bg-[#ffe368]`}
-      >
-        Apply to build with us
-      </AudienceApplyLink>
+      <p className={heroStyles.nextBody} data-unit="">
+        Tell us by email. It’s three short questions, and rough notes are fine.
+      </p>
+      <div data-unit="" className={heroStyles.actions}>
+        <ApplyButton>Start a project</ApplyButton>
       </div>
     </section>
   );
 }
 
 // The first words you meet inside the bulb.
-export function ImaginationGap() {
+function WhatWeBuild() {
   return (
-    <section data-testid="imagination-gap" aria-labelledby="imagination-gap-title">
-      <div data-testid="imagination-gap-layout" className="min-w-0">
-        <p className={heroStyles.eyebrow} data-unit="">Start with a question</p>
-        <h2 id="imagination-gap-title" tabIndex={-1} className={`${heroStyles.nextHeading} [overflow-wrap:anywhere]`}>
-          <Words text="You can build more than you think." />
+    <section data-testid="what-we-build" aria-labelledby="what-we-build-title">
+      <div className="min-w-0">
+        <p className={heroStyles.eyebrow} data-unit="">What we build</p>
+        <h2 id="what-we-build-title" tabIndex={-1} className={`${heroStyles.nextHeading} [overflow-wrap:anywhere]`}>
+          <Words text="A booking page. A shop. An app." />
         </h2>
         <p className={heroStyles.nextBody} data-unit="">
-          If you can describe the problem, we can help you build the answer.
-          You don’t need to know how to code.
+          Or a tool that drafts your quotes. Tell us the problem in your own words, and leave the code to us.
         </p>
+        <div data-unit="" className={heroStyles.actions}>
+          <GlideButton to="choose-your-path">Choose your starting point</GlideButton>
+        </div>
       </div>
     </section>
   );
@@ -259,14 +272,6 @@ export function OutcomeSystems() {
   );
 }
 
-const steps: Record<string, string> = {
-  discover: "Who would you like to help? What gets in their way?",
-  define: "Together, we pick one problem to solve first.",
-  design: "You try a clickable sketch before we start coding.",
-  build: "We build and test the first version with you.",
-  evolve: "We listen to the people using it and decide what to improve.",
-};
-
 export function CreationProcess() {
   return (
     <section data-testid="creation-process" className="bg-[#0a0a0a] text-white">
@@ -286,7 +291,7 @@ export function CreationProcess() {
                 {stage.title}
               </h3>
               <p className="mt-3 text-sm leading-6 text-[#b8b8b8]">
-                {steps[stage.id] ?? stage.description}
+                {plainSteps[stage.id] ?? stage.description}
               </p>
               {stage.output ? (
                 <p data-process-output className="mt-6 text-sm font-medium">
@@ -370,7 +375,7 @@ export function FinalApplicationCta() {
           pill
           className="mt-8 h-auto! min-h-12 w-full min-w-0 max-w-full whitespace-normal! border-transparent bg-[#0a0a0a] px-6 py-3 text-center text-white shadow-none hover:bg-[#292929] focus-visible:ring-[#0a0a0a] sm:w-auto"
         >
-          Apply to build with us
+          Start a project
         </AudienceApplyLink>
       </div>
     </section>

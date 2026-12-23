@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { AudienceApplyLink } from "@/components/audience/audience-apply-link";
 import { AudiencePathLink } from "@/components/audience/audience-path-link";
-import { primaryRoutes, supportingRoutes } from "@/content/site";
+import { primaryRoutes, supportingRoutes, whatWeDo } from "@/content/site";
 
 const linkStyle =
   "inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm text-sm outline-none transition-colors hover:text-ion focus-visible:ring-[3px] focus-visible:ring-ring";
@@ -16,7 +16,7 @@ export function SiteFooter() {
               GT NVENTIONZ
             </p>
             <p className="mt-3 max-w-[27rem] text-base leading-6 text-[#b8b8b8]">
-              Awakening people to what is possible and empowering them to create it.
+              {whatWeDo}
             </p>
           </div>
           <nav

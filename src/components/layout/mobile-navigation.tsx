@@ -64,7 +64,7 @@ export function MobileNavigation() {
       >
         <SheetHeader>
           <SheetTitle>Navigate GT Nventionz</SheetTitle>
-          <SheetDescription>Choose a page or begin an application.</SheetDescription>
+          <SheetDescription>Choose a page, or start a project.</SheetDescription>
         </SheetHeader>
         <SheetBody>
           <nav aria-label="Mobile navigation" className="grid gap-2 pt-6">
@@ -93,7 +93,7 @@ export function MobileNavigation() {
             <SheetClose asChild>
               <Button asChild size="xl" pill className="mt-4 min-h-11">
                 <Link href={applyHref} prefetch={false}>
-                  Apply to build with us
+                  Start a project
                 </Link>
               </Button>
             </SheetClose>
