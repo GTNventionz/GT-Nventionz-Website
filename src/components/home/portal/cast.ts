@@ -1,11 +1,11 @@
 // How the painted people act. Each scene is a 12 second conversation: someone
 // explains, someone answers, everybody laughs, and it settles where it began,
 // so the loop never shows. Turns come from the tracks in cast-data; the rest
-// (lips, blinks, hair that follows the head) is worked out here.
+// (speech, blinks, hair that follows the head) is worked out here.
 import {
-  BUSINESS_FACES, BUSINESS_PARTS, CREATORS_PARTS, FOUNDERS_FACES, FOUNDERS_PARTS, TABLE_FACES, TABLE_PARTS,
-  type FaceData, type PartData,
+  BUSINESS_PARTS, CREATORS_PARTS, FOUNDERS_PARTS, TABLE_PARTS, type PartData,
 } from "./cast-data";
+import { HEADS, type Head } from "./heads-data";
 import type { Point, Pose } from "./skin";
 import { clamp, smooth } from "./timeline";
 
@@ -14,7 +14,10 @@ const TAU = Math.PI * 2;
 type Span = [from: number, to: number];
 type Voice = { talks?: Span[]; laughs?: Span; blinks: number[]; faces?: 1 | -1 }; // faces: 1 looks right, -1 left
 type Look = { x: number; y: number };
-export type Mouth = { talk: number; rest: number; blink: number };
+// What a face is doing: lips together (closed) or parted to speak (open), how far
+// the jaw has dropped, and how far the lids are down. With neither closed nor open
+// you see the painting's own smile. All 0 to 1.
+export type Mouth = { closed: number; open: number; jaw: number; lid: number };
 
 export function track(keys: Point[], t: number) {
   const at = ((t % LOOP) + LOOP) % LOOP;
@@ -29,34 +32,36 @@ export function track(keys: Point[], t: number) {
 // 1 inside a span, easing at both ends.
 const during = (t: number, [a, b]: Span, ease = .25) => smooth((t - a) / ease) * smooth((b - t) / ease);
 
-export function blinkAt(t: number, blinks: number[]) {
-  let shut = 0;
-  for (const at of blinks) {
-    const d = t - at;
-    if (d > 0 && d < .24) shut = Math.max(shut, d < .07 ? smooth(d / .07) : d < .12 ? 1 : 1 - smooth((d - .12) / .12));
-  }
-  return shut;
+// The same moment in the loop before and after, for whatever runs over its end.
+const around = (t: number, at: (t: number) => number) => Math.max(at(t), at(t - LOOP), at(t + LOOP));
+
+// A lid drops quickly, rests for a moment and lifts a little more slowly.
+export function lidAt(t: number, blinks: number[]) {
+  return around(t, t => Math.max(0, ...blinks.map(at => smooth((t - at) / .09) * (1 - smooth((t - at - .13) / .19)))));
 }
 
-// Lips change shape five and a half times a second while someone talks:
-// open, a glimpse of teeth (the painting itself) or closed, never twice the same.
-const SHAPES = ["talk", "smile", "talk", "rest", "talk", "smile", "rest"] as const;
-export function lipsAt(t: number, voice: Voice, seed: number): { talk: number; rest: number } {
-  const laughing = voice.laughs ? during(t, voice.laughs, .3) : 0;
-  const talking = voice.talks?.some(([a, b]) => t >= a && t < b);
-  if (laughing > 0) return { talk: laughing * smooth(.5 + .5 * Math.sin(t * 9 + seed)) * .999, rest: 0 };
-  if (!talking) {
-    // Listening: lips together, easing back from the last word.
-    const since = Math.min(...(voice.talks ?? []).map(([a, b]) => Math.min(t >= b ? t - b : 9, t < a ? a - t : 9)), voice.laughs ? Math.min(t > voice.laughs[1] ? t - voice.laughs[1] : 9, t < voice.laughs[0] ? voice.laughs[0] - t : 9) : 9);
-    return { talk: 0, rest: smooth(since / .16) };
-  }
-  const beat = t * 5.5, n = Math.floor(beat), pick = (k: number) => SHAPES[(k * 3 + seed * 5 + Math.floor(k / 7)) % SHAPES.length];
-  const k = smooth((beat - n) / .36), was = pick(n - 1 + 700), is = pick(n + 700);
-  const amount = (name: "talk" | "rest") => (was === name ? 1 - k : 0) + (is === name ? k : 0);
-  return { talk: amount("talk"), rest: amount("rest") };
+// A jaw at work: about three syllables a second, some stressed and some
+// swallowed, always gliding from one to the next. Every rhythm fits the loop a
+// whole number of times, so nobody stumbles where it starts again.
+export function jawAt(t: number, seed: number) {
+  const syllable = .5 + .5 * Math.sin(TAU * 32 / LOOP * t + 1.1 * Math.sin(TAU * 7 / LOOP * t + seed) + seed * 2.1);
+  const stress = .62 + .38 * Math.sin(TAU * 10 / LOOP * t + seed * 1.7);
+  return .1 + .82 * syllable ** 1.3 * stress;
 }
 
-function stage(picture: [number, number], data: PartData[], faces: FaceData[], offset: number, voices: Record<string, Voice>) {
+// Lips part to speak and meet again a moment after the last word. In between
+// they rest together, and after a laugh the smile lingers.
+export function mouthAt(t: number, voice: Voice, seed: number): Omit<Mouth, "lid"> {
+  const speaking = around(t, t => Math.max(0, ...(voice.talks ?? []).map(([a, b]) => smooth((t - a + .1) / .2) * smooth((b + .12 - t) / .22))));
+  const [from, to] = voice.laughs ?? [99, 99];
+  const laughing = around(t, t => smooth((t - from) / .35) * smooth((to - t) / .45));
+  const smiling = around(t, t => smooth((t - from + .5) / .5) * smooth((to + 1.1 - t) / .8));
+  const open = Math.max(speaking, laughing);
+  const jaw = Math.max(speaking * jawAt(t, seed), laughing * (.66 + .12 * Math.sin(TAU * 25 / LOOP * t + seed)));
+  return { open, jaw, closed: (1 - open) * (1 - smiling) };
+}
+
+function stage(picture: [number, number], data: PartData[], heads: Record<string, Head>, offset: number, voices: Record<string, Voice>) {
   const find = (who: string, part: string) => data.find(d => d.who === who && d.part === part);
   const turnOf = (d: PartData, t: number) => (d.track ? track(d.track, t) : 0) + (d.waves ?? []).reduce((sum, [amp, period]) => sum + amp * Math.sin(t / period * TAU + d.who.length), 0);
 
@@ -64,7 +69,7 @@ function stage(picture: [number, number], data: PartData[], faces: FaceData[], o
   function act(time: number, look: Look, strength = 1): { poses: Pose[]; looks: Record<string, Mouth> } {
     const t = ((time + offset) % LOOP + LOOP) % LOOP;
     const poses = data.map((d): Pose => {
-      const voice = voices[d.who], laugh = voice?.laughs ? during(t, voice.laughs) : 0, shake = laugh * Math.abs(Math.sin(t * 9.4 + d.who.length));
+      const voice = voices[d.who], laugh = voice?.laughs ? during(t, voice.laughs) : 0, shake = laugh * (.5 - .5 * Math.cos(TAU * 28 / LOOP * t + d.who.length));
       const turn = turnOf(d, t);
       switch (d.part) {
         case "body": return { turn, y: -shake * 1.6 + (d.track ? 0 : -1.3 - 1.3 * Math.sin(t / 4 * TAU)) };
@@ -87,7 +92,7 @@ function stage(picture: [number, number], data: PartData[], faces: FaceData[], o
       }
     });
     const looks: Record<string, Mouth> = {};
-    Object.entries(voices).forEach(([who, voice], i) => { looks[who] = { ...lipsAt(t, voice, i + 1), blink: blinkAt(t, voice.blinks) }; });
+    Object.entries(voices).forEach(([who, voice], i) => { looks[who] = { ...mouthAt(t, voice, i + 1), lid: lidAt(t, voice.blinks) }; });
     if (strength !== 1) for (const pose of poses) {
       pose.turn = (pose.turn ?? 0) * strength;
       pose.x = (pose.x ?? 0) * strength;
@@ -95,25 +100,25 @@ function stage(picture: [number, number], data: PartData[], faces: FaceData[], o
     }
     return { poses, looks };
   }
-  return { picture, parts: data, faces, act };
+  return { picture, parts: data, heads, act };
 }
 
 export const CASTS = {
-  table: stage([1536, 1024], TABLE_PARTS, TABLE_FACES, 0, {
+  table: stage([1536, 1024], TABLE_PARTS, HEADS.table, 0, {
     lead: { faces: 1, talks: [[0, 1.9], [2.1, 3.6], [8.8, 9.8]], laughs: [9.9, 11], blinks: [1.3, 4.7, 8.2, 11.4] },
     maker: { faces: -1, talks: [[4.4, 6.6]], laughs: [9.9, 11], blinks: [2.6, 6.9, 7.2, 11.5] },
     writer: { faces: -1, talks: [[6.8, 8.6]], laughs: [9.9, 11], blinks: [.7, 5.6, 9.4] },
   }),
-  founders: stage([1536, 1024], FOUNDERS_PARTS, FOUNDERS_FACES, 2, {
+  founders: stage([1536, 1024], FOUNDERS_PARTS, HEADS.founders, 2, {
     guide: { faces: 1, talks: [[0, 2.6], [2.9, 4.5], [8.8, 10]], laughs: [10.2, 11.2], blinks: [1.2, 4.7, 7.9, 11.3] },
     elder: { faces: 1, talks: [[7.5, 8.6]], laughs: [10.3, 11.1], blinks: [2.3, 6, 9.7] },
     listener: { faces: -1, talks: [[4.8, 5.8], [6, 7.4]], laughs: [10, 11.3], blinks: [.8, 3.9, 7.5, 9.1] },
   }),
-  business: stage([1536, 1024], BUSINESS_PARTS, BUSINESS_FACES, 5, {
+  business: stage([1536, 1024], BUSINESS_PARTS, HEADS.business, 5, {
     host: { faces: 1, talks: [[0, 1.6], [1.8, 3], [3.2, 4.4]], laughs: [9.4, 10.8], blinks: [1.5, 4.9, 8.4, 11.6] },
     owner: { faces: 1, talks: [[7.6, 9]], laughs: [9.4, 10.8], blinks: [.5, 3.4, 6.6, 9.2] },
     elder: { faces: -1, talks: [[4.8, 5.9], [6.1, 7.2]], laughs: [9.5, 10.8], blinks: [2.8, 7.5, 11] },
   }),
-  creators: stage([1024, 1536], CREATORS_PARTS, [], 0, {}),
+  creators: stage([1024, 1536], CREATORS_PARTS, {}, 0, {}),
 };
 export type CastName = keyof typeof CASTS;

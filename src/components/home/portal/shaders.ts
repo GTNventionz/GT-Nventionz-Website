@@ -78,10 +78,44 @@ void main() {
   gl_Position = clip(c + w * s);
 }`, `${HEAD}
 in vec2 q; in vec2 rest;
-uniform sampler2D tex; uniform vec3 tint; uniform float alpha, soften, shadow;
+uniform sampler2D tex, face; uniform vec3 tint; uniform float alpha, soften, shadow;
+// Up to three heads, painted large on a sheet of their own (\`face\`). A rectangle is
+// x, y, width, height: \`At\` on the figure's picture, \`Cell\` on the sheet, both 0..1.
+uniform int heads;
+uniform vec4 headAt[3], headCell[3], lipsAt[3], closedCell[3], openCell[3], eyesAt[3], shutCell[3];
+uniform vec4 bite[3]; // the line the upper lip rests on, from the back of the mouth to the front, 0..1 of lipsAt
+uniform vec4 gape[3]; // how far the painted mouth is open, where along that line, how far below it the chin is (in heights of lipsAt), its width over its height
+uniform vec4 mood[3]; // closed, open, jaw, lid
+uniform vec2 rim[3]; // how softly a head blends in at its left and right edges
+float edge(vec2 l, vec4 soft) { vec2 a = smoothstep(vec2(0.), soft.xy, l), b = smoothstep(vec2(0.), soft.zw, 1. - l); return a.x * a.y * b.x * b.y; }
+// The sharpness to read a cell at comes from the figure's own size on the screen, never from the bent mouth.
+vec4 take(vec4 cell, vec4 at, vec2 l, vec2 dx, vec2 dy) { vec2 k = cell.zw / at.zw; return textureGrad(face, cell.xy + clamp(l, .004, .996) * cell.zw, dx * k, dy * k); }
+// Close the painted open mouth down to \`jaw\`: everything under the upper lip slides
+// up towards it, less and less down to the chin.
+vec2 chew(vec2 l, vec4 line, vec4 g, float jaw) {
+  vec2 k = vec2(g.w, 1.), a = line.xy * k, u = line.zw * k - a, p = l * k - a; float size = length(u); u /= size;
+  vec2 down = vec2(-u.y, u.x) * sign(u.x); float along = clamp(dot(p, u) / size, 0., 1.), deep = dot(p, down);
+  float tall = g.x * (along < g.y ? smoothstep(0., g.y, along) : 1. - smoothstep(g.y, 1.0001 + step(.999, g.y), along)), now = tall * jaw;
+  if (deep <= 0. || tall < .001) return l;
+  float from = deep < now ? deep / max(jaw, .04) : deep + (tall - now) * (1. - smoothstep(0., g.z, deep - now));
+  return l + down * (from - deep) / k;
+}
 void main() {
   if (shadow > 0.) { float r = length((rest - .5) * 2.); o = vec4(vec3(.227, .102, .031), 1.) * pow(max(0., 1. - r), 1.4) * shadow * alpha; return; }
-  vec4 v = texture(tex, q, soften);
+  vec4 v = texture(tex, q, soften); vec2 dx = dFdx(q), dy = dFdy(q);
+  for (int i = 0; i < heads; i++) {
+    vec2 l = (q - headAt[i].xy) / headAt[i].zw;
+    if (l.x > 0. && l.y > 0. && l.x < 1. && l.y < 1.) v = mix(v, take(headCell[i], headAt[i], l, dx, dy), edge(l, vec4(rim[i].x, .06, rim[i].y, .1)));
+    l = (q - lipsAt[i].xy) / lipsAt[i].zw;
+    if (l.x > 0. && l.y > 0. && l.x < 1. && l.y < 1.) {
+      float m = edge(l, vec4(.16));
+      if (mood[i].y < .999) v = mix(v, take(closedCell[i], lipsAt[i], l, dx, dy), m * mood[i].x / max(.001, 1. - mood[i].y));
+      if (mood[i].y > .001) v = mix(v, take(openCell[i], lipsAt[i], chew(l, bite[i], gape[i], mood[i].z), dx, dy), m * mood[i].y);
+    }
+    l = (q - eyesAt[i].xy) / eyesAt[i].zw;
+    // The lid comes down over the eye from above.
+    if (mood[i].w > .001 && l.x > 0. && l.y > 0. && l.x < 1. && l.y < 1.) v = mix(v, take(shutCell[i], eyesAt[i], l, dx, dy), edge(l, vec4(.14)) * smoothstep(l.y - .1, l.y + .1, mood[i].w * 1.24 - .12));
+  }
   o = vec4(v.rgb * tint, v.a) * alpha;
 }`],
 
@@ -105,16 +139,22 @@ void main() {
   o = vec4(vec3(10. / 255.) * (1. - h.a) + h.rgb + grain / 255. * open, 1.);
 }`],
 
-  // The live painting, screened over the halo.
+  // The live painting, screened over the halo. Wherever nothing moves, the fine
+  // detail of a larger copy is laid over it.
   painting: [FULL, `${HEAD}
 in vec2 q;
-uniform sampler2D art; uniform vec2 res, at, pin; uniform float s, turn;
+uniform sampler2D art, plain, fine; uniform vec2 res, at, pin; uniform float s, turn, detail;
 void main() {
   vec2 v = vec2(q.x, 1. - q.y) * res - at;
   vec2 a = (pin + vec2(v.x * cos(turn) + v.y * sin(turn), v.y * cos(turn) - v.x * sin(turn)) / s) / 1254.;
   if (a.x < 0. || a.y < 0. || a.x > 1. || a.y > 1.) discard;
   float edge = clamp(a.y / .018, 0., 1.) * clamp((1. - a.y) / .022, 0., 1.);
-  o = vec4(texture(art, a).rgb * edge, 1.);
+  vec3 live = texture(art, a).rgb;
+  if (detail > 0.) {
+    vec3 was = texture(plain, a).rgb, off = abs(live - was);
+    live += (texture(fine, a).rgb - was) * detail * (1. - smoothstep(.03, .11, max(off.r, max(off.g, off.b))));
+  }
+  o = vec4(live * edge, 1.);
 }`],
 
   // The world through the glass, bent near its thick edge, with the painted rim over it.

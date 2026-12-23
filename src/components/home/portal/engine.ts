@@ -20,7 +20,7 @@ const ART = 1254; // the bulb painting's own size
 const PIN = [623, 405] as const; // the point of the glass you walk through
 const PIXELS = 6.2e6; // never draw more than this many
 const EXTRAS = [ // pictures that go with each place
-  ["leaves", CREW.rail, ...CREW.groups.flatMap(({ cast, picture }) => [picture, `${cast}-faces`])],
+  ["bulb-fine", "leaves", CREW.rail, ...CREW.groups.flatMap(({ cast, picture }) => [picture, `${cast}-heads`])],
   ["column", "vista"], [], [],
 ];
 const FINE_CREW = 2.4; // the sharpest the people on the balconies are ever drawn, px per unit
@@ -98,7 +98,7 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
       ...EXTRAS[i].map(name => pictures.load(name)),
       ...layers.flatMap(layer => [
         pictures.load(narrow && layer.phone?.picture || layer.picture),
-        ...(layer.cast && CASTS[layer.cast].faces.length ? [pictures.load(`${layer.picture}-faces`)] : []),
+        ...(layer.cast && Object.keys(CASTS[layer.cast].heads).length ? [pictures.load(`${layer.cast}-heads`)] : []),
       ]),
     ]);
     // Work out how everyone bends now, not in the middle of the move that shows them.
@@ -114,7 +114,7 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
   // ---- the people on the plaza's stairs: the bulb painting's own walkers -----
   const stairs = document.createElement("canvas"), walkers = g.texture(), FINE = 2.4;
   const [sx, sy, sw, sh] = [480, 270, 455, 274], STAIRS = [...fromArt(sx, sy), sw / 1.1005, sh / 1.1005];
-  let climb: ((time: number) => void) | null = null;
+  let climb: ((time: number) => void) | null = null, plain: WebGLTexture | null = null; // the bulb painting as it came
   async function loadStairs() {
     const original = new Image();
     original.src = artwork;
@@ -123,6 +123,8 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
     stairs.height = Math.round(sh * FINE);
     const c = stairs.getContext("2d");
     if (!c) return;
+    plain = g!.texture();
+    g!.fill(plain, original, { clear: false });
     const walk = createStairs({ art: original, backdrop() {} }, 2);
     climb = time => {
       c.setTransform(1, 0, 0, 1, 0, 0);
@@ -294,19 +296,13 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
   const arriving = ({ born }: Picture) => now.dt ? smooth((performance.now() - born) / 500) : 1;
   // A group in conversation. `watch`: how much they notice the pointer, 0..1.
   function drawPeople(name: CastName, full: Full | undefined, time: number, watch: number, strength: number, values: Uniforms) {
-    const { body, faces } = figures.troupe(name, full), cast = CASTS[name];
-    if (now.still) { figures.show(body, false, values); return; }
-    const { poses, looks } = cast.act(time, { x: pointer.lookX * watch, y: pointer.lookY * watch }, strength);
+    const { body, face, feel } = figures.troupe(name, full), large = picture(`${name}-heads`);
+    const on: Uniforms = large ? { ...values, ...face, face: large } : values;
+    if (now.still) { feel({}); figures.show(body, false, on); return; }
+    const { poses, looks } = CASTS[name].act(time, { x: pointer.lookX * watch, y: pointer.lookY * watch }, strength);
+    feel(looks);
     figures.bendTo(body, poses);
-    figures.show(body, true, values);
-    const lips = picture(`${name}-faces`);
-    if (!lips) return;
-    cast.faces.forEach((face, k) => {
-      const amount = looks[face.who]?.[face.kind] ?? 0;
-      if (amount < .02) return;
-      figures.bendTo(faces[k], poses);
-      figures.show(faces[k], true, { ...values, tex: lips, alpha: amount * (values.alpha as number) });
-    });
+    figures.show(body, true, on);
   }
   // Leaves that hang from the window's own corner.
   const corners = new Map<Layer, Sheet>();
@@ -394,7 +390,8 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
       const setting = { width, height, bulb: { x: at[0], y: at[1], size: bulb.size }, quiet: now.quiet, hush: now.hush, top: now.top };
       lights.glitter(setting, now.time, now.dt, grow, pointer, glitter, pose);
       blend.screen();
-      sheet("painting", { ...pose, art });
+      const fine = plain && picture("bulb-fine");
+      sheet("painting", { ...pose, art, plain, fine, detail: fine ? detail : 0 });
       blend.over();
       if (grow < 4) sheet("pool", {
         res: res(), at: [corner[0], corner[1] - hover.y * (1 - drop) * dpr], s: s * dpr, // it stays on the ground as the bulb floats
@@ -539,7 +536,7 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
     });
   }
 
-  let glitter = 0, gone = false, turn = 0;
+  let glitter = 0, detail = 0, gone = false, turn = 0;
   // Everything the pointer moves follows it softly.
   function follow({ dt, still }: Frame) {
     const ease = 1 - Math.exp(-dt * 7), look = still ? 0 : 1 - Math.exp(-dt * 3.6), was = [pointer.x, pointer.y];
@@ -559,6 +556,7 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
     if (stale || density !== (devicePixelRatio || 1)) fit();
     follow(frame);
     glitter = frame.still ? 1 : glitter + (1 - glitter) * (1 - Math.exp(-frame.dt * 1.4));
+    if (picture("bulb-fine")) detail = frame.still ? 1 : detail + (1 - detail) * (1 - Math.exp(-frame.dt * 1.6));
     turn++;
     // Past the hand-over only the painted rim still shows, and that never moves:
     // a glance now and then is enough, for a page that opened part-way down.
@@ -601,8 +599,8 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
       if (near) { pointer.toX = x; pointer.toY = y; }
       pointer.toNear = near ? 1 : 0;
     },
-    dim() { glitter = 0; }, // the glitter fades in again after the opening
-    // Draw fewer pixels, as few as half as many each way, if this computer cannot keep up.
+    dim() { glitter = detail = 0; }, // the glitter and the fine detail fade in again after the opening
+    // Draw fewer pixels, as few as seven in ten each way, while this computer cannot keep up.
     pace(dt: number) {
       const next = pace.next(dt);
       if (next !== quality) { quality = next; stale = true; }

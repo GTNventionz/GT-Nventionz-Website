@@ -5,7 +5,6 @@
 import type { Point } from "./skin";
 
 export type PartData = { who: string; part: string; pivot: Point; soft: number; area: Point[]; track?: Point[]; waves?: Point[] };
-export type FaceData = { who: string; kind: "blink" | "talk" | "rest"; at: [number, number, number, number]; cell: [number, number, number, number] };
 
 export const TABLE_PARTS: PartData[] = [
   { who: "lead", part: "body", pivot: [391.7, 512], soft: 25.6, track: [[0, 0], [1.2, .6], [3.6, .3], [5, -.2], [9, .5], [10.2, -.6], [12, 0]], waves: [[.12, 4]],
@@ -103,40 +102,4 @@ export const CREATORS_PARTS: PartData[] = [
     area: [[113, 284], [143, 177], [205, 131], [274, 135], [317, 192], [338, 238], [330, 318], [297, 329], [268, 344], [246, 364], [205, 330], [154, 315]] },
   { who: "dreamer", part: "hair", pivot: [194.6, 199.7], soft: 15.8, waves: [[.7, 6], [.3, 2.4]],
     area: [[39, 507], [44, 353], [85, 230], [143, 164], [205, 200], [268, 307], [244, 407], [213, 476], [195, 538], [166, 559], [113, 544], [72, 518]] },
-];
-
-export const TABLE_FACES: FaceData[] = [
-  { who: "lead", kind: "talk", at: [444, 170, 55, 53], cell: [0, 0, .10742, 1] },
-  { who: "maker", kind: "rest", at: [1000, 148, 60, 47], cell: [.11133, 0, .11719, .88679] },
-  { who: "maker", kind: "talk", at: [999, 148, 61, 46], cell: [.23242, 0, .11914, .86792] },
-  { who: "lead", kind: "rest", at: [445, 171, 51, 46], cell: [.35547, 0, .09961, .86792] },
-  { who: "maker", kind: "blink", at: [1010, 117, 57, 44], cell: [.45898, 0, .11133, .83019] },
-  { who: "writer", kind: "talk", at: [1107, 219, 47, 44], cell: [.57422, 0, .0918, .83019] },
-  { who: "writer", kind: "rest", at: [1106, 218, 47, 43], cell: [.66992, 0, .0918, .81132] },
-  { who: "lead", kind: "blink", at: [436, 138, 48, 38], cell: [.76562, 0, .09375, .71698] },
-  { who: "writer", kind: "blink", at: [1105, 183, 42, 35], cell: [.86328, 0, .08203, .66038] },
-];
-
-export const FOUNDERS_FACES: FaceData[] = [
-  { who: "listener", kind: "talk", at: [1079, 598, 64, 64], cell: [0, 0, .125, .60377] },
-  { who: "elder", kind: "talk", at: [430, 580, 57, 62], cell: [.12891, 0, .11133, .58491] },
-  { who: "guide", kind: "talk", at: [678, 617, 50, 59], cell: [.24414, 0, .09766, .5566] },
-  { who: "listener", kind: "rest", at: [1079, 600, 59, 51], cell: [.3457, 0, .11523, .48113] },
-  { who: "elder", kind: "rest", at: [435, 581, 53, 46], cell: [.46484, 0, .10352, .43396] },
-  { who: "guide", kind: "rest", at: [682, 620, 46, 46], cell: [.57227, 0, .08984, .43396] },
-  { who: "elder", kind: "blink", at: [425, 535, 49, 43], cell: [.66602, 0, .0957, .40566] },
-  { who: "listener", kind: "blink", at: [1080, 557, 72, 42], cell: [.76562, 0, .14062, .39623] },
-  { who: "guide", kind: "blink", at: [673, 581, 46, 40], cell: [0, .62264, .08984, .37736] },
-];
-
-export const BUSINESS_FACES: FaceData[] = [
-  { who: "host", kind: "blink", at: [639, 213, 105, 64], cell: [0, 0, .20508, .52893] },
-  { who: "host", kind: "rest", at: [674, 272, 81, 62], cell: [.20898, 0, .1582, .5124] },
-  { who: "host", kind: "talk", at: [677, 277, 76, 61], cell: [.37109, 0, .14844, .50413] },
-  { who: "owner", kind: "talk", at: [487, 353, 59, 58], cell: [.52344, 0, .11523, .47934] },
-  { who: "elder", kind: "talk", at: [984, 316, 71, 56], cell: [.64258, 0, .13867, .46281] },
-  { who: "owner", kind: "rest", at: [487, 351, 62, 56], cell: [.78516, 0, .12109, .46281] },
-  { who: "elder", kind: "rest", at: [982, 311, 78, 55], cell: [0, .54545, .15234, .45455] },
-  { who: "owner", kind: "blink", at: [481, 293, 69, 49], cell: [.15625, .54545, .13477, .40496] },
-  { who: "elder", kind: "blink", at: [974, 256, 64, 42], cell: [.29492, .54545, .125, .34711] },
 ];

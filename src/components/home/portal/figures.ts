@@ -1,6 +1,7 @@
 // Cut-out pictures on a fine grid, so the people in them can bend.
-import { CASTS, type CastName } from "./cast";
+import { CASTS, type CastName, type Mouth } from "./cast";
 import type { Gl, Uniforms } from "./gl";
+import type { Head } from "./heads-data";
 import type { Full } from "./scenes";
 import { bindSkin, grid, type Point, type Pose } from "./skin";
 
@@ -17,7 +18,7 @@ export type Sheet = {
   size: Point;
   scale: number;
 };
-export type Troupe = { body: Sheet; faces: Sheet[] };
+export type Troupe = { body: Sheet; face: Uniforms; feel: (looks: Record<string, Mouth>) => void };
 
 export function createFigures({ gl, pick, buffer, bind }: Gl) {
   const troupes = new Map<string, Troupe>();
@@ -42,23 +43,45 @@ export function createFigures({ gl, pick, buffer, bind }: Gl) {
     };
   }
 
-  // Everyone in one picture, and the painted eyes and mouths that go over them.
+  // Everyone in one picture, with their heads painted large on a sheet of their own.
   function troupe(name: CastName, full?: Full): Troupe {
     const key = `${name}${full ? "-full" : ""}`, known = troupes.get(key);
     if (known) return known;
-    const cast = CASTS[name], [w, h] = full?.size ?? cast.picture;
-    const scale = full?.scale ?? 1, [ox, oy] = full?.offset ?? [0, 0];
+    const [w, h] = full?.size ?? CASTS[name].picture;
     const made = {
       body: make(name, [0, 0, w, h], [0, 0, 1, 1], w > h ? 96 : 64, w > h ? 64 : 96, full),
-      faces: cast.faces.map(({ at: [x, y, fw, fh], cell }) =>
-        make(name, [x * scale + ox, y * scale + oy, fw * scale, fh * scale], cell, 8, 8, full)),
+      ...faces(name, w, h, full),
     };
     troupes.set(key, made);
     return made;
   }
+  // Where each head, mouth and pair of eyes is, once and for all; only the mood changes.
+  function faces(name: CastName, w: number, h: number, full?: Full) {
+    const heads = Object.values(CASTS[name].heads), scale = full?.scale ?? 1, [ox, oy] = full?.offset ?? [0, 0];
+    const pack = (of: (head: Head) => readonly number[]) => Float32Array.from(heads.flatMap(head => [...of(head)]));
+    const onPicture = ([x, y, rw, rh]: Head["at"]) => [(x * scale + ox) / w, (y * scale + oy) / h, rw * scale / w, rh * scale / h];
+    const mood = new Float32Array(heads.length * 4);
+    const still: Uniforms = heads.length ? {
+      headAt: pack(head => onPicture(head.at)), headCell: pack(head => head.cell), rim: pack(head => head.rim),
+      lipsAt: pack(head => onPicture(head.lips)), closedCell: pack(head => head.closed), openCell: pack(head => head.open),
+      eyesAt: pack(head => onPicture(head.eyes)), shutCell: pack(head => head.shut),
+      bite: pack(({ lips: [x, y, rw, rh], bite: [a, b] }) => [(a[0] - x) / rw, (a[1] - y) / rh, (b[0] - x) / rw, (b[1] - y) / rh]),
+      gape: pack(({ lips: [, , rw, rh], gape, peak, chin }) => [gape / rh, peak, chin / rh, rw / rh]),
+      heads: { int: heads.length }, mood,
+    } : {};
+    return {
+      face: still,
+      feel(looks: Record<string, Mouth>) {
+        Object.keys(CASTS[name].heads).forEach((who, i) => {
+          const { closed = 0, open = 0, jaw = 0, lid = 0 } = looks[who] ?? {};
+          mood.set([closed, open, jaw, lid], i * 4);
+        });
+      },
+    };
+  }
 
   function show(piece: Sheet, moved: boolean, values: Uniforms) {
-    pick("figure", values);
+    pick("figure", { heads: { int: 0 }, ...values });
     bind(0, moved ? piece.now : piece.rest);
     bind(1, piece.uv);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, piece.index);
