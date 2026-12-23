@@ -6,7 +6,7 @@ import { AudiencePathLink } from "@/components/audience/audience-path-link";
 import { CreatorsHero } from "./creators/creators-hero";
 import heroStyles from "./creators/creators.module.css";
 import { audiences } from "@/content/audiences";
-import { AUDIENCE_PATHS } from "@/lib/audience";
+import { AUDIENCE_PATHS, type AudiencePath } from "@/lib/audience";
 import { founder } from "@/content/founder";
 import { outcomes } from "@/content/outcomes";
 import {
@@ -47,8 +47,8 @@ function titleLine(text: string) {
   );
 }
 
-// The homepage is one pinned stage: five beats, one idea each, in the
-// homepage's existing order and wording.
+// The homepage is one journey. It opens on the bulb; the rest happens in the
+// world inside it, in the homepage's existing order and wording.
 export function HomeHero({ introSeen = false }: { introSeen?: boolean }) {
   return (
     <CreatorsHero
@@ -57,7 +57,8 @@ export function HomeHero({ introSeen = false }: { introSeen?: boolean }) {
         { id: "bring-to-life", content: <QuestionBeat /> },
         { id: "build-more", content: <ImaginationGap /> },
         { id: "choose-your-path", content: <ChoosePathBeat /> },
-        { id: "your-path", content: <AudienceChoices /> },
+        { id: "your-path", content: <PathBeat path="founder" /> },
+        { id: "your-business", side: "right", content: <PathBeat path="business" /> },
         { id: "apply-now", content: <FinalInvitationBeat /> },
       ]}
     />
@@ -70,7 +71,7 @@ function QuestionBeat() {
         <p className={heroStyles.eyebrow} data-unit="">
           The future needs ambitious creators.
         </p>
-        <h1 className={heroStyles.headline} aria-label="What will you bring to life?">
+        <h1 tabIndex={-1} className={heroStyles.headline} aria-label="What will you bring to life?">
           {titleLine("What will")}<br />
           {titleLine("you bring")}<br />
           <em>{titleLine("to life?")}</em>
@@ -104,49 +105,59 @@ function QuestionBeat() {
   );
 }
 
+// The two teams on the balconies are the two paths: each link walks you to one,
+// and its balcony lights up as you reach for it.
 function ChoosePathBeat() {
   return (
     <section data-testid="choose-your-path" aria-labelledby="choose-your-path-title">
       <p className={heroStyles.eyebrow} data-unit="">Choose your path</p>
-      <h2 id="choose-your-path-title" className={`${heroStyles.nextHeading} [overflow-wrap:anywhere]`}>
+      <h2 id="choose-your-path-title" tabIndex={-1} className={`${heroStyles.nextHeading} [overflow-wrap:anywhere]`}>
         <Words text="Where are you starting from?" />
       </h2>
+      <div data-unit="" className={heroStyles.actions}>
+        {AUDIENCE_PATHS.map((path) => (
+          <a
+            key={path}
+            href={path === "founder" ? "#your-path" : "#your-business"}
+            data-go={path === "founder" ? "your-path" : "your-business"}
+            data-lamp={path === "founder" ? -1 : 1}
+            className={`${heroStyles.action} ${path === "founder" ? heroStyles.primary : heroStyles.secondary} outline-none focus-visible:ring-[3px] focus-visible:ring-ring`}
+          >
+            {audiences[path].eyebrow}
+          </a>
+        ))}
+      </div>
     </section>
   );
 }
 
-// The two paths as a quiet list beside the bulb.
-export function AudienceChoices() {
+function PathBeat({ path }: { path: AudiencePath }) {
+  const audience = audiences[path];
+  const title = `${path}-path-title`;
   return (
-    <ul data-testid="audience-choices" aria-label="Choose your path" className={heroStyles.choices}>
-      {AUDIENCE_PATHS.map((path) => {
-        const audience = audiences[path];
-        const founder = path === "founder";
-        return (
-          <li key={path} className="min-w-0">
-            <p className={heroStyles.eyebrow} data-unit="">{audience.eyebrow}</p>
-            <h3 className={`${heroStyles.choiceTitle} [overflow-wrap:anywhere]`}><Words text={audience.headline} /></h3>
-            <AudiencePathLink
-              data-unit=""
-              audience={path}
-              href={audience.href}
-              data-testid={`choice-${path}-path`}
-              className={`${heroStyles.action} ${founder ? heroStyles.primary : heroStyles.secondary} ${heroStyles.choiceLink} outline-none focus-visible:ring-[3px] focus-visible:ring-ring`}
-            >
-              {audience.label}
-              <ArrowRight aria-hidden="true" size={16} className="shrink-0" />
-            </AudiencePathLink>
-          </li>
-        );
-      })}
-    </ul>
+    <section data-testid={`${path}-path`} aria-labelledby={title}>
+      <p className={heroStyles.eyebrow} data-unit="">{audience.eyebrow}</p>
+      <h2 id={title} tabIndex={-1} className={`${heroStyles.pathHeading} [overflow-wrap:anywhere]`}><Words text={audience.headline} /></h2>
+      <p className={heroStyles.nextBody} data-unit="">{audience.message}</p>
+      <div data-unit="" className={heroStyles.actions}>
+        <AudiencePathLink
+          audience={path}
+          href={audience.href}
+          data-testid={`choice-${path}-path`}
+          className={`${heroStyles.action} ${heroStyles.primary} ${heroStyles.choiceLink} outline-none focus-visible:ring-[3px] focus-visible:ring-ring`}
+        >
+          {audience.label}
+          <ArrowRight aria-hidden="true" size={16} className="shrink-0" />
+        </AudiencePathLink>
+      </div>
+    </section>
   );
 }
 
 function FinalInvitationBeat() {
   return (
     <section data-testid="final-invitation" aria-labelledby="final-invitation-title">
-      <h2 id="final-invitation-title" className={`${heroStyles.nextHeading} [overflow-wrap:anywhere]`}>
+      <h2 id="final-invitation-title" tabIndex={-1} className={`${heroStyles.nextHeading} [overflow-wrap:anywhere]`}>
         <Words text="What’s the idea you keep coming back to?" />
       </h2>
       <div data-unit="">
@@ -162,14 +173,13 @@ function FinalInvitationBeat() {
   );
 }
 
-// The second panel of the hero: it takes over from the question as the
-// visitor scrolls, while the bulb stays pinned.
+// The first words you meet inside the bulb.
 export function ImaginationGap() {
   return (
     <section data-testid="imagination-gap" aria-labelledby="imagination-gap-title">
       <div data-testid="imagination-gap-layout" className="min-w-0">
         <p className={heroStyles.eyebrow} data-unit="">Start with a question</p>
-        <h2 id="imagination-gap-title" className={`${heroStyles.nextHeading} [overflow-wrap:anywhere]`}>
+        <h2 id="imagination-gap-title" tabIndex={-1} className={`${heroStyles.nextHeading} [overflow-wrap:anywhere]`}>
           <Words text="You can build more than you think." />
         </h2>
         <p className={heroStyles.nextBody} data-unit="">

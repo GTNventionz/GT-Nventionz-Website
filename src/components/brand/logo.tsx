@@ -23,7 +23,7 @@ export function Logo({ className = "", preloadTheme }: LogoProps) {
         className="object-contain dark:hidden"
       />
       <Image
-        src="/brand/gt-nventionz-logo-dark.svg"
+        src="/brand/gt-nventionz-logo-white.svg"
         alt=""
         aria-hidden="true"
         fill

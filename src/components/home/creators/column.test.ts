@@ -3,7 +3,6 @@ import { makeMotes, moteAt } from "./column";
 
 describe("the light the bulb gives off", () => {
   const motes = makeMotes();
-  const fromHeart = (p: { x: number; y: number }) => Math.hypot(p.x - .5, p.y - .45);
 
   it("keeps a fixed pool", () => {
     expect(motes).toHaveLength(200);
@@ -35,11 +34,6 @@ describe("the light the bulb gives off", () => {
 
   it("floats on its own when the page is still", () => {
     const m = motes[5];
-    expect(moteAt(m, 0, 0, 2)).not.toEqual(moteAt(m, 0, 0, 0));
-  });
-
-  it("gathers into the bulb at the invitation", () => {
-    const m = motes[3];
-    expect(fromHeart(moteAt(m, .4, 1))).toBeLessThan(fromHeart(moteAt(m, .4)));
+    expect(moteAt(m, 0, 2)).not.toEqual(moteAt(m, 0, 0));
   });
 });

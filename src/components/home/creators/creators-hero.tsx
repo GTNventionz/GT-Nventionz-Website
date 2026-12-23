@@ -1,14 +1,15 @@
 "use client";
 
 import { Pause, Play, RotateCcw } from "lucide-react";
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { LoadingMark } from "./loading-mark";
 import { rememberIntro } from "@/lib/intro";
 import { startColumn } from "./column";
-import { startHover } from "./hover";
-import { followScroll, restAt, STORY } from "./follow-scroll";
+import { hoverAt, startHover } from "./hover";
 import { artwork, INTRO_PACE, startStudio } from "./studio";
 import { writeQuestion } from "./write-question";
+import type { startPortal } from "../portal/portal";
+import { BEATS, END } from "../portal/timeline";
 import styles from "./creators.module.css";
 
 // Fixed points in the same 1254-unit space as the painting. Cluster them
@@ -33,12 +34,12 @@ function makeLights() {
 }
 const lights = makeLights();
 
-function Atmosphere({ aura }: { aura: RefObject<SVGSVGElement | null> }) {
+function Atmosphere() {
   const glow = useId();
   const outside = useId();
   return (
     <div aria-hidden="true" className={styles.atmosphere}>
-      <svg ref={aura} className={styles.aura} viewBox="-1254 -314 3762 1881">
+      <svg className={styles.aura} viewBox="-1254 -314 3762 1881">
         <defs>
           <radialGradient id={glow}>
             <stop stopColor="#fffad5" />
@@ -59,13 +60,10 @@ function Atmosphere({ aura }: { aura: RefObject<SVGSVGElement | null> }) {
           <g className={styles.origin} fill={`url(#${glow})`}>
             {lights.map((layer, depth) => (
               <g className={styles.layer} key={depth} style={{animationDelay: `${75 + depth * 85}ms`}}>
-                {/* Scroll moves this inner group, so it never fights the CSS animations. */}
-                <g data-drift="">
-                  {layer.map(({ x, y, radius, opacity, delay }, i) => (
-                    <circle key={i} cx={x} cy={y} r={radius} fillOpacity={opacity}
-                      style={{animationDelay: `${delay}s`}} />
-                  ))}
-                </g>
+                {layer.map(({ x, y, radius, opacity, delay }, i) => (
+                  <circle key={i} cx={x} cy={y} r={radius} fillOpacity={opacity}
+                    style={{animationDelay: `${delay}s`}} />
+                ))}
               </g>
             ))}
           </g>
@@ -75,19 +73,21 @@ function Atmosphere({ aura }: { aura: RefObject<SVGSVGElement | null> }) {
   );
 }
 
-export type Beat = { id: string; content: ReactNode };
+export type Beat = { id: string; side?: "left" | "right"; content: ReactNode };
 
-// The homepage story: the bulb stays pinned on the left while scrolling moves
-// the beats on the right, one at a time. The first beat holds the question.
+// The homepage story. It opens on the floating bulb and the question; scrolling
+// takes you through the glass into the world inside it, and the beats arrive
+// one at a time in the places they belong to.
 // The intro plays on a first visit only; `introSeen` opens straight on the
 // finished page, and Replay still plays it in full.
 export function CreatorsHero({ beats, introSeen = false }: { beats: Beat[]; introSeen?: boolean }) {
   const hero = useRef<HTMLElement>(null);
   const track = useRef<HTMLDivElement>(null);
   const area = useRef<HTMLDivElement>(null);
+  const shade = useRef<HTMLDivElement>(null);
+  const world = useRef<HTMLCanvasElement>(null);
   const stream = useRef<HTMLCanvasElement>(null);
   const lights = useRef<ReturnType<typeof startColumn> | null>(null);
-  const aura = useRef<SVGSVGElement>(null);
   const pausedNow = useRef(false);
   const canvas = useRef<HTMLCanvasElement>(null);
   const ink = useRef<SVGSVGElement>(null);
@@ -148,20 +148,28 @@ export function CreatorsHero({ beats, introSeen = false }: { beats: Beat[]; intr
   // Once the intro has played, or been skipped, don't show it again here.
   useEffect(() => { if (phase !== "opening") rememberIntro(); }, [phase]);
   useEffect(() => {
-    const section = hero.current, rail = track.current, svg = aura.current, text = area.current;
-    if (!section || !rail || !svg || !text || typeof ResizeObserver !== "function") return;
-    const layers = Array.from(svg.querySelectorAll<SVGGElement>("[data-drift]"));
+    const section = hero.current, rail = track.current, text = area.current, view = world.current, painting = canvas.current, dim = shade.current;
+    const float = section?.querySelector<HTMLElement>("[data-float]"), glass = section?.querySelector<HTMLElement>("[data-glass]");
+    if (!section || !rail || !text || !view || !painting || !dim || !float || !glass || typeof ResizeObserver !== "function") return;
     const panels = Array.from(text.querySelectorAll<HTMLElement>("[data-beat]"));
     const still = matchMedia("(prefers-reduced-motion: reduce)");
     const column = stream.current
       // The first beat's box is the text block (the area spans the whole stage).
-      ? startColumn(stream.current, () => !pausedNow.current && !still.matches, panels[0])
+      ? startColumn(stream.current, () => !pausedNow.current && !still.matches && section.dataset.portal === undefined, panels[0])
       : undefined;
     lights.current = column ?? null;
-    const stop = followScroll(section, rail, text, panels, svg, layers, () => pausedNow.current, column);
-    const float = section.querySelector<HTMLElement>("[data-float]");
-    const stopHover = float ? startHover(section, float, section.querySelector<HTMLElement>("[data-pool]")) : () => {};
-    return () => { stop(); stopHover(); column?.dispose(); lights.current = null; };
+    let hover = hoverAt(0, 0, 0), portal: ReturnType<typeof startPortal> | undefined, left = false, shown = true;
+    const stopHover = startHover(section, float, section.querySelector<HTMLElement>("[data-pool]"), h => { hover = h; });
+    void import("../portal/portal").then(({ startPortal }) => {
+      if (left) return;
+      portal = startPortal({
+        hero: section, track: rail, canvas: view, painting, glass, float, shade: dim, beats: panels,
+        motes: () => column?.time() ?? 0, hover: () => hover, paused: () => pausedNow.current,
+        // Nobody sees the painting once you are inside, so it can rest.
+        atWork: drawing => { if (drawing !== shown) { shown = drawing; player.current?.pause(!drawing || pausedNow.current); } },
+      });
+    }, () => { section.dataset.flat = ""; });
+    return () => { left = true; portal?.dispose(); stopHover(); column?.dispose(); lights.current = null; };
   }, []);
 
   function replay() {
@@ -187,15 +195,15 @@ export function CreatorsHero({ beats, introSeen = false }: { beats: Beat[]; intr
       data-returning={returning || undefined}
     >
       <div className={styles.inner}>
+        {/* The bulb as you walk up to it, and the world inside. */}
+        <canvas ref={world} className={styles.world} aria-hidden="true" />
         <div className={styles.stage}>
           {/* Everything that hovers moves together, so no seam opens between them. */}
           <div className={styles.float} data-float="">
           <div className={styles.glass} data-glass="" role="img"
             aria-label="Inside a glowing light bulb, people sketch, build and try a new app together.">
-            <Atmosphere aura={aura} />
+            <Atmosphere />
             <canvas ref={canvas} width="1254" height="1254" aria-hidden="true" />
-            {/* Warm light the story raises as the visitor chooses, then swells once. */}
-            <div className={styles.flare} data-flare="" aria-hidden="true" />
             <div className={styles.mark}><LoadingMark level={level} /></div>
             {/* A returning visitor sees the artwork itself while the canvas wakes. */}
             {returning ? <div className={`${styles.poster} ${styles.still}`} style={{backgroundImage:`url(${artwork})`}} aria-hidden="true" /> : null}
@@ -207,9 +215,10 @@ export function CreatorsHero({ beats, introSeen = false }: { beats: Beat[]; intr
           {/* The pool of light under the bulb stays on the ground as it hovers. */}
           <div className={styles.pool} data-pool="" aria-hidden="true" />
         </div>
+        <div ref={shade} className={styles.shade} aria-hidden="true" />
         <div ref={area} className={styles.content}>
-          {beats.map(({ id, content }, i) => (
-            <div key={id} className={styles.beat} data-beat={i} onFocus={i === 0 ? skip : undefined}>
+          {beats.map(({ id, side = "left", content }, i) => (
+            <div key={id} className={styles.beat} data-beat={i} data-side={side} onFocus={i === 0 ? skip : undefined}>
               {content}
             </div>
           ))}
@@ -244,9 +253,9 @@ export function CreatorsHero({ beats, introSeen = false }: { beats: Beat[]; intr
       </div>
       {/* Page links land on each beat at rest; the track is the scroll length. */}
       {beats.map(({ id }, i) => (
-        <span key={id} id={id} className={styles.anchor} style={{ "--at": restAt(i) } as CSSProperties} />
+        <span key={id} id={id} className={styles.anchor} style={{ "--at": BEATS[i].at, "--n": i } as CSSProperties} />
       ))}
-      <div ref={track} className={styles.track} style={{ "--story": STORY } as CSSProperties} aria-hidden="true" />
+      <div ref={track} className={styles.track} style={{ "--story": END, "--stops": beats.length - 1 } as CSSProperties} aria-hidden="true" />
     </section>
   );
 }

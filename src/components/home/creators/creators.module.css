@@ -109,15 +109,6 @@
   /* Let the highlight at the crown fade out before it reaches the canvas edge. */
   mask-image: linear-gradient(transparent, black 1.8%, black 97.8%, transparent);
 }
-.flare {
-  position: absolute;
-  inset: -22%;
-  pointer-events: none;
-  opacity: 0;
-  mix-blend-mode: screen;
-  will-change: opacity;
-  background: radial-gradient(closest-side at 50% 42%, #ffd88a70 0%, #ffbb5458 34%, #ff9a2a33 62%, #ff8c1712 82%, transparent 100%);
-}
 .mark {
   position: absolute;
   /* Extend the mask past the SVG so it doesn't crop the soft amber light. */
@@ -216,29 +207,53 @@
   100% { opacity: .8; }
 }
 
-/* The beats share the right-hand column. Script places each one by the
-   scroll position; the soft mask lets them arrive and leave at the edges. */
+/* The world fills the window, under the header and to both edges, however wide
+   the page's own column is. */
+.world, .shade {
+  position: absolute;
+  top: calc(0px - var(--nav));
+  left: 50%;
+  width: 100cqw;
+  height: 100svh;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.world { display: block; visibility: hidden; transition: opacity .22s; }
+.hero[data-portal] .world { visibility: visible; }
+.hero[data-portal] .stage { visibility: hidden; }
+/* Phones only: the picture dims just above the words, wherever they start. */
+.shade {
+  opacity: 0;
+  background: linear-gradient(transparent calc(var(--top, 60svh) - 20svh), rgba(14, 7, 2, .84) calc(var(--top, 60svh) - 1.5svh), rgba(14, 7, 2, .95) 92%);
+}
+/* A long jump dips to dark instead of playing the journey at speed. */
+.hero[data-veil] .world, .hero[data-veil] .content { opacity: 0; }
+.hero:not([data-veil]) .world { transition-duration: .42s; }
+
+/* Each beat has its own place; its lines lift in and out with the scroll. */
 .content {
-  grid-column: 1;
+  grid-column: 1 / -1;
   grid-row: 1;
   align-self: stretch;
   position: relative;
   min-width: 0;
-  overflow: hidden;
-  mask-image: linear-gradient(transparent, black 11%, black 89%, transparent);
+  pointer-events: none;
+  transition: opacity .22s;
 }
 .beat {
   position: absolute;
   top: 50%;
   /* The header's side padding at this width (see site-header: px-5, md:px-8). */
   left: 1.25rem;
-  right: 0;
+  width: 46%;
   transform: translateY(-50%);
-  will-change: transform;
+  pointer-events: auto;
 }
+.beat[data-side="right"] { left: auto; right: 1.25rem; width: 38%; }
+.beat h1:focus, .beat h2:focus { outline: none; }
 /* Before the script has placed them, show only the first beat. */
-.hero:not([data-story]) .beat + .beat { visibility: hidden; }
-@media (min-width: 768px) { .beat { left: 2rem; } }
+.hero:not([data-story], [data-flat]) .beat + .beat { visibility: hidden; }
+@media (min-width: 768px) { .beat { left: 2rem; } .beat[data-side="right"] { right: 2rem; } }
 /* Laptops and up: the story starts on the logo's left edge, and the bulb sits
    a set gap beyond the headline (196px at 1280, growing to 230px at 1920).
    The header centres a 1440px row with a twelfth of the page as padding. */
@@ -249,11 +264,16 @@
     --copy-width: calc(var(--headline) * 3.75 + 1rem); /* its widest line is 3.744em */
     --gap: clamp(196px, 196px + (100cqw - 1280px) * .053, 230px);
   }
-  .content { grid-column: 1 / -1; }
   .beat {
     left: calc(var(--copy-left) - (100cqw - min(100cqw, 1600px)) / 2);
     right: auto;
     width: var(--copy-width);
+  }
+  /* On the wall beside the terrace, clear of the people. */
+  .beat[data-side="right"] {
+    left: auto;
+    right: clamp(76px, 6cqw, 140px);
+    width: min(29cqw, 440px);
   }
   /* The glass's visible edge is .357 of the bulb's box from its centre. */
   .stage { --travel: calc(50cqw - var(--copy-left) - var(--headline) * 3.75 - var(--gap) - var(--size) * .357); }
@@ -264,13 +284,13 @@
   /* Sized so "You can build" fits the headline's width on one line. */
   .beat .nextHeading { font-size: clamp(2.4rem, min(4.3vw, 8vh), 5.2rem); max-width: none; }
 }
-.choices { display: grid; gap: clamp(28px, 5vh, 56px); margin: 0; padding: 0; list-style: none; }
-.choiceTitle {
-  margin: 10px 0 18px;
-  max-width: 17em;
-  font: 700 clamp(1.5rem, min(2.3vw, 4.2vh), 2.4rem)/1.15 var(--font-display), sans-serif;
-  letter-spacing: -.02em;
+.pathHeading {
+  margin: clamp(14px,2.4vh,26px) 0;
+  font: 700 clamp(2rem,min(3.5vw,6.8vh),3.7rem)/1.04 var(--font-display), sans-serif;
+  letter-spacing: -.028em;
+  text-wrap: balance;
 }
+.beat[data-side="right"] .pathHeading { font-size: clamp(1.9rem,min(2.9vw,6vh),3.1rem); }
 .choiceLink { gap: 6px; }
 .nextHeading {
   margin: clamp(16px,2.7vh,32px) 0;
@@ -279,8 +299,9 @@
   max-width: 11ch;
 }
 .nextBody {
-  max-width: 26em;
-  color: #c1c1c1;
+  max-width: 25em;
+  color: #ebe7df;
+  text-wrap: balance;
   font-size: clamp(1rem,1.35vw,1.45rem);
   line-height: 1.45;
   letter-spacing: -.018em;
@@ -324,7 +345,7 @@
 }
 .primary { background: #ffd21a; color: #0a0a0a; }
 .primary:hover { background: #ffe368; }
-.secondary { border: 1px solid #e8e8e8; }
+.secondary { border: 1px solid #e8e8e8; background: rgba(10, 6, 2, .35); }
 .secondary:hover { color: #0a0a0a; background: white; }
 .controls, .skip { position: absolute; color: #bfbfbf; }
 .skip {
@@ -338,6 +359,9 @@
 }
 .controls { display: flex; bottom: 1rem; right: 5%; animation: arrive .45s .85s both; }
 .controls button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; }
+/* Over the bright world they need their own dark ground. */
+.hero[data-portal] .controls { gap: 8px; }
+.hero[data-portal] .controls button { color: #fff; background: rgba(14, 7, 2, .66); }
 .controls button:hover, .skip:hover { color: #ffd21a; }
 .controls button:focus-visible, .skip:focus-visible { outline: 2px solid #ffd21a; }
 
@@ -369,9 +393,10 @@
   .aura { --light-edge: 88%; --spread: 100%; }
   .hero:not([data-creators-intro]) .atmosphere::before { mask-image: none; }
   .content { grid-column: 1; grid-row: 2; align-self: stretch; text-align: center; }
-  .beat { left: 5vw; right: 5vw; }
-  .choiceTitle { margin-inline: auto; font-size: clamp(1.2rem, 5vw, 1.6rem); }
-  .choices { gap: 2.6vh; }
+  .beat, .beat[data-side="right"] { left: 5vw; right: 5vw; width: auto; }
+  /* In the world the words sit at the foot of the screen, under the people. */
+  .beat + .beat { top: auto; bottom: max(3.4svh, env(safe-area-inset-bottom)); transform: none; }
+  .beat .pathHeading, .beat[data-side="right"] .pathHeading { font-size: clamp(1.65rem,min(7.6vw,4.5svh),3rem); margin: 1.3svh auto; }
   .nextHeading { font-size: clamp(2rem,min(10vw,5.6svh),4.4rem); margin: 1.65vh auto; }
   .nextBody { font-size: clamp(.92rem,3.45vw,1.25rem); margin: auto; }
   .headline { font-size: clamp(2.2rem,min(12vw,6.6svh),5rem); margin-block: 1.65vh; }
@@ -379,6 +404,9 @@
   .actions { justify-content: center; gap: 10px; margin-top: 2.45vh; }
   .action { min-height: 45px; font-size: clamp(.82rem, 3.45vw, 1rem); padding: 11px 1.2em; }
   .controls { left: auto; right: 2%; top: 0; bottom: auto; flex-direction: column; }
+  /* A smaller disc on a full-size target, so it covers less of the picture. */
+  .hero[data-portal] .controls { gap: 0; }
+  .hero[data-portal] .controls button { background: radial-gradient(circle, rgba(14, 7, 2, .6) 16.5px, transparent 17.5px); }
   .eyebrow { font-size: clamp(.64rem, 2.5vw, .84rem); }
 }
 @media (max-width: 359px) {
@@ -397,9 +425,10 @@
   .hero { --size: min(50vw, calc(99svh - var(--nav))); }
   .inner { grid-template-columns: 49% 51%; grid-template-rows: auto; align-content:center; }
   .stage { position: absolute; height: auto; --travel: -24cqw; }
-  .content { grid-column: 1; grid-row: 1; align-self: stretch; text-align: left; }
-  .beat { left: 3vw; right: 0; }
-  .choiceTitle { font-size: min(3vw, 5.5svh); margin: 4px 0 8px; }
+  .content { grid-column: 1 / -1; grid-row: 1; align-self: stretch; text-align: left; }
+  .beat, .beat + .beat { left: 3vw; right: auto; width: 46%; top: 50%; bottom: auto; transform: translateY(-50%); }
+  .beat[data-side="right"] { left: auto; right: 6vw; width: 34%; }
+  .beat .pathHeading, .beat[data-side="right"] .pathHeading { font-size: min(3.6vw, 7.6svh); margin: 1.4vh 0; }
   .nextHeading { font-size: min(6vw,9svh); margin: 2vh 0; }
   .nextBody { font-size: .9rem; margin: 0; }
   .headline { font-size: min(7vw,10svh); margin-block: 2vh; }
@@ -451,14 +480,38 @@
 }
 @media (scripting: none) {
   .mark, .glass canvas, .skip { display: none; }
-  /* Without script, the beats simply stack and the page scrolls past them. */
-  .track { display: none; }
-  .inner { position: relative; height: auto; }
-  .content { mask-image: none; overflow: visible; padding-block: 8vh; }
-  .beat, .hero:not([data-story]) .beat + .beat { position: static; transform: none; visibility: visible; margin-bottom: 12vh; }
+}
+/* Without script, or where the world cannot be drawn, the same story simply
+   stacks: each beat in its own painted place, and the page scrolls past them. */
+.hero[data-flat] .track, .hero[data-flat] .world, .hero[data-flat] .shade { display: none; }
+.hero[data-flat] .inner { position: relative; height: auto; width: 100%; }
+.hero[data-flat] .stage { position: absolute; height: calc(100svh - var(--nav)); }
+.hero[data-flat] .content { grid-column: 1 / -1; }
+.hero[data-flat] .beat, .hero[data-flat] .beat + .beat { position: relative; inset: auto; width: auto; transform: none; visibility: visible; min-height: calc(100svh - var(--nav)); padding: 12vh 6vw; display: flex; align-items: center; }
+.hero[data-flat] .beat > * { max-width: min(34rem, 100%); }
+.hero[data-flat] .beat + .beat { background: linear-gradient(90deg, rgba(14, 7, 2, .92), rgba(14, 7, 2, .8) 50%, rgba(14, 7, 2, .3)), var(--place) center / cover; }
+.hero[data-flat] .beat[data-beat="1"], .hero[data-flat] .beat[data-beat="2"] { --place: url(/world/plaza.webp); }
+.hero[data-flat] .beat[data-beat="3"] { --place: url(/world/terrace.webp); }
+.hero[data-flat] .beat[data-beat="4"] { --place: url(/world/shops.webp); }
+.hero[data-flat] .beat[data-beat="5"] { --place: url(/world/summit.webp); }
+@media (scripting: none) {
+  .hero .track, .hero .world, .hero .shade { display: none; }
+  .hero .inner { position: relative; height: auto; width: 100%; }
+  .hero .stage { position: absolute; height: calc(100svh - var(--nav)); }
+  .hero .content { grid-column: 1 / -1; }
+  .hero .beat, .hero .beat + .beat { position: relative; inset: auto; width: auto; transform: none; visibility: visible; min-height: calc(100svh - var(--nav)); padding: 12vh 6vw; display: flex; align-items: center; }
+  .hero .beat > * { max-width: min(34rem, 100%); }
+  .hero .beat + .beat { background: linear-gradient(90deg, rgba(14, 7, 2, .92), rgba(14, 7, 2, .8) 50%, rgba(14, 7, 2, .3)), var(--place) center / cover; }
+  .hero .beat[data-beat="1"], .hero .beat[data-beat="2"] { --place: url(/world/plaza.webp); }
+  .hero .beat[data-beat="3"] { --place: url(/world/terrace.webp); }
+  .hero .beat[data-beat="4"] { --place: url(/world/shops.webp); }
+  .hero .beat[data-beat="5"] { --place: url(/world/summit.webp); }
 }
 @media (prefers-reduced-motion: reduce) {
   .controls, .skip { display: none; }
+  /* One screen per stop: there is nothing in between to scroll through. */
+  .track { height: calc(var(--stops) * 100svh); }
+  .anchor { top: calc(var(--n) * 100svh); }
   .hero .atmosphere { opacity: .8; }
 }
 

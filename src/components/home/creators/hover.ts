@@ -23,7 +23,8 @@ export function hoverAt(shape: number, amount: number, lift: number) {
   };
 }
 
-export function startHover(hero: HTMLElement, float: HTMLElement, pool: HTMLElement | null) {
+// tell: hears where the bulb is, for whoever else draws it.
+export function startHover(hero: HTMLElement, float: HTMLElement, pool: HTMLElement | null, tell?: (h: ReturnType<typeof hoverAt>) => void) {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const stacked = matchMedia("(max-width: 740px), (max-aspect-ratio: 10/11)");
   let frame = 0, last = 0, phase = 0, amount = 0, holdUntil = 0, intro = hero.hasAttribute("data-creators-intro");
@@ -44,6 +45,7 @@ export function startHover(hero: HTMLElement, float: HTMLElement, pool: HTMLElem
     phase = (phase + dt / PERIOD) % 1;
     const lift = stacked.matches ? 6 : -Math.min(12, innerHeight * .012);
     const h = hoverAt((1 - Math.cos(phase * Math.PI * 2)) / 2, amount, lift);
+    tell?.(h);
     float.style.transform = `translate3d(0, ${h.y.toFixed(2)}px, 0) rotate(${h.tilt.toFixed(3)}deg)`;
     if (pool) {
       pool.style.scale = `${h.poolX.toFixed(4)} ${h.poolY.toFixed(4)}`;
@@ -55,6 +57,7 @@ export function startHover(hero: HTMLElement, float: HTMLElement, pool: HTMLElem
   function wake() {
     if (reduced.matches) {
       cancelAnimationFrame(frame); frame = 0;
+      tell?.(hoverAt(0, 0, 0));
       float.style.transform = "";
       if (pool) { pool.style.scale = ""; pool.style.opacity = ""; }
       return;

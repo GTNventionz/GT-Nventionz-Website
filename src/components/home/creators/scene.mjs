@@ -385,7 +385,8 @@ function createRig(art) {
 }
 
 // Coordinates are foot contacts on the lit front edge of each tread, in master pixels.
-function createStairs({art,backdrop}){
+// `detail` draws them finer, for the full-size world.
+export function createStairs({art,backdrop},detail=1){
   const pi=Math.PI, clamp=x=>Math.max(0,Math.min(1,x))
   const ease=x=>{x=clamp(x);return x*x*(3-2*x)}
   const mix=(a,b,f)=>a+(b-a)*f
@@ -444,7 +445,7 @@ function createStairs({art,backdrop}){
       c.drawImage(canvas,x,y,w,h)
     }
   }
-  const middle=plane(480,324,268,220,1.5),distant=plane(790,270,144,122,1)
+  const middle=plane(480,324,268,220,1.5*detail),distant=plane(790,270,144,122,detail)
   // Sample the original filament, including the amber penumbra, over the moving sleeves.
   const path=new Path2D('M526 553 C621 536 728 526 724 489 C721 459 629 461 634 430 C638 394 799 387 801 358')
   const ribbon=document.createElement('canvas')

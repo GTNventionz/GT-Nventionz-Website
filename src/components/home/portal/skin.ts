@@ -1,0 +1,87 @@
+// Bends a painted figure. Each figure is a grid of points over its picture, and
+// each moving part (a head, a forearm) turns, slides or swells the points in
+// its soft area. The motion fades to nothing at the area's edge, so nothing is
+// cut and no gap opens. Parts are applied in order: a later part rides on the earlier ones.
+
+export type Point = [x: number, y: number];
+export type Part = {
+  pivot: Point; // in the picture's own pixels
+  area: Point[]; // the outline where the motion begins
+  soft: number; // how far inside it the motion is full, px
+};
+export type Pose = { turn?: number; x?: number; y?: number; sx?: number; sy?: number };
+
+// Distance from a point to an outline: negative inside.
+export function distance(x: number, y: number, outline: Point[]) {
+  let best = Infinity, inside = false;
+  for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
+    const [ax, ay] = outline[j], [bx, by] = outline[i];
+    const ex = bx - ax, ey = by - ay;
+    const t = Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey || 1)));
+    best = Math.min(best, (x - ax - ex * t) ** 2 + (y - ay - ey * t) ** 2);
+    if ((by > y) !== (ay > y) && x < (ax - bx) * (y - by) / (ay - by) + bx) inside = !inside;
+  }
+  return Math.sqrt(best) * (inside ? -1 : 1);
+}
+
+export function weight(x: number, y: number, part: Part) {
+  const t = Math.max(0, Math.min(1, -distance(x, y, part.area) / part.soft));
+  return t * t * (3 - 2 * t);
+}
+
+type Pull = { index: Uint16Array; amount: Float32Array };
+
+// `points` is x, y, x, y... in picture pixels.
+export function bindSkin(points: Float32Array, parts: Part[]) {
+  const pulls: Pull[] = parts.map(part => {
+    const index: number[] = [], amount: number[] = [];
+    for (let i = 0; i < points.length / 2; i++) {
+      const w = weight(points[i * 2], points[i * 2 + 1], part);
+      if (w > .001) { index.push(i); amount.push(w); }
+    }
+    return { index: Uint16Array.from(index), amount: Float32Array.from(amount) };
+  });
+  // How strongly each earlier part carries a later part's pivot.
+  const carried = parts.map((part, i) => parts.slice(0, i).map(other => weight(...part.pivot, other)));
+
+  return function bend(out: Float32Array, poses: Pose[]) {
+    out.set(points);
+    const pivots = parts.map(part => [...part.pivot] as Point);
+    parts.forEach((_, i) => {
+      const { turn = 0, x = 0, y = 0, sx = 1, sy = 1 } = poses[i] ?? {};
+      if (!turn && !x && !y && sx === 1 && sy === 1) return;
+      const angle = turn * Math.PI / 180, cos = Math.cos(angle), sin = Math.sin(angle);
+      const [px, py] = pivots[i];
+      const move = (vx: number, vy: number, w: number): Point => {
+        const dx = (vx - px) * sx, dy = (vy - py) * sy;
+        return [vx + (px + x + dx * cos - dy * sin - vx) * w, vy + (py + y + dx * sin + dy * cos - vy) * w];
+      };
+      const { index, amount } = pulls[i];
+      for (let k = 0; k < index.length; k++) {
+        const v = index[k] * 2;
+        [out[v], out[v + 1]] = move(out[v], out[v + 1], amount[k]);
+      }
+      for (let j = i + 1; j < parts.length; j++) {
+        const w = carried[j][i];
+        if (w) pivots[j] = move(...pivots[j], w);
+      }
+    });
+    return out;
+  };
+}
+
+// An even grid over a rectangle of the picture, with its triangles.
+export function grid(x: number, y: number, w: number, h: number, cols: number, rows: number) {
+  const points = new Float32Array((cols + 1) * (rows + 1) * 2);
+  const triangles = new Uint16Array(cols * rows * 6);
+  for (let r = 0, i = 0; r <= rows; r++) for (let c = 0; c <= cols; c++) {
+    points[i++] = x + w * c / cols;
+    points[i++] = y + h * r / rows;
+  }
+  for (let r = 0, i = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const a = r * (cols + 1) + c, b = a + cols + 1;
+    triangles.set([a, a + 1, b, b, a + 1, b + 1], i);
+    i += 6;
+  }
+  return { points, triangles };
+}

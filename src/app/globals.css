@@ -132,6 +132,28 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+/* Inside the homepage's world the header is light on the picture, in both themes. */
+header[data-over-world] {
+  --header-background: transparent;
+  --foreground: #ffffff;
+  --muted: #ffffff;
+  --border: rgba(255, 255, 255, 0.3);
+  color: #ffffff;
+}
+header::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -72px;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.4s;
+  background: linear-gradient(rgba(14, 7, 2, 0.86), rgba(14, 7, 2, 0.72) 30%, rgba(14, 7, 2, 0.44) 54%, rgba(14, 7, 2, 0.16) 78%, transparent);
+}
+header[data-over-world]::before {
+  opacity: 1;
+}
+
 /* Preserve the header's layout while the Home mark lights up underneath. */
 @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
   body:has([data-creators-intro]) header {

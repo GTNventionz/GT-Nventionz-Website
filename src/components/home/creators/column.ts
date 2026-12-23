@@ -1,4 +1,5 @@
-// The loose lights around the bulb come out from behind the bulb itself. Each
+// The loose lights around the bulb come out from behind the bulb itself. This
+// draws them during the opening; the portal then draws the same ones. Each
 // mote starts somewhere behind the glass and travels outward in its own
 // direction, mostly upward, so together they fill the space all around the
 // bulb. At rest they only float where they are (a slow loop and a twinkle);
@@ -25,8 +26,6 @@ export type Mote = {
 
 // The canvas reaches this far beyond the bulb's box, in glass units.
 export const REACH = { left: .45, right: .45, top: .45, bottom: 0 };
-// The bulb's warm centre, where the light gathers back into.
-const HEART = { x: .5, y: .45 };
 // The bulb's outline in the painting's 1254-unit space (as the opening's lights use).
 // The outline runs a few px outside the painted rim. The first pass sits just
 // inside it and clears fully; the wider passes clear less, for a soft edge.
@@ -64,22 +63,18 @@ const clamp = (n: number) => Math.min(1, Math.max(0, n));
 const smooth = (n: number) => { const t = clamp(n); return t * t * (3 - 2 * t); };
 const TAU = Math.PI * 2;
 
-// s: screens scrolled; time: seconds of floating; pull: gather into the bulb.
-export function moteAt(m: Mote, s: number, pull = 0, time = 0) {
+// s: screens scrolled; time: seconds of floating.
+export function moteAt(m: Mote, s: number, time = 0) {
   // Only the scroll moves a mote along its path; time just lets it float.
   const t = ((m.phase + s * m.rate) % 1 + 1) % 1;
   const along = m.reach * t;
-  let x = m.ox + m.dx * along +
+  const x = m.ox + m.dx * along +
     .014 * Math.sin((t * 2.5 + m.sway) * TAU) +
     m.drift * Math.sin(time * TAU / (7 + m.sway * 5) + m.sway * 6);
-  let y = m.oy + m.dy * along - .08 * t +
+  const y = m.oy + m.dy * along - .08 * t +
     m.drift * .8 * Math.cos(time * TAU / (9 + m.sway * 4) + m.sway * 4);
   const twinkle = .86 + .14 * Math.sin(time * TAU / (3 + m.sway * 5) + m.sway * 9);
-  let alpha = m.glow * twinkle * smooth(t / .12) * (1 - smooth((t - .7) / .3));
-  // The invitation gathers the cloud back into the bulb.
-  x += (HEART.x - x) * pull * .9;
-  y += (HEART.y - y) * pull * .9;
-  alpha *= 1 - .6 * pull;
+  const alpha = m.glow * twinkle * smooth(t / .12) * (1 - smooth((t - .7) / .3));
   return { x, y, alpha };
 }
 
@@ -107,24 +102,22 @@ export function startColumn(canvas: HTMLCanvasElement, moving: () => boolean, co
   let width = 0, height = 0, scale = 1, frame = 0, seen = true;
   // The copy's edge and the fade before it, in canvas px; -1 when the copy sits below.
   let edge = -1, fade = 1;
-  let state = { s: 0, pull: 0, light: 1 }, time = 0, last = 0;
+  let time = 0, last = 0;
 
   function draw() {
     if (!context || !width) return;
     context.setTransform(1, 0, 0, 1, 0, 0);
     context.clearRect(0, 0, width, height);
     context.globalCompositeOperation = "lighter";
-    const dim = Math.min(1.2, state.light);
     for (const m of motes) {
-      const { x, y, alpha } = moteAt(m, state.s, state.pull, time);
-      const a = alpha * dim;
-      if (a < .01) continue;
+      const { x, y, alpha } = moteAt(m, 0, time);
+      if (alpha < .01) continue;
       const r = m.size * scale * 3;
       const px = (x + REACH.left) / spanX * width, py = (y + REACH.top) / spanY * height;
       // Keep the whole glow, not just its centre, clear of the words.
       const clear = edge < 0 ? 1 : clamp((px - r - edge) / fade);
       if (clear <= 0) continue;
-      context.globalAlpha = Math.min(1, a * clear);
+      context.globalAlpha = Math.min(1, alpha * clear);
       context.drawImage(sprite, px - r, py - r, r * 2, r * 2);
     }
     // Hide whatever is in front of the glass, so the light comes from behind it.
@@ -172,9 +165,8 @@ export function startColumn(canvas: HTMLCanvasElement, moving: () => boolean, co
   visible.observe(canvas);
   document.addEventListener("visibilitychange", wake);
   return {
-    // The scroll and the story's moments set where the cloud is.
-    draw(s: number, pull: number, light: number) { state = { s, pull, light }; wake(); },
     wake,
+    time: () => time,
     dispose() {
       cancelAnimationFrame(frame);
       resize.disconnect();
