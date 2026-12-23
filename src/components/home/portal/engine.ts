@@ -10,7 +10,7 @@ import { fromArt, GLASS_EDGE, PHONE, PHONE_WIDTH, SCENES, SKETCH, WIDE, type Ful
 import { drawScreens } from "./screens";
 import { SHADERS } from "./shaders";
 import { bindSkin, distance, grid, type Point, type Pose } from "./skin";
-import { COLUMN, END, GLASS, SCREEN, SUNRISE, clamp, mix, ramp, smooth } from "./timeline";
+import { COLUMN, END, GLASS, HANDOVER, SCREEN, SUNRISE, clamp, mix, ramp, smooth } from "./timeline";
 
 const ASSETS = "/world/";
 const ART = 1254; // the bulb painting's own size
@@ -227,7 +227,7 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
       // Buildings bend if a painting is pushed too far, so the place itself holds back.
       const cam = camera(drift, 56), dolly = clamp(move.walk * .62, -.08, .1), c = [(view.c[0] + shift[0]) * dpr, (view.c[1] + shift[1]) * dpr];
       const box = narrow ? [scene.phone.crop, -WIDE[1] / 2, PHONE_WIDTH, WIDE[1]] : [-WIDE[0] / 2, -WIDE[1] / 2, WIDE[0], WIDE[1]], lively = i === 0 && !now.still;
-      if (i === 0 && climb && !now.still) { climb(t); g!.fill(walkers, stairs); }
+      if (i === 0 && climb && !now.still && turn % 2 === 0) { climb(t); g!.fill(walkers, stairs); } // 30 a second is plenty at their size
       blend.off();
       sheet("scene", { res: res_, c, s, dolly, cam, f, tex: plate.texture, mask: picture(`${scene.name}-mask`), box, size: WIDE, sun: scene.sun, t: now.still ? 0 : t,
         lod: Math.max(0, Math.log2(plate.width / box[2] / s)), dusk: [now.dusk.amount * scene.dusk, now.dusk.side === "right" ? 1 : -1, now.dusk.edge, 0],
@@ -348,7 +348,7 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
     // The world stands far behind the glass, so it hardly grows at all. While
     // the painting hands over to it, it stays locked to the glass.
     const F = shot(0), w0 = s0 * 1.1005, r = F.s / w0, a = Z * r / (r - 1), far = r > 1.02 ? w0 / (1 - z / a) : mix(w0, F.s, go), m = r > 1.02 ? (far / w0 - 1) / (r - 1) : go;
-    const reveal = smooth(ramp(p, [.03, .17])), free = smooth(ramp(p, [.12, 1])), hold = [at[0] + (627 - PIN[0]) * s, at[1] + (517.5 - PIN[1]) * s];
+    const reveal = smooth(ramp(p, HANDOVER)), free = smooth(ramp(p, [.12, 1])), hold = [at[0] + (627 - PIN[0]) * s, at[1] + (517.5 - PIN[1]) * s];
     const to = (n: 0 | 1) => mix([bulb.x + bulb.size / 2, bulb.y + 517.5 * s0][n], F.c[n], n ? drop * .6 + m * .4 : aim * .6 + m * .4);
     const view: Shot = { s: mix(s * 1.1005, far, free), c: [mix(hold[0], to(0), free), mix(hold[1], to(1), free)] };
     const corners = [[0, 0], [width, 0], [0, height], [width, height], [width / 2, height], [0, height / 2], [width, height / 2]];
@@ -470,7 +470,7 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
     if (first && leave < 1) drawScene(1, { ...view, s: view.s * (1 + .7 * leave) }, { walk, show: "people", without: ["board"], people: { walk, shift: [width * .1 * leave, height * .85 * leave * leave] } });
   }
 
-  let glitter = 0, gone = false;
+  let glitter = 0, gone = false, turn = 0;
   function draw(frame: Frame) {
     now = frame;
     const ease = 1 - Math.exp(-frame.dt * 7), was = [pointer.x, pointer.y];
@@ -480,7 +480,10 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
     const look = 1 - Math.exp(-frame.dt * 3.6), aim = pointer.toNear ? [pointer.toX / width * 2 - 1, pointer.toY / height * 2 - 1] : [0, 0];
     if (!frame.still) { pointer.lookX += (aim[0] - pointer.lookX) * look; pointer.lookY += (aim[1] - pointer.lookY) * look; }
     glitter += (1 - glitter) * (1 - Math.exp(-frame.dt * 1.4));
-    if (frame.p < GLASS[1]) g!.fill(art, painting, { clear: false });
+    turn++;
+    // Past the hand-over only the painted rim still shows, and that never moves:
+    // a glance now and then is enough, for a page that opened part-way down.
+    if (frame.p <= HANDOVER[1] || (frame.p < GLASS[1] && turn % 30 === 0)) g!.fill(art, painting, { clear: false });
     gl.viewport(0, 0, canvas.width, canvas.height);
     if (frame.p < GLASS[1]) outside(frame.p);
     else world(frame.p);

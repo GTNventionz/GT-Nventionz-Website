@@ -3,7 +3,7 @@
 // a seam. The page keeps its native scroll throughout.
 import type { hoverAt } from "../creators/hover";
 import { createEngine, type Engine, type Frame } from "./engine";
-import { BEATS, clamp, COLUMN, END, FIRST_ON_PHONE, GLASS, lift, mix, nearestStop, presence, ramp, SCREEN, smooth, SUNRISE } from "./timeline";
+import { BEATS, clamp, COLUMN, END, FIRST_ON_PHONE, HANDOVER, lift, mix, nearestStop, presence, ramp, SCREEN, smooth, SUNRISE } from "./timeline";
 
 type Parts = {
   hero: HTMLElement;
@@ -120,7 +120,7 @@ export function startPortal(parts: Parts) {
       if (!key || key !== shown) engine.draw(next);
       shown = key;
       if (!halted) engine.pace(real);
-      parts.atWork(p < GLASS[1]);
+      parts.atWork(p <= HANDOVER[1]);
     }
     if (seen && !document.hidden && (!halted || Math.abs(to - p) > .0003 || !on || Math.abs(lampTo - lamp) > .01)) wake();
     else last = 0;

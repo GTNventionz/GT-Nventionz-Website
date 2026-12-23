@@ -2,6 +2,8 @@
 // depends on time or direction, so scrolling back plays every moment backwards.
 
 export const GLASS = [0, 2] as const; // the bulb grows and passes you
+// The bulb's own painting hands over to the world inside it within this much.
+export const HANDOVER = [.03, .17] as const;
 export const COLUMN = [4.3, 5.5] as const; // a near column carries you to the founders' terrace
 export const SCREEN = [6.5, 7.9] as const; // the sketch on the board becomes the app in their hands
 export const SUNRISE = [8.9, 10.4] as const; // you walk past them into the sun
