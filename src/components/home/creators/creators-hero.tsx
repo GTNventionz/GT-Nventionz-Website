@@ -153,7 +153,8 @@ export function CreatorsHero({ beats, introSeen = false }: { beats: Beat[]; intr
     const panels = Array.from(text.querySelectorAll<HTMLElement>("[data-beat]"));
     const still = matchMedia("(prefers-reduced-motion: reduce)");
     const column = stream.current
-      ? startColumn(stream.current, () => !pausedNow.current && !still.matches, text)
+      // The first beat's box is the text block (the area spans the whole stage).
+      ? startColumn(stream.current, () => !pausedNow.current && !still.matches, panels[0])
       : undefined;
     lights.current = column ?? null;
     const stop = followScroll(section, rail, text, panels, svg, layers, () => pausedNow.current, column);

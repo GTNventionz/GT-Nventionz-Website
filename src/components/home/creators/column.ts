@@ -81,7 +81,7 @@ export function moteAt(m: Mote, s: number, pull = 0, time = 0) {
 }
 
 // moving(): false when paused or with reduced motion, so the motes hold still.
-// copy: the text column beside the bulb; motes fade out before they reach it.
+// copy: the story's text block beside the bulb; motes fade out before they reach it.
 export function startColumn(canvas: HTMLCanvasElement, moving: () => boolean, copy?: HTMLElement) {
   const motes = makeMotes();
   const context = canvas.getContext("2d");
@@ -90,10 +90,11 @@ export function startColumn(canvas: HTMLCanvasElement, moving: () => boolean, co
   const paint = sprite.getContext("2d");
   if (paint) {
     const g = paint.createRadialGradient(32, 32, 0, 32, 32, 32);
-    g.addColorStop(0, "#fffbe8");
-    g.addColorStop(.14, "#ffe39a");
-    g.addColorStop(.38, "#ffb43c70");
-    g.addColorStop(1, "#ff8c1700");
+    // Pale, warm cream-gold: near white at the core, a soft pale halo.
+    g.addColorStop(0, "#fffdf6");
+    g.addColorStop(.14, "#fff3d2");
+    g.addColorStop(.38, "#ffe2a666");
+    g.addColorStop(1, "#ffd58a00");
     paint.fillStyle = g;
     paint.fillRect(0, 0, 64, 64);
   }
@@ -116,7 +117,8 @@ export function startColumn(canvas: HTMLCanvasElement, moving: () => boolean, co
       if (a < .01) continue;
       const r = m.size * scale * 3;
       const px = (x + REACH.left) / spanX * width, py = (y + REACH.top) / spanY * height;
-      const clear = edge < 0 ? 1 : clamp((px - edge) / fade);
+      // Keep the whole glow, not just its centre, clear of the words.
+      const clear = edge < 0 ? 1 : clamp((px - r - edge) / fade);
       if (clear <= 0) continue;
       context.globalAlpha = Math.min(1, a * clear);
       context.drawImage(sprite, px - r, py - r, r * 2, r * 2);
