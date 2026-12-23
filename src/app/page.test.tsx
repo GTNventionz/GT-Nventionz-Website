@@ -528,6 +528,28 @@ describe("HomePage", () => {
     }
   });
 
+  it("returns to the scene you left with Back, and starts a new visit at the top", () => {
+    const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    const visit = (key: string) => vi.stubGlobal("navigation", { currentEntry: { key } });
+    try {
+      visit("first");
+      const { unmount } = renderHomepage();
+      expect(scroll).not.toHaveBeenCalled();
+      vi.stubGlobal("scrollY", 5022);
+      unmount();
+      vi.stubGlobal("scrollY", 0);
+      visit("second");
+      renderHomepage().unmount();
+      expect(scroll).not.toHaveBeenCalled();
+      visit("first");
+      renderHomepage();
+      expect(scroll).toHaveBeenCalledWith({ top: 5022, behavior: "instant" });
+    } finally {
+      vi.unstubAllGlobals();
+      scroll.mockRestore();
+    }
+  });
+
   it("plays the opening on every load, however often it has been seen", async () => {
     for (let visit = 0; visit < 2; visit++) {
       const { unmount } = renderHomepage();

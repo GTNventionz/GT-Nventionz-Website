@@ -74,6 +74,10 @@ function Atmosphere() {
 
 export type Beat = { id: string; side?: "left" | "right"; content: ReactNode };
 
+// Where each visit to the homepage was left, so Back returns to that scene. The
+// browser's own memory can be applied too early, to the shorter page before it.
+const places = new Map<string, number>();
+
 // The homepage story. It opens on the floating bulb and the question; scrolling
 // takes you through the glass into the world inside it, and the beats arrive
 // one at a time in the places they belong to.
@@ -102,6 +106,14 @@ export function CreatorsHero({ beats }: { beats: Beat[] }) {
   const skip = useCallback(() => {
     player.current?.skip();
     setPhase("skipped");
+  }, []);
+
+  useLayoutEffect(() => {
+    const visit = (window as { navigation?: { currentEntry?: { key: string } } }).navigation?.currentEntry?.key;
+    if (!visit) return;
+    const left = places.get(visit);
+    if (left) window.scrollTo({ top: left, behavior: "instant" });
+    return () => { places.set(visit, window.scrollY); };
   }, []);
 
   useLayoutEffect(() => {
