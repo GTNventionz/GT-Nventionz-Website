@@ -14,6 +14,7 @@ import AboutPage, { metadata as aboutMetadata } from "./about/page";
 import AccessibilityPage, {
   metadata as accessibilityMetadata,
 } from "./accessibility/page";
+import ApplyPage, { metadata as applyMetadata } from "./apply/page";
 import ForBusinessesPage, {
   metadata as businessMetadata,
 } from "./for-businesses/page";
@@ -237,6 +238,28 @@ describe("server-rendered narrative routes", () => {
     expect(navigation.notFound).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    ["founder", /thanks for coming as a founder/i, audiences.founder.label],
+    ["business", /thanks for coming as a business partner/i, audiences.business.label],
+    ["agency", /use this page to begin a focused application/i, "I have an idea or a business need"],
+    [undefined, /use this page to begin a focused application/i, "I have an idea or a business need"],
+    [["founder", "business"], /use this page to begin a focused application/i, "I have an idea or a business need"],
+  ])("greets ?audience=%s on /apply and starts the matching draft", async (audience, greeting, label) => {
+    const { container } = renderRoute(
+      await ApplyPage({ searchParams: Promise.resolve({ audience }) }),
+    );
+
+    expect(container.firstElementChild?.tagName).toBe("ARTICLE");
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Apply with GT Nventionz" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(greeting)).toBeInTheDocument();
+
+    const draft = screen.getByRole("link", { name: "Open email draft" }).getAttribute("href")!;
+    expect(draft).toMatch(/^mailto:/);
+    expect(new URL(draft).searchParams.get("body")).toContain(`Audience: ${label}\n`);
+  });
+
   it("renders a pure open Possibilities view from two injected verified fixtures", () => {
     const signals = [
       verifiedPossibility("first", "First verified possibility"),
@@ -282,6 +305,7 @@ describe("server-rendered narrative routes", () => {
       businessMetadata,
       processMetadata,
       aboutMetadata,
+      applyMetadata,
       possibilitiesMetadata,
       privacyMetadata,
       termsMetadata,
@@ -308,6 +332,11 @@ describe("server-rendered narrative routes", () => {
       {
         title: "About GT Nventionz",
         description: brand.purpose,
+      },
+      {
+        title: "Apply | GT Nventionz",
+        description:
+          "Start a selective GT Nventionz application with an audience-aware draft and clear next steps.",
       },
       {
         title: "Possibilities | GT Nventionz",
