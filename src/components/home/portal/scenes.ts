@@ -60,16 +60,16 @@ export const SCENES: Scene[] = [
   { name: "terrace", focus: [-60, -120], sun: [160, -255], view: { x: 0, y: 0, zoom: 1 }, phone: { x: 330, y: 0, zoom: 1, crop: .3 }, dusk: 1,
     path: wide([[480, 256], [520, 247], [545, 238], [550, 228], [540, 218], [505, 210], [478, 205], [458, 198], [460, 188], [485, 182], [520, 176], [545, 170], [548, 163], [530, 158], [514, 150]]),
     layers: [
-      { picture: "board", at: [318, 142], box: [930, 620], d: .86, phone: within(team, FOUNDERS_FULL) },
-      { picture: "founders", cast: "founders", at: [318, 142], box: [930, 620], d: .95, phone: { ...team, picture: "founders-full", full: FOUNDERS_FULL, shadow: { at: [318, 236], box: [470, 74] } } },
+      { picture: "board", at: [318, 152], box: [930, 620], d: .86, phone: within(team, FOUNDERS_FULL) },
+      { picture: "founders", cast: "founders", at: [318, 152], box: [930, 620], d: .95, phone: { ...team, picture: "founders-full", full: FOUNDERS_FULL, shadow: { at: [318, 236], box: [470, 74] } } },
     ] },
   { name: "shops", focus: [-150, -200], sun: [-180, -243], view: { x: 110, y: 0, zoom: 1 }, phone: { x: -330, y: 0, zoom: 1, crop: -660.3 }, dusk: .7,
     path: wide([[272, 263], [300, 262], [340, 255], [362, 242], [362, 232], [340, 226], [310, 217], [298, 208], [310, 199], [345, 192], [385, 188], [412, 181], [415, 174], [400, 168], [378, 158]]),
     layers: [
       { picture: "business", cast: "business", at: [-245, 130], box: [1000, 667], d: .95, phone: { at: [-330, 40], box: [380, 570], picture: "business-full", full: BUSINESS_FULL, shadow: { at: [-332, 296], box: [370, 62] } } },
-      { picture: "leaves", at: [0, 0], box: [0, 0], d: 1.1, corner: { cell: [.5, 0, -.5, .6], box: [420, 336] } },
+      { picture: "vine", at: [0, 0], box: [0, 0], d: 1.1, corner: { cell: [1, 0, -1, .95], box: [410, 312] } },
     ] },
-  { name: "summit", focus: [203, -104], sun: [203, -104], view: { x: 110, y: 0, zoom: 1 }, phone: { x: 110, y: 0, zoom: 1, crop: -114.7 }, dusk: .9,
+  { name: "summit", focus: [203, -104], sun: [203, -104], view: { x: 110, y: 0, zoom: 1 }, phone: { x: 110, y: 0, zoom: 1, crop: -220 }, dusk: .9,
     path: wide([[370, 505], [400, 490], [480, 440], [515, 395], [518, 378], [490, 365], [450, 350], [434, 338], [445, 325], [490, 312], [540, 304], [548, 295], [520, 285], [480, 272], [478, 262], [510, 253], [545, 246], [550, 240], [535, 228], [532, 212]]),
     layers: [
       { picture: "creators", cast: "creators", at: [485, 215], box: [-530, 795], d: .85, phone: { at: [92, 196], box: [350, 525], shadow: { at: [92, 440], box: [300, 48] } } },

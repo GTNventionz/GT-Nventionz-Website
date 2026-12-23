@@ -27,14 +27,14 @@ export type Frame = {
   motes: { time: number; edge: number };
   quiet?: { left: number; top: number; right: number; bottom: number };
   still: boolean;
-  dusk: { amount: number; side: "left" | "right" }; // behind the words
+  dusk: { amount: number; side: "left" | "right"; edge: number }; // behind the words, out to that fraction of the width
   lamp: number; // a balcony lights up: -1 the founders', 1 the businesses'
 };
 
 type Shot = { s: number; c: Point };
 // How a scene is moving: you walk forward (`walk`) and sideways (`drift`,
 // units), and near things answer more than far ones. People can leave on their own.
-type Move = { walk: number; drift?: number; shift?: Point; enter?: number; people?: { walk: number; shift: Point }; show?: "place" | "people" };
+type Move = { walk: number; drift?: number; shift?: Point; enter?: number; people?: { walk: number; shift: Point }; show?: "place" | "people"; without?: string[]; lead?: number };
 
 export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElement) {
   const g = createGl(canvas);
@@ -132,9 +132,17 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
 
   // ---- lights -------------------------------------------------------------
   const motes = makeMotes(), moteData = new Float32Array(motes.length * 4), moteBuffer = buffer();
-  const flecks = makeFlecks(190, 26), fleckData = new Float32Array(flecks.length * 4), fleckBuffer = buffer();
-  const dust = makeFlecks(70, 0, 5), dustData = new Float32Array(dust.length * 4), dustBuffer = buffer();
-  const sparkData = new Float32Array(3 * 26 * 4), sparkBuffer = buffer();
+  // As many flecks as the window has room for, so a phone is never crowded.
+  let flecks = makeFlecks(190, 26), fleckData = new Float32Array(0), dust = makeFlecks(60, 0, 5), dustData = new Float32Array(0);
+  const fleckBuffer = buffer(), dustBuffer = buffer();
+  function scatter() {
+    const area = width * height;
+    flecks = makeFlecks(Math.round(clamp(area / 6800, 56, 260)), Math.round(clamp(area / 48000, 14, 28)));
+    dust = makeFlecks(Math.round(clamp(area / 19000, 22, 90)), 0, 5);
+    fleckData = new Float32Array(flecks.length * 4);
+    dustData = new Float32Array(dust.length * 4);
+  }
+  const sparkData = new Float32Array(4 * 26 * 4), sparkBuffer = buffer();
   const petalData = new Float32Array(22 * 4), petalBuffer = buffer();
   const sprite = g.texture(); // the same bright point the page's own light column uses
   {
@@ -222,21 +230,21 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
       if (i === 0 && climb && !now.still) { climb(t); g!.fill(walkers, stairs); }
       blend.off();
       sheet("scene", { res: res_, c, s, dolly, cam, f, tex: plate.texture, mask: picture(`${scene.name}-mask`), box, size: WIDE, sun: scene.sun, t: now.still ? 0 : t,
-        lod: Math.max(0, Math.log2(plate.width / box[2] / s)), dusk: [now.dusk.amount * scene.dusk, now.dusk.side === "right" ? 1 : -1, 0],
+        lod: Math.max(0, Math.log2(plate.width / box[2] / s)), dusk: [now.dusk.amount * scene.dusk, now.dusk.side === "right" ? 1 : -1, now.dusk.edge, 0],
         lamp: i === 0 ? [now.lamp < 0 ? -250 : 290, now.lamp < 0 ? -80 : -120, Math.abs(now.lamp) * .75] : [0, 0, 0],
         partA: balconyOvals, partB: lively ? balconyAt(t, small) : small, parts: { int: lively ? balconyOvals.length / 4 : 0 },
         wide: narrow ? picture(`${scene.name}-far`) : plate.texture, hasWide: { int: narrow ? 1 : 0 }, live: walkers, liveBox: STAIRS, hasLive: { int: i === 0 && climb && !now.still ? 1 : 0 } });
-      if (!now.still) { blend.add(); lightUp(scene.path, view, shift, dolly, f, cam); }
+      if (!now.still) { blend.add(); lightUp(scene.path, view, shift, dolly, f, cam, move.lead ?? 0); }
     }
     if (only === "place") return;
     const people = move.people ?? { walk: move.walk, shift }, spot = { res: res_, c: [(view.c[0] + people.shift[0]) * dpr, (view.c[1] + people.shift[1]) * dpr], s, dolly: people.walk * (narrow ? .3 : 1), cam: camera(drift, 400), f };
-    for (const layer of scene.layers) drawLayer(layer, spot, narrow, move.enter ?? 1);
+    for (const layer of scene.layers) if (!move.without?.includes(layer.picture)) drawLayer(layer, spot, narrow, move.enter ?? 1);
   }
   // Where a layer stands: phones have their own place for it, and on wide
   // screens the plaza's table makes room for the words as you come in.
   function standing(layer: Layer, narrow: boolean, enter: number) {
     if (narrow && layer.phone) return { at: layer.at.map((v, n) => mix(v, layer.phone!.at[n], enter)) as Point, box: layer.box.map((v, n) => mix(v, layer.phone!.box[n], enter)) as Point, shadow: layer.phone.shadow, full: layer.phone.full };
-    const aside = layer.slide && !narrow ? clamp(165 + (width / height * 941 - 1505) * .17, 140, 270) * enter : 0;
+    const aside = layer.slide && !narrow ? clamp(150 + (width / height * 941 - 1505) * .17, 130, 250) * enter : 0;
     return { at: [layer.at[0] + aside, layer.at[1]] as Point, box: layer.box, shadow: layer.shadow && { at: [layer.shadow.at[0] + aside, layer.shadow.at[1]] as Point, box: layer.shadow.box }, full: undefined };
   }
   function drawLayer(layer: Layer, spot: Uniforms, narrow: boolean, enter: number) {
@@ -272,7 +280,7 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
     });
   }
   // Light runs up the golden path towards the sun, in every scene.
-  function lightUp(path: Point[], view: Shot, shift: Point, walk: number, focus: Point, cam: Point) {
+  function lightUp(path: Point[], view: Shot, shift: Point, walk: number, focus: Point, cam: Point, lead: number) {
     const lengths = path.map((q, i) => i ? Math.hypot(q[0] - path[i - 1][0], q[1] - path[i - 1][1]) : 0), total = lengths.reduce((a, b) => a + b, 0);
     const at = (u: number): Point => {
       let left = clamp(u) * total, i = 1;
@@ -280,14 +288,15 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
       const k = clamp(left / lengths[i]);
       return [mix(path[i - 1][0], path[i][0], k), mix(path[i - 1][1], path[i][1], k)];
     };
-    for (let c = 0, n = 0; c < 3; c++) {
-      const head = (now.time * .085 + c / 3) % 1;
+    // Three pulses wander up it; a fourth, brighter one runs ahead of you to the way out.
+    for (let c = 0, n = 0; c < 4; c++) {
+      const head = c < 3 ? (now.time * .085 + c / 3) % 1 : lead, strong = c < 3 ? 1 : 1.9;
       for (let j = 0; j < 26; j++, n += 4) {
         const u = head - j * .005, near = 1 - clamp(u), d = .15 + near * .35, [x, y] = at(u);
         sparkData[n] = view.c[0] + shift[0] + (x + cam[0] * (d - .35) + (x - focus[0]) * walk * d) * view.s;
         sparkData[n + 1] = view.c[1] + shift[1] + (y + cam[1] * (d - .35) + (y - focus[1]) * walk * d) * view.s;
-        sparkData[n + 2] = (4 + near * 12) * view.s * (1 - j / 40);
-        sparkData[n + 3] = u > 0 && u < 1 ? (1 - j / 26) ** 2 * .5 * smooth(head * 9) * smooth((1 - head) * 6) : 0;
+        sparkData[n + 2] = (4 + near * 12) * view.s * (1 - j / 40) * (c < 3 ? 1 : 1.35);
+        sparkData[n + 3] = u > 0 && u < 1 ? (1 - j / 26) ** 2 * .5 * strong * smooth(head * 9) * smooth((1 - head) * 6) : 0;
       }
     }
     points("lights", sparkBuffer, sparkData, { sprite, amount: 1, behind: 0, star: 0 });
@@ -309,8 +318,8 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
     }
     stir(dust, dustData, pointer, now.dt);
     place(dust, dustData, { width, height, bulb: { x: width / 2, y: height * .44, size: width }, quiet: now.quiet }, t, 1, pointer);
-    blend.add();
-    points("lights", dustBuffer, dustData, { sprite, amount: amount * .75, behind: 0, star: 1 });
+    blend.over();
+    points("lights", dustBuffer, dustData, { sprite, amount: amount * .8, behind: 0, star: 2 });
   }
 
   // ---- the journey ----------------------------------------------------------
@@ -319,6 +328,8 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
     mix(0, .24, smooth(ramp(p, [.35, 2.1]))) + mix(0, .07, ramp(p, [2.1, COLUMN[1]])), mix(0, .13, ramp(p, [COLUMN[0], SCREEN[1]])),
     mix(0, .13, ramp(p, [SCREEN[0], SUNRISE[1]])), mix(0, .10, ramp(p, [SUNRISE[0], END])),
   ][i];
+  // The golden light that shows the way out, tied to the scroll.
+  const leading = (i: number, p: number) => { const out = [COLUMN[0], SCREEN[0], SUNRISE[0]][i]; return out ? ramp(p, [out - .55, out + .25]) : 0; };
   const clip = (from: number, to: number) => {
     const a = Math.round(clamp(from, 0, width) * dpr), b = Math.round(clamp(to, 0, width) * dpr);
     gl.enable(gl.SCISSOR_TEST);
@@ -387,7 +398,7 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
   function world(p: number) {
     const between = (a: number, b: number, [from, to]: readonly [number, number]) => p < from ? a : p > to ? b : -1;
     const i = p < COLUMN[1] ? between(0, 1, COLUMN) : p < SCREEN[1] ? between(1, 2, SCREEN) : between(2, 3, SUNRISE);
-    if (i >= 0) drawScene(i, shot(i), { walk: walked(i, p) });
+    if (i >= 0) drawScene(i, shot(i), { walk: walked(i, p), lead: leading(i, p) });
     else if (p < COLUMN[1]) pastTheColumn(p);
     else if (p < SCREEN[1]) sketchToApp(p);
     else intoTheSun(p);
@@ -406,7 +417,7 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
     const column = picture("column");
     if (!column) return;
     blend.over();
-    show(flat, false, { res: res(), c: [0, 0], at: [x * dpr, height / 2 * dpr], box: [wide * dpr, tall * dpr], s: 1, dolly: 0, d: .35, f: [0, 0], cam: [0, 0], tex: column, tint: [.9, .9, .9], alpha: 1, soften: .8, shadow: 0 });
+    show(flat, false, { res: res(), c: [0, 0], at: [x * dpr, height / 2 * dpr], box: [wide * dpr, tall * dpr], s: 1, dolly: 0, d: .35, f: [0, 0], cam: [0, 0], tex: column, tint: [.96, .88, .78], alpha: 1, soften: .8, shadow: 0 });
   }
   // The sun opens like a second bulb, behind the people: you walk past them into it.
   function intoTheSun(p: number) {
@@ -438,7 +449,9 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
     const from = first ? onScreen(1, "board", SKETCH, view, walk) : onScreen(2, "business", PHONE, view, walk);
     // Tall enough to cover the screen, with the picture at the top of the app in the middle.
     const w = Math.max(width * 1.16, height * 1.42), h = w * 1.9, top = height * .5 - h * .3, side = width / 2 - w * (phoneFirst() ? .64 : .5), full: Point[] = [[side, top], [side + w, top], [side + w, top + h], [side, top + h]];
-    drawScene(i, view, { walk });
+    // The founders pass in front of the opening sketch as you walk up to it.
+    const leave = first ? smooth(ramp(k, [.02, .44])) : 0;
+    drawScene(i, view, { walk, lead: leading(i, p), without: first ? ["founders"] : [] });
     // Grow by a steady ratio, not a steady amount, so it reads as coming closer.
     const span = (c: Point[]) => [Math.hypot(c[1][0] - c[0][0], c[1][1] - c[0][1]), Math.hypot(c[3][0] - c[0][0], c[3][1] - c[0][1])];
     const [size] = span(from), g2 = (Math.exp(e * Math.log(w / size)) - 1) / (w / size - 1), at = from.map((c, n): Point => [mix(c[0], full[n][0], g2), mix(c[1], full[n][1], g2)]);
@@ -454,6 +467,7 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
     // Full size, the little picture turns out to be a real place.
     const vista = picture("vista"), rich = smooth(ramp(e, [.35, .8])) * real;
     if (vista && rich > 0) panel([.06, .0947], [.94, .5105], .068, { sketch: vista, app: vista, alpha: rich });
+    if (first && leave < 1) drawScene(1, { ...view, s: view.s * (1 + .7 * leave) }, { walk, show: "people", without: ["board"], people: { walk, shift: [width * .1 * leave, height * .85 * leave * leave] } });
   }
 
   let glitter = 0, gone = false;
@@ -478,7 +492,7 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
     // In the order you meet them.
     async loadRest() { await load("leaves"); await Promise.all([load("column"), loadScene(1), load("vista").catch(() => {})]); await loadScene(2); await loadScene(3); },
     ready: (scene: number) => ready.has(scene),
-    resize(w: number, h: number, rest: Bulb) { if (w !== width || h !== height) { width = w; height = h; fit(); } bulb = rest; },
+    resize(w: number, h: number, rest: Bulb) { if (w !== width || h !== height) { width = w; height = h; scatter(); fit(); } bulb = rest; },
     point(x: number, y: number, near: boolean) { if (near) { pointer.toX = x; pointer.toY = y; } pointer.toNear = near ? 1 : 0; },
     // Drop the sharpness a little if this computer cannot keep up.
     pace(dt: number) { slow = dt > .024 ? slow + 1 : Math.max(0, slow - .5); if (slow > 40 && quality > .55) { quality *= .8; slow = 0; fit(); } },

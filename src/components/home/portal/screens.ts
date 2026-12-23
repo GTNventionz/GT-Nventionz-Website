@@ -23,7 +23,7 @@ function paint(look: Look, rest: (c: CanvasRenderingContext2D) => void) {
   c.fillRect(0, 180, W, 800);
   c.fillStyle = look.sun;
   c.beginPath();
-  c.arc(715, 425, 112, 0, Math.PI * 2);
+  c.arc(705, 424, 113, 0, Math.PI * 2);
   c.fill();
   const hill = (colour: string, points: number[]) => {
     c.fillStyle = colour;

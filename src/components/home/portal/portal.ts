@@ -3,7 +3,7 @@
 // a seam. The page keeps its native scroll throughout.
 import type { hoverAt } from "../creators/hover";
 import { createEngine, type Engine, type Frame } from "./engine";
-import { BEATS, clamp, COLUMN, END, lift, mix, nearestStop, presence, ramp, SCREEN, smooth, SUNRISE } from "./timeline";
+import { BEATS, clamp, COLUMN, END, FIRST_ON_PHONE, GLASS, lift, mix, nearestStop, presence, ramp, SCREEN, smooth, SUNRISE } from "./timeline";
 
 type Parts = {
   hero: HTMLElement;
@@ -60,15 +60,15 @@ export function startPortal(parts: Parts) {
     header?.classList.toggle("dark", over);
   }
   function words() {
-    let amount = 0, side: "left" | "right" = "left", now = 0, most = -1, top = 1e9;
+    let amount = 0, side = "left" as "left" | "right", now = 0, most = -1, top = 1e9;
     beats.forEach((beat, i) => {
-      const { at, words: span } = BEATS[i], { away, shown: k } = presence(p, stacked.matches && i === 0 ? [-1, -1, .02, .28] : span);
+      const { at, words: span } = BEATS[i], { away, shown: k } = presence(p, stacked.matches && i === 0 ? FIRST_ON_PHONE : span);
       if (k > most + .001 || (k === most && Math.abs(at - p) < Math.abs(BEATS[now].at - p))) { most = k; now = i; }
       const end = Math.max(1, units[i].length - 1), rise = reduced.matches ? 0 : beat.offsetHeight ? 46 : 0;
       units[i].forEach((unit, n) => {
         const off = lift(away, n / end);
         unit.style.opacity = (1 - off).toFixed(3);
-        unit.style.transform = off && rise ? `translate3d(0, ${(Math.sign(-away) * off * rise).toFixed(1)}px, 0)` : "";
+        unit.style.transform = off && rise ? `translate3d(0, ${((stacked.matches && !i ? 1 : Math.sign(-away)) * off * rise).toFixed(1)}px, 0)` : ""; // on a phone the first words leave downwards, ahead of the bulb
       });
       beat.style.pointerEvents = k > .6 ? "" : "none";
       if (i) {
@@ -84,7 +84,9 @@ export function startPortal(parts: Parts) {
     const away = hero.getBoundingClientRect().bottom < (header?.offsetHeight ?? 0);
     const over = on && p > .24 && !away;
     if (header && header.hasAttribute("data-over-world") !== over) wear(over);
-    return { amount: low ? 0 : amount, side };
+    // The dimming ends where the words end, whatever the screen.
+    const wide = canvas.clientWidth || 1, block = boxes[now], edge = !block || !now ? .4 : side === "right" ? 1 - block.left / wide : block.right / wide;
+    return { amount: low ? 0 : amount, side, edge };
   }
 
   function take() {
@@ -118,7 +120,7 @@ export function startPortal(parts: Parts) {
       if (!key || key !== shown) engine.draw(next);
       shown = key;
       if (!halted) engine.pace(real);
-      parts.atWork(p < 2.2);
+      parts.atWork(p < GLASS[1]);
     }
     if (seen && !document.hidden && (!halted || Math.abs(to - p) > .0003 || !on || Math.abs(lampTo - lamp) > .01)) wake();
     else last = 0;

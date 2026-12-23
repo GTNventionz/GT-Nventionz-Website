@@ -90,11 +90,11 @@ function expectTextInOrder(container: HTMLElement, values: readonly string[]) {
 }
 
 describe("HomePage", () => {
-  it("tells the story in five beats, in the homepage's order and wording", () => {
+  it("tells the story in six beats, in the homepage's order and wording", () => {
     renderHomepage();
 
     const hero = screen.getByTestId("home-hero");
-    expect(hero.querySelectorAll("[data-beat]")).toHaveLength(5);
+    expect(hero.querySelectorAll("[data-beat]")).toHaveLength(6);
     expectTextInOrder(hero, [
       "The future needs ambitious creators.",
       "to life?",
@@ -103,13 +103,15 @@ describe("HomePage", () => {
       "Choose your path",
       "Where are you starting from?",
       audiences.founder.headline,
+      audiences.founder.message,
       audiences.business.headline,
+      audiences.business.message,
       "What’s the idea you keep coming back to?",
       "Apply to build with us",
     ]);
     expect(screen.queryByTestId("outcome-systems")).not.toBeInTheDocument();
     expect(screen.queryByTestId("creation-process")).not.toBeInTheDocument();
-    for (const id of ["bring-to-life", "build-more", "choose-your-path", "your-path", "apply-now"]) {
+    for (const id of ["bring-to-life", "build-more", "choose-your-path", "your-path", "your-business", "apply-now"]) {
       expect(document.getElementById(id)).toBeInTheDocument();
     }
   });
@@ -314,7 +316,7 @@ describe("HomePage", () => {
     }
   });
 
-  it("uses five native, keyboard-focusable links with exact destinations and practical targets", async () => {
+  it("uses native, keyboard-focusable links with exact destinations and practical targets", async () => {
     const user = userEvent.setup();
     renderHomepage();
 
@@ -331,6 +333,10 @@ describe("HomePage", () => {
     expect(founderGateway).toHaveAttribute("href", "/for-founders");
     expect(businessGateway).toHaveAttribute("href", "/for-businesses");
     expect(application).toHaveAttribute("href", "/apply");
+    // The plaza's two choices walk to a terrace; without script they still lead there.
+    const choice = within(screen.getByTestId("choose-your-path"));
+    expect(choice.getByRole("link", { name: "For founders" })).toHaveAttribute("href", "#your-path");
+    expect(choice.getByRole("link", { name: "For businesses" })).toHaveAttribute("href", "#your-business");
 
     for (const link of [
       founderHero,
@@ -448,11 +454,10 @@ describe("HomePage", () => {
     ).toEqual([
       "You can build more than you think.",
       "Where are you starting from?",
+      audiences.founder.headline,
+      audiences.business.headline,
       "What’s the idea you keep coming back to?",
     ]);
-    expect(
-      screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent),
-    ).toEqual([audiences.founder.headline, audiences.business.headline]);
 
     unmount();
 
@@ -496,7 +501,7 @@ describe("HomePage", () => {
     expect(list).toHaveClass("mt-10", "md:mt-12", "md:grid-cols-2", "xl:grid-cols-5");
   });
 
-  it("puts each message in its own beat beside the pinned bulb", () => {
+  it("puts each message in its own beat of the journey", () => {
     renderHomepage();
 
     const hero = screen.getByTestId("home-hero");
@@ -504,8 +509,10 @@ describe("HomePage", () => {
 
     expect(beatOf("imagination-gap")).toHaveAttribute("data-beat", "1");
     expect(beatOf("choose-your-path")).toHaveAttribute("data-beat", "2");
-    expect(beatOf("audience-choices")).toHaveAttribute("data-beat", "3");
-    expect(beatOf("final-invitation")).toHaveAttribute("data-beat", "4");
+    expect(beatOf("founder-path")).toHaveAttribute("data-beat", "3");
+    expect(beatOf("business-path")).toHaveAttribute("data-beat", "4");
+    expect(beatOf("business-path")).toHaveAttribute("data-side", "right");
+    expect(beatOf("final-invitation")).toHaveAttribute("data-beat", "5");
     expect(within(hero).getAllByRole("heading", { level: 1 })).toHaveLength(1);
   });
 
@@ -537,8 +544,8 @@ describe("HomePage", () => {
         name: /What’s the idea you keep coming back to/,
       }),
     ).toHaveClass("[overflow-wrap:anywhere]");
-    for (const heading of within(screen.getByTestId("audience-choices")).getAllByRole("heading", { level: 3 })) {
-      expect(heading).toHaveClass("[overflow-wrap:anywhere]");
+    for (const path of ["founder-path", "business-path"]) {
+      expect(within(screen.getByTestId(path)).getByRole("heading", { level: 2 })).toHaveClass("[overflow-wrap:anywhere]");
     }
     renderParked();
     for (const heading of within(

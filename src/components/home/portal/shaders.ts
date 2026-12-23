@@ -19,7 +19,8 @@ in vec2 q;
 uniform sampler2D tex, mask, live, wide;
 uniform vec2 res, c, cam, f, sun, size;
 uniform vec4 box, liveBox, partA[8], partB[8];
-uniform vec3 dusk, lamp;
+uniform vec4 dusk;
+uniform vec3 lamp;
 uniform float s, dolly, t, lod;
 uniform int parts, hasLive, hasWide;
 // Phones hold a sharp middle strip of the scene and a lighter whole one around it.
@@ -59,8 +60,9 @@ void main() {
   col *= 1. + lamp.z * exp(-dot(w - lamp.xy, w - lamp.xy) / 26000.);
   // Evening falls behind the words, on the place only: the people stay lit, and
   // lamps and the golden path hold out longest.
-  float side = dusk.y > 0. ? 1. - q.x : q.x, dim = dusk.x * (1. - smoothstep(.40, .70, side)) * (1. - .92 * exp(-far * far / 30000.));
-  float lit = smoothstep(.50, .85, col.r - col.b) * smoothstep(.34, .60, side);
+  float side = dusk.y > 0. ? 1. - q.x : q.x, dim = dusk.x * (1. - smoothstep(dusk.z, dusk.z + .28, side)) * (1. - .92 * exp(-far * far / 30000.));
+  dim *= 1. - .8 * min(1., lamp.z * 1.4) * exp(-dot(w - lamp.xy, w - lamp.xy) / 15000.); // a lit balcony shines through
+  float lit = smoothstep(.50, .85, col.r - col.b) * smoothstep(dusk.z - .02, dusk.z + .2, side);
   o = vec4(col * mix(vec3(1.), mix(vec3(.17, .145, .155), vec3(.40, .33, .24), lit), dim), 1.);
 }`],
 
@@ -158,7 +160,10 @@ void main() {
     vec2 a = pin + vec2(k.x * cos(turn) + k.y * sin(turn), k.y * cos(turn) - k.x * sin(turn)) / s;
     hide = smoothstep(-20., -2., texture(sdf, a / 1254.).g + length(a - clamp(a, 4., 1250.)));
   }
-  if (star > 0.) {
+  if (star > 1.5) { // inside the world: light on bright walls needs a body of its own
+    float r = length((gl_PointCoord - .5) * 2.), core = smoothstep(.42, .12, r), halo = exp(-r * r * 6.) * .5, a = max(core, halo) * v * amount;
+    o = vec4(mix(vec3(1., .74, .30), vec3(1., .97, .88), core), 1.) * min(a, .85);
+  } else if (star > 0.) {
     vec2 g = (gl_PointCoord - .5) * 2.; float r = length(g), fade = smoothstep(1., .55, r);
     float core = exp(-r * r * 22.), halo = exp(-r * r * 5.) * .34;
     float ray = (exp(-abs(g.x) * 26.) * exp(-abs(g.y) * 3.6) + exp(-abs(g.y) * 26.) * exp(-abs(g.x) * 3.6)) * .55 * v;

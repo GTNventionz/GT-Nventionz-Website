@@ -251,8 +251,9 @@
 }
 .beat[data-side="right"] { left: auto; right: 1.25rem; width: 38%; }
 .beat h1:focus, .beat h2:focus { outline: none; }
-/* Before the script has placed them, show only the first beat. */
-.hero:not([data-story], [data-flat]) .beat + .beat { visibility: hidden; }
+/* Before the script has placed them, only the first beat is seen; the others
+   stay in the reading order for everyone who listens. */
+.hero:not([data-story], [data-flat]) .beat + .beat { opacity: 0; pointer-events: none; }
 @media (min-width: 768px) { .beat { left: 2rem; } .beat[data-side="right"] { right: 2rem; } }
 /* Laptops and up: the story starts on the logo's left edge, and the bulb sits
    a set gap beyond the headline (196px at 1280, growing to 230px at 1920).
@@ -487,7 +488,7 @@
 .hero[data-flat] .inner { position: relative; height: auto; width: 100%; }
 .hero[data-flat] .stage { position: absolute; height: calc(100svh - var(--nav)); }
 .hero[data-flat] .content { grid-column: 1 / -1; }
-.hero[data-flat] .beat, .hero[data-flat] .beat + .beat { position: relative; inset: auto; width: auto; transform: none; visibility: visible; min-height: calc(100svh - var(--nav)); padding: 12vh 6vw; display: flex; align-items: center; }
+.hero[data-flat] .beat, .hero[data-flat] .beat + .beat { position: relative; inset: auto; width: auto; transform: none; opacity: 1; pointer-events: auto; min-height: calc(100svh - var(--nav)); padding: 12vh 6vw; display: flex; align-items: center; }
 .hero[data-flat] .beat > * { max-width: min(34rem, 100%); }
 .hero[data-flat] .beat + .beat { background: linear-gradient(90deg, rgba(14, 7, 2, .92), rgba(14, 7, 2, .8) 50%, rgba(14, 7, 2, .3)), var(--place) center / cover; }
 .hero[data-flat] .beat[data-beat="1"], .hero[data-flat] .beat[data-beat="2"] { --place: url(/world/plaza.webp); }
@@ -499,7 +500,7 @@
   .hero .inner { position: relative; height: auto; width: 100%; }
   .hero .stage { position: absolute; height: calc(100svh - var(--nav)); }
   .hero .content { grid-column: 1 / -1; }
-  .hero .beat, .hero .beat + .beat { position: relative; inset: auto; width: auto; transform: none; visibility: visible; min-height: calc(100svh - var(--nav)); padding: 12vh 6vw; display: flex; align-items: center; }
+  .hero .beat, .hero .beat + .beat { position: relative; inset: auto; width: auto; transform: none; opacity: 1; pointer-events: auto; min-height: calc(100svh - var(--nav)); padding: 12vh 6vw; display: flex; align-items: center; }
   .hero .beat > * { max-width: min(34rem, 100%); }
   .hero .beat + .beat { background: linear-gradient(90deg, rgba(14, 7, 2, .92), rgba(14, 7, 2, .8) 50%, rgba(14, 7, 2, .3)), var(--place) center / cover; }
   .hero .beat[data-beat="1"], .hero .beat[data-beat="2"] { --place: url(/world/plaza.webp); }
