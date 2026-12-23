@@ -21,6 +21,7 @@ export function createPace() {
       count = total = 0;
       if (cuts && each < before * .85) cuts = 0; // it helped
       if (each <= SLOW) {
+        cuts = 0; // fast enough: what comes next is judged afresh
         good = each <= EASY ? good + 1 : 0;
         if (quality < 1 && good >= patience) {
           quality = Math.min(1, quality / .85);

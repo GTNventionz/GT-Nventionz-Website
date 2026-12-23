@@ -431,9 +431,11 @@ export function createStairs({art,backdrop},detail=1){
     L514 458 Q516 440 530 437 L516 437 L526 424 L516 429 L514 405Z`)
   // The low wall, planting and studio hide the ends of the high walk. The
   // foreground characters are painted after the pedestrians.
+  // In the world (detail > 1) the group on that balcony stands elsewhere, so the
+  // walkers may be seen a little lower.
   const skyline=new Path2D(`M796 269 L827 269 L824 290 L821 294 L829 295 L832 305
-    L851 317 L893 329 L911 343 L911 353 Q888 345 872 355
-    L831 356 L823 347 L796 342 Z`)
+    L851 317 L893 329 L911 343 ${detail>1?'L911 376 L838 376':'L911 353 Q888 345 872 355 L831 356'}
+    L823 347 L796 342 Z`)
   // These buffers match the slight soft focus of the tiny people in the master.
   function plane(x,y,w,h,scale){
     const canvas=document.createElement('canvas')

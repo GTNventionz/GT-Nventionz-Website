@@ -63,6 +63,7 @@ export function createFigures({ gl, pick, buffer, bind }: Gl) {
     const mood = new Float32Array(heads.length * 4);
     const still: Uniforms = heads.length ? {
       headAt: pack(head => onPicture(head.at)), headCell: pack(head => head.cell), rim: pack(head => head.rim),
+      swing: pack(({ lips: [, , rw, rh], swing: [x, y], thin = 0 }) => [x / rw, y / rh, thin]),
       lipsAt: pack(head => onPicture(head.lips)), closedCell: pack(head => head.closed), openCell: pack(head => head.open),
       eyesAt: pack(head => onPicture(head.eyes)), shutCell: pack(head => head.shut),
       bite: pack(({ lips: [x, y, rw, rh], bite: [a, b] }) => [(a[0] - x) / rw, (a[1] - y) / rh, (b[0] - x) / rw, (b[1] - y) / rh]),

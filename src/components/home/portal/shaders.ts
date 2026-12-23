@@ -86,19 +86,27 @@ uniform vec4 headAt[3], headCell[3], lipsAt[3], closedCell[3], openCell[3], eyes
 uniform vec4 bite[3]; // the line the upper lip rests on, from the back of the mouth to the front, 0..1 of lipsAt
 uniform vec4 gape[3]; // how far the painted mouth is open, where along that line, how far below it the chin is (in heights of lipsAt), its width over its height
 uniform vec4 mood[3]; // closed, open, jaw, lid
+uniform vec3 swing[3]; // how far the painted chin has moved from where it rests, 0..1 of lipsAt; how much thinner its lower lip is at rest
 uniform vec2 rim[3]; // how softly a head blends in at its left and right edges
 float edge(vec2 l, vec4 soft) { vec2 a = smoothstep(vec2(0.), soft.xy, l), b = smoothstep(vec2(0.), soft.zw, 1. - l); return a.x * a.y * b.x * b.y; }
 // The sharpness to read a cell at comes from the figure's own size on the screen, never from the bent mouth.
 vec4 take(vec4 cell, vec4 at, vec2 l, vec2 dx, vec2 dy) { vec2 k = cell.zw / at.zw; return textureGrad(face, cell.xy + clamp(l, .004, .996) * cell.zw, dx * k, dy * k); }
-// Close the painted open mouth down to \`jaw\`: everything under the upper lip slides
-// up towards it, less and less down to the chin.
-vec2 chew(vec2 l, vec4 line, vec4 g, float jaw) {
+// Close the painted open mouth down to \`jaw\`. The lower lip comes up to the upper one,
+// and the chin swings back up and forward with it, to where it rests. The hinge at the
+// back of the jaw and the collar below stay where they are.
+vec2 chew(vec2 l, vec4 line, vec4 g, vec3 swing, float back, float jaw) {
   vec2 k = vec2(g.w, 1.), a = line.xy * k, u = line.zw * k - a, p = l * k - a; float size = length(u); u /= size;
   vec2 down = vec2(-u.y, u.x) * sign(u.x); float along = clamp(dot(p, u) / size, 0., 1.), deep = dot(p, down);
-  float tall = g.x * (along < g.y ? smoothstep(0., g.y, along) : 1. - smoothstep(g.y, 1.0001 + step(.999, g.y), along)), now = tall * jaw;
-  if (deep <= 0. || tall < .001) return l;
-  float from = deep < now ? deep / max(jaw, .04) : deep + (tall - now) * (1. - smoothstep(0., g.z, deep - now));
-  return l + down * (from - deep) / k;
+  if (deep <= 0.) return l;
+  float open = smoothstep(0., g.y, along), tall = g.x * open, now = tall * jaw;
+  float shut = 1. - jaw * smoothstep(0., back, u.x > 0. ? l.x : 1. - l.x), chin = g.z - shut * swing.y;
+  float held = 1. - smoothstep(chin, chin + 2.2 * swing.y + .02, deep); // it lets go below the chin
+  vec2 turn = shut * swing.xy * k * held;
+  float lip = deep < now ? deep / max(jaw, .04) - deep : tall - now;
+  const float LIP = .2;
+  lip += (1. - jaw) * swing.z * LIP * open * smoothstep(now, now + LIP * (1. - swing.z), deep) * (1. - smoothstep(now + LIP, now + 3.5 * LIP, deep));
+  float side = min(1., deep / max(now, mix(.2, .04, open)));
+  return l + (down * mix(lip, turn.y, smoothstep(now, now + max(.1, (chin - now) * .7), deep)) + vec2(turn.x * side, 0.)) / k;
 }
 void main() {
   if (shadow > 0.) { float r = length((rest - .5) * 2.); o = vec4(vec3(.227, .102, .031), 1.) * pow(max(0., 1. - r), 1.4) * shadow * alpha; return; }
@@ -106,11 +114,16 @@ void main() {
   for (int i = 0; i < heads; i++) {
     vec2 l = (q - headAt[i].xy) / headAt[i].zw;
     if (l.x > 0. && l.y > 0. && l.x < 1. && l.y < 1.) v = mix(v, take(headCell[i], headAt[i], l, dx, dy), edge(l, vec4(rim[i].x, .06, rim[i].y, .1)));
-    l = (q - lipsAt[i].xy) / lipsAt[i].zw;
+  }
+  // Every head first: one person's can lie over the edge of another's face.
+  for (int i = 0; i < heads; i++) {
+    vec2 l = (q - lipsAt[i].xy) / lipsAt[i].zw;
     if (l.x > 0. && l.y > 0. && l.x < 1. && l.y < 1.) {
-      float m = edge(l, vec4(.16));
+      // It melts into the cheek as far as the corner of the mouth; in front there is only air.
+      bool right = bite[i].z > bite[i].x; float back = right ? bite[i].x : 1. - bite[i].x;
+      float m = edge(l, right ? vec4(back, .035, .04, .12) : vec4(.04, .035, back, .12));
       if (mood[i].y < .999) v = mix(v, take(closedCell[i], lipsAt[i], l, dx, dy), m * mood[i].x / max(.001, 1. - mood[i].y));
-      if (mood[i].y > .001) v = mix(v, take(openCell[i], lipsAt[i], chew(l, bite[i], gape[i], mood[i].z), dx, dy), m * mood[i].y);
+      if (mood[i].y > .001) v = mix(v, take(openCell[i], lipsAt[i], chew(l, bite[i], gape[i], swing[i], back, mood[i].z), dx, dy), m * mood[i].y);
     }
     l = (q - eyesAt[i].xy) / eyesAt[i].zw;
     // The lid comes down over the eye from above.
@@ -152,7 +165,7 @@ void main() {
   vec3 live = texture(art, a).rgb;
   if (detail > 0.) {
     vec3 was = texture(plain, a).rgb, off = abs(live - was);
-    live += (texture(fine, a).rgb - was) * detail * (1. - smoothstep(.03, .11, max(off.r, max(off.g, off.b))));
+    live += dot(texture(fine, a).rgb - was, vec3(.299, .587, .114)) * detail * (1. - smoothstep(.02, .06, max(off.r, max(off.g, off.b)))); // light and dark only: its colours differ a little
   }
   o = vec4(live * edge, 1.);
 }`],

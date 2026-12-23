@@ -29,6 +29,13 @@ describe("the pace", () => {
   it("gives the sharpness back when the screen itself only shows 30 a second", () => {
     expect(run(() => 1 / 30).quality).toBe(1);
   });
+  it("still helps when a light scene is followed by a heavy one", () => {
+    const pace = createPace();
+    let quality = 1;
+    for (let i = 0; i < 400; i++) quality = pace.next(.0134 + .0126 * quality ** 2);
+    for (let i = 0; i < 800; i++) quality = pace.next(.017 + .02 * quality ** 2);
+    expect(quality).toBeLessThan(1);
+  });
   it("ignores the gap after a hidden tab", () => {
     const pace = createPace();
     for (let i = 0; i < 200; i++) expect(pace.next(i % 10 ? 1 / 60 : 3)).toBe(1);

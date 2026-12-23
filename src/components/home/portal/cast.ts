@@ -49,14 +49,24 @@ export function jawAt(t: number, seed: number) {
   return .1 + .82 * syllable ** 1.3 * stress;
 }
 
-// Lips part to speak and meet again a moment after the last word. In between
-// they rest together, and after a laugh the smile lingers.
+// Phrases with only a breath between them, as one.
+const joined = (spans: Span[]) => [...spans].sort((a, b) => a[0] - b[0]).reduce<Span[]>((all, [a, b]) => {
+  const last = all.at(-1);
+  if (last && a - last[1] < .6) last[1] = Math.max(last[1], b);
+  else all.push([a, b]);
+  return all;
+}, []);
+
+// Lips part to speak and meet again after the last word. The painting changes
+// only while the jaw is shut, when the two mouths look alike, so no second chin
+// shows. In between they rest together, and after a laugh the smile lingers.
 export function mouthAt(t: number, voice: Voice, seed: number): Omit<Mouth, "lid"> {
-  const speaking = around(t, t => Math.max(0, ...(voice.talks ?? []).map(([a, b]) => smooth((t - a + .1) / .2) * smooth((b + .12 - t) / .22))));
+  const talks = voice.talks ?? [], spans = joined(voice.laughs ? [...talks, voice.laughs] : talks);
+  const open = around(t, t => Math.max(0, ...spans.map(([a, b]) => smooth((t - a + .16) / .16) * smooth((b + .16 - t) / .16))));
+  const speaking = around(t, t => Math.max(0, ...talks.map(([a, b]) => smooth((t - a) / .18) * smooth((b - t) / .18))));
   const [from, to] = voice.laughs ?? [99, 99];
   const laughing = around(t, t => smooth((t - from) / .35) * smooth((to - t) / .45));
   const smiling = around(t, t => smooth((t - from + .5) / .5) * smooth((to + 1.1 - t) / .8));
-  const open = Math.max(speaking, laughing);
   const jaw = Math.max(speaking * jawAt(t, seed), laughing * (.66 + .12 * Math.sin(TAU * 25 / LOOP * t + seed)));
   return { open, jaw, closed: (1 - open) * (1 - smiling) };
 }
@@ -111,7 +121,7 @@ export const CASTS = {
   }),
   founders: stage([1536, 1024], FOUNDERS_PARTS, HEADS.founders, 2, {
     guide: { faces: 1, talks: [[0, 2.6], [2.9, 4.5], [8.8, 10]], laughs: [10.2, 11.2], blinks: [1.2, 4.7, 7.9, 11.3] },
-    elder: { faces: 1, talks: [[7.5, 8.6]], laughs: [10.3, 11.1], blinks: [2.3, 6, 9.7] },
+    elder: { faces: 1, talks: [[7.65, 8.55]], laughs: [10.3, 11.1], blinks: [2.3, 6, 9.7] },
     listener: { faces: -1, talks: [[4.8, 5.8], [6, 7.4]], laughs: [10, 11.3], blinks: [.8, 3.9, 7.5, 9.1] },
   }),
   business: stage([1536, 1024], BUSINESS_PARTS, HEADS.business, 5, {
