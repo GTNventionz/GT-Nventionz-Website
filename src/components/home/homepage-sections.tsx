@@ -49,10 +49,9 @@ function titleLine(text: string) {
 
 // The homepage is one journey. It opens on the bulb; the rest happens in the
 // world inside it, in the homepage's existing order and wording.
-export function HomeHero({ introSeen = false }: { introSeen?: boolean }) {
+export function HomeHero() {
   return (
     <CreatorsHero
-      introSeen={introSeen}
       beats={[
         { id: "bring-to-life", content: <QuestionBeat /> },
         { id: "build-more", content: <ImaginationGap /> },
@@ -382,6 +381,6 @@ export function FinalApplicationCta() {
 // OutcomeSystems, CreationProcess, TrustAndPossibility and FinalApplicationCta.
 // Their copy and tests stay in place; the homepage story now carries the
 // question, the thesis, both paths and the invitation to apply.
-export function HomepageSections({ introSeen = false }: { introSeen?: boolean }) {
-  return <HomeHero introSeen={introSeen} />;
+export function HomepageSections() {
+  return <HomeHero />;
 }

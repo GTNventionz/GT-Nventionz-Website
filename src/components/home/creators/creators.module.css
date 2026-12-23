@@ -119,7 +119,6 @@
 }
 .mark svg { display: block; width: 100%; }
 .hero[data-ready] canvas { opacity: 1; }
-.still { position: absolute; inset: 0; height: auto; }
 /* The light the bulb gives off reaches above and around it (see column.ts,
    REACH); the script fades it out before the copy so the text keeps its contrast. */
 .column {
@@ -137,8 +136,6 @@
    fixed lights of the opening hand over to the column. */
 .hero:not([data-creators-intro]) .aura { opacity: 0; transition: opacity 1.2s; }
 
-.hero[data-returning] .mark,
-.hero[data-ready] .still { display: none; }
 .hero[data-ready] .mark { opacity: 0; }
 .hero[data-failed] .mark use:first-of-type { color: #fff; }
 

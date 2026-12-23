@@ -3,7 +3,6 @@
 import { Pause, Play, RotateCcw } from "lucide-react";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { LoadingMark } from "./loading-mark";
-import { rememberIntro } from "@/lib/intro";
 import { startColumn } from "./column";
 import { hoverAt, startHover } from "./hover";
 import { artwork, INTRO_PACE, startStudio } from "./studio";
@@ -78,9 +77,9 @@ export type Beat = { id: string; side?: "left" | "right"; content: ReactNode };
 // The homepage story. It opens on the floating bulb and the question; scrolling
 // takes you through the glass into the world inside it, and the beats arrive
 // one at a time in the places they belong to.
-// The intro plays on a first visit only; `introSeen` opens straight on the
-// finished page, and Replay still plays it in full.
-export function CreatorsHero({ beats, introSeen = false }: { beats: Beat[]; introSeen?: boolean }) {
+// The opening plays every time the page loads at the top. A page opened
+// part-way down (a link to a beat, or a reload there) goes straight to it.
+export function CreatorsHero({ beats }: { beats: Beat[] }) {
   const hero = useRef<HTMLElement>(null);
   const track = useRef<HTMLDivElement>(null);
   const area = useRef<HTMLDivElement>(null);
@@ -93,8 +92,7 @@ export function CreatorsHero({ beats, introSeen = false }: { beats: Beat[]; intr
   const ink = useRef<SVGSVGElement>(null);
   const level = useRef<SVGPathElement>(null);
   const player = useRef<ReturnType<typeof startStudio> | null>(null);
-  const [phase, setPhase] = useState<"opening" | "question" | "skipped">(introSeen ? "skipped" : "opening");
-  const [returning, setReturning] = useState(introSeen);
+  const [phase, setPhase] = useState<"opening" | "question" | "skipped">("opening");
   const intro = phase === "opening";
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -128,10 +126,9 @@ export function CreatorsHero({ beats, introSeen = false }: { beats: Beat[]; intr
     }
     const controller = startStudio(target, water, show, fallback, () => {
       setPhase(current => current === "opening" ? "question" : current);
-    }, introSeen);
-    // A returning visitor starts on the finished scene, not the light-up.
-    if (introSeen) controller.skip();
+    });
     player.current = controller;
+    skipOnScroll();
     window.addEventListener("keydown", escape);
     window.addEventListener("scroll", skipOnScroll, {passive: true});
     motion.addEventListener("change", skip);
@@ -142,11 +139,9 @@ export function CreatorsHero({ beats, introSeen = false }: { beats: Beat[]; intr
       window.removeEventListener("scroll", skipOnScroll);
       motion.removeEventListener("change", skip);
     };
-  }, [skip, introSeen]);
+  }, [skip]);
 
   useEffect(() => { pausedNow.current = paused; lights.current?.wake(); }, [paused]);
-  // Once the intro has played, or been skipped, don't show it again here.
-  useEffect(() => { if (phase !== "opening") rememberIntro(); }, [phase]);
   useEffect(() => {
     const section = hero.current, rail = track.current, text = area.current, view = world.current, painting = canvas.current, dim = shade.current;
     const float = section?.querySelector<HTMLElement>("[data-float]"), glass = section?.querySelector<HTMLElement>("[data-glass]");
@@ -175,7 +170,6 @@ export function CreatorsHero({ beats, introSeen = false }: { beats: Beat[]; intr
   function replay() {
     window.scrollTo({ top: 0, behavior: "instant" });
     setPhase("opening");
-    setReturning(false);
     setReady(false);
     setPaused(false);
     player.current?.replay();
@@ -192,7 +186,6 @@ export function CreatorsHero({ beats, introSeen = false }: { beats: Beat[]; intr
       data-ready={ready || undefined}
       data-paused={paused || undefined}
       data-failed={failed || undefined}
-      data-returning={returning || undefined}
     >
       <div className={styles.inner}>
         {/* The bulb as you walk up to it, and the world inside. */}
@@ -205,8 +198,6 @@ export function CreatorsHero({ beats, introSeen = false }: { beats: Beat[]; intr
             <Atmosphere />
             <canvas ref={canvas} width="1254" height="1254" aria-hidden="true" />
             <div className={styles.mark}><LoadingMark level={level} /></div>
-            {/* A returning visitor sees the artwork itself while the canvas wakes. */}
-            {returning ? <div className={`${styles.poster} ${styles.still}`} style={{backgroundImage:`url(${artwork})`}} aria-hidden="true" /> : null}
             <noscript><div className={styles.poster} style={{backgroundImage:`url(${artwork})`}} /></noscript>
           </div>
           {/* The column of light the bulb emits and draws back in as the page scrolls. */}

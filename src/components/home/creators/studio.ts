@@ -41,7 +41,6 @@ export function startStudio(
   show: () => void,
   fail: () => void,
   slide: () => void,
-  quick = false,
 ) {
   const cancel = new AbortController();
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -76,8 +75,8 @@ export function startStudio(
     if (!prepared) {
       // Smooth bursty network reads, including a single response from cache.
       if (water < desired) {
-        // A returning visitor skips the loading fill; so does reduced motion.
-        water = reduced.matches || quick ? desired : Math.min(desired, water + dt * 1.15 * INTRO_PACE);
+        // Reduced motion skips the loading fill.
+        water = reduced.matches ? desired : Math.min(desired, water + dt * 1.15 * INTRO_PACE);
         fill(level, water, now);
       }
       if (water === 1) {
@@ -152,7 +151,7 @@ export function startStudio(
     replay() {
       // Rewind the same decoded artwork and cast, including the logo fill.
       water = elapsed = 0;
-      skipped = paused = prepared = quick = false;
+      skipped = paused = prepared = false;
       fill(level, 0, 0);
       paint();
       resume();
