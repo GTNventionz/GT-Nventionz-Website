@@ -106,7 +106,7 @@ export const CASTS = {
   }),
   founders: stage([1536, 1024], FOUNDERS_PARTS, FOUNDERS_FACES, 2, {
     guide: { faces: 1, talks: [[0, 2.6], [2.9, 4.5], [8.8, 10]], laughs: [10.2, 11.2], blinks: [1.2, 4.7, 7.9, 11.3] },
-    elder: { faces: 1, talks: [[7.8, 8.3]], laughs: [10.3, 11.1], blinks: [2.3, 6, 9.7] },
+    elder: { faces: 1, talks: [[7.5, 8.6]], laughs: [10.3, 11.1], blinks: [2.3, 6, 9.7] },
     listener: { faces: -1, talks: [[4.8, 5.8], [6, 7.4]], laughs: [10, 11.3], blinks: [.8, 3.9, 7.5, 9.1] },
   }),
   business: stage([1536, 1024], BUSINESS_PARTS, BUSINESS_FACES, 5, {

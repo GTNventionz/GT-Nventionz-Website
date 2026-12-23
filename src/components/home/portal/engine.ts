@@ -133,7 +133,7 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
   }
 
   // ---- the people on the plaza's balconies -----------------------------------
-  const [crewX, crewY, crewW, crewH] = CREW.box, crewSize = [Math.round(crewW * FINE_CREW), Math.round(crewH * FINE_CREW)];
+  const [crewX, crewY, crewW, crewH] = CREW.box, crewSize = [Math.ceil(crewW * FINE_CREW), Math.ceil(crewH * FINE_CREW)];
   const crewFrame = gl.createFramebuffer(), crewTexture = g.texture();
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, crewSize[0], crewSize[1], 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
   gl.bindFramebuffer(gl.FRAMEBUFFER, crewFrame);
@@ -151,11 +151,11 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     blend.over();
-    const on: Uniforms = { ...onGlass(rail.texture), res: size, c: [-crewX * s, -crewY * s], s };
+    const on: Uniforms = { ...onGlass(rail.texture), res: size, c: [-crewX * s, size[1] - (crewY + crewH) * s], s }; // measured from the bottom edge, as the scene shader reads it
     gl.enable(gl.SCISSOR_TEST);
     for (const { picture: name, cast, at, box, floor, later, strength } of CREW.groups) {
-      const found = pictures.get(name), seen = Math.round((floor - crewY) * s);
-      gl.scissor(0, size[1] - seen, size[0], seen);
+      const found = pictures.get(name), hidden = Math.round((crewY + crewH - floor) * s);
+      gl.scissor(0, hidden, size[0], size[1] - hidden);
       if (found) drawPeople(cast, undefined, now.time + later, pointer.near * .5, strength, { ...on, tex: found.texture, at, box, alpha: arriving(found) });
     }
     gl.disable(gl.SCISSOR_TEST);
@@ -429,7 +429,7 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
 
   function world(p: number) {
     petals = 1;
-    if (p < COLUMN[1]) drawCrew(shot(0).s * 1.15);
+    if (p < COLUMN[1] || !plateOf(1)) drawCrew(shot(0).s * 1.15); // the plaza stands in for a place that is missing
     const between = (a: number, b: number, [from, to]: readonly [number, number]) => p < from ? a : p > to ? b : -1;
     const i = p < COLUMN[1] ? between(0, 1, COLUMN) : p < SCREEN[1] ? between(1, 2, SCREEN) : between(2, 3, SUNRISE);
     if (i >= 0) drawScene(i, shot(i), { walk: walked(i, p), lead: leading(i, p) });
