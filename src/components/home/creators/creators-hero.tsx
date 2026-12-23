@@ -32,6 +32,7 @@ function makeLights() {
   }));
 }
 const lights = makeLights();
+const NEAR = 100; // left of this, a light would come to rest on the words
 
 function Atmosphere() {
   const glow = useId();
@@ -59,9 +60,13 @@ function Atmosphere() {
           <g className={styles.origin} fill={`url(#${glow})`}>
             {lights.map((layer, depth) => (
               <g className={styles.layer} key={depth} style={{animationDelay: `${75 + depth * 85}ms`}}>
-                {layer.map(({ x, y, radius, opacity, delay }, i) => (
-                  <circle key={i} cx={x} cy={y} r={radius} fillOpacity={opacity}
-                    style={{animationDelay: `${delay}s`}} />
+                {[layer.filter(({ x }) => x >= NEAR), layer.filter(({ x }) => x < NEAR)].map((some, away) => (
+                  <g key={away} className={away ? styles.away : undefined}>
+                    {some.map(({ x, y, radius, opacity, delay }, i) => (
+                      <circle key={i} cx={x} cy={y} r={radius} fillOpacity={opacity}
+                        style={{animationDelay: `${delay}s`}} />
+                    ))}
+                  </g>
                 ))}
               </g>
             ))}
@@ -193,7 +198,7 @@ export function CreatorsHero({ beats }: { beats: Beat[] }) {
     const still = matchMedia("(prefers-reduced-motion: reduce)");
     const column = stream.current
       // The first beat's box is the text block (the area spans the whole stage).
-      ? startColumn(stream.current, () => !pausedNow.current && !still.matches && section.dataset.portal === undefined, panels[0])
+      ? startColumn(stream.current, () => !pausedNow.current && !still.matches && section.dataset.portal === undefined, panels[0], () => section.hasAttribute("data-creators-intro"))
       : undefined;
     lights.current = column ?? null;
     let hover = hoverAt(0, 0, 0), portal: ReturnType<typeof startPortal> | undefined, left = false;

@@ -80,7 +80,8 @@ export function moteAt(m: Mote, s: number, time = 0) {
 
 // moving(): false when paused or with reduced motion, so the motes hold still.
 // copy: the story's text block beside the bulb; motes fade out before they reach it.
-export function startColumn(canvas: HTMLCanvasElement, moving: () => boolean, copy?: HTMLElement) {
+// opening(): the bulb is still lighting up mid-window, and there are no words yet.
+export function startColumn(canvas: HTMLCanvasElement, moving: () => boolean, copy?: HTMLElement, opening = () => false) {
   const motes = makeMotes();
   const context = canvas.getContext("2d");
   const sprite = document.createElement("canvas");
@@ -100,8 +101,10 @@ export function startColumn(canvas: HTMLCanvasElement, moving: () => boolean, co
   const outline = typeof Path2D === "function" ? new Path2D(OUTLINE) : null;
   const spanX = 1 + REACH.left + REACH.right, spanY = 1 + REACH.top + REACH.bottom;
   let width = 0, height = 0, scale = 1, frame = 0, seen = true;
-  // The copy's edge and the fade before it, in canvas px; -1 when the copy sits below.
-  let edge = -1, fade = 1;
+  // Where the copy ends and the fade before it, in canvas px once the bulb is in
+  // its place; nowhere when the copy sits below. quiet: how far the motes that will
+  // settle there have made way for it, 0..1.
+  let edge = -Infinity, fade = 1, quiet = opening() ? 0 : 1;
   let time = 0, last = 0;
 
   function draw() {
@@ -115,7 +118,7 @@ export function startColumn(canvas: HTMLCanvasElement, moving: () => boolean, co
       const r = m.size * scale * 3;
       const px = (x + REACH.left) / spanX * width, py = (y + REACH.top) / spanY * height;
       // Keep the whole glow, not just its centre, clear of the words.
-      const clear = edge < 0 ? 1 : clamp((px - r - edge) / fade);
+      const clear = 1 - quiet * (1 - clamp((px - r - edge) / fade));
       if (clear <= 0) continue;
       context.globalAlpha = Math.min(1, alpha * clear);
       context.drawImage(sprite, px - r, py - r, r * 2, r * 2);
@@ -126,11 +129,13 @@ export function startColumn(canvas: HTMLCanvasElement, moving: () => boolean, co
     // Safari), so a mote fades in through the rim's own glow.
     if (outline) {
       context.globalCompositeOperation = "destination-out";
+      // The light trails behind the sliding bulb (`trail` in the css); the glass itself does not.
+      const [lagX = 0, lagY = 0] = (getComputedStyle(canvas).translate ?? "").split(" ").map(v => (parseFloat(v) || 0) * width / canvas.clientWidth);
       for (const [inset, alpha] of FEATHER) {
         const unit = width / spanX / 1254 * inset;
         context.globalAlpha = alpha;
         context.setTransform(unit, 0, 0, unit,
-          (REACH.left + .5 * (1 - inset)) / spanX * width, (REACH.top + .55 * (1 - inset)) / spanY * height);
+          (REACH.left + .5 * (1 - inset)) / spanX * width - lagX, (REACH.top + .55 * (1 - inset)) / spanY * height - lagY);
         context.fill(outline);
       }
     }
@@ -138,8 +143,10 @@ export function startColumn(canvas: HTMLCanvasElement, moving: () => boolean, co
   // Float only while the stage is on screen, the tab is visible and motion is allowed.
   function tick(now: number) {
     frame = 0;
-    if (last) time += Math.min(now - last, 100) / 1000;
+    const dt = last ? Math.min(now - last, 100) / 1000 : 0, wanted = opening() ? 0 : 1;
+    time += dt;
     last = now;
+    quiet = moving() ? quiet + (wanted - quiet) * (1 - Math.exp(-dt * 5)) : wanted;
     draw();
     if (seen && !document.hidden && moving()) frame = requestAnimationFrame(tick);
     else last = 0;
@@ -152,10 +159,11 @@ export function startColumn(canvas: HTMLCanvasElement, moving: () => boolean, co
     width = canvas.width = Math.round(canvas.clientWidth * ratio);
     height = canvas.height = Math.round(canvas.clientHeight * ratio);
     scale = width / spanX / 824;
-    const box = canvas.getBoundingClientRect(), text = copy?.getBoundingClientRect();
-    // Copy beside the bulb (left of it): keep the light clear of the words.
-    edge = text && text.top < box.bottom - 1 && text.right <= box.left + box.width / 2
-      ? (text.right - box.left) / box.width * width : -1;
+    // Copy beside the bulb (left of it): keep the light clear of the words. The
+    // bulb may still be mid-window, on its way to where it rests (--travel).
+    const stage = copy?.parentElement?.getBoundingClientRect(), end = copy?.getBoundingClientRect().right ?? 0;
+    const middle = stage ? stage.left + stage.width / 2 - (parseFloat(getComputedStyle(canvas).getPropertyValue("--travel")) || 0) : 0;
+    edge = end <= middle ? (end - middle + canvas.clientWidth / 2) * width / canvas.clientWidth : -Infinity;
     fade = width / spanX * .14;
     wake();
   });

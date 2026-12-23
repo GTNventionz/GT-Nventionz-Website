@@ -1,3 +1,5 @@
+/* Registered, so it has a length in px that column.ts can read: how far the bulb travels. */
+@property --travel { syntax: "<length>"; inherits: true; initial-value: 0px; }
 .hero {
   --nav: 88px;
 
@@ -131,9 +133,13 @@
   transition: opacity .8s;
 }
 .hero[data-creators-intro]:not([data-ready]) .column { opacity: 0; }
-/* After the opening, the lights around the bulb are the ones it emits, so the
-   fixed lights of the opening hand over to the column. */
-.hero:not([data-creators-intro]) .aura { opacity: 0; transition: opacity 1.2s; }
+/* The opening's own lights travel with the bulb to its place. Once the world is
+   drawn, with its glitter coming up around them, they fade away over it.
+   Transitions only: a browser never fades from a value an animation was holding,
+   the lights would blink out. */
+.aura { visibility: visible; transition: opacity 1.2s; }
+.hero[data-portal] .aura, .hero[data-flat] .aura { opacity: 0; visibility: hidden; transition: opacity 1.2s, visibility 0s 1.2s; }
+.hero[data-in-world] .aura { transition-duration: .2s, 0s; transition-delay: 0s, .2s; }
 
 .hero[data-ready] .mark { opacity: 0; }
 .hero[data-failed] .mark use:first-of-type { color: #fff; }
@@ -158,9 +164,7 @@
   width: 100%;
   height: 100%;
   display: block;
-  mask-image: linear-gradient(270deg, transparent 12%, black 32% 62%, transparent var(--light-edge, 88%));
-  mask-repeat: no-repeat;
-  mask-position: 100% 0;
+  mask-image: linear-gradient(270deg, transparent 12%, black 32% 62%, transparent 88%);
 }
 .layer:nth-child(2) { opacity: .82; }
 .layer:nth-child(3) { opacity: .61; }
@@ -170,23 +174,21 @@
   from { transform: translateX(0); }
   to { transform: translateX(calc(-1 * var(--travel))); }
 }
-/* Keep the trailing lights visible until the first letter reaches the gap. */
-@keyframes gather {
-  from { mask-size: var(--spread, 132%) 100%; }
-  to { mask-size: 100% 100%; }
-}
 @keyframes float {
   0% { transform: translate(0, 0); opacity: 0; }
   40% { opacity: 1; }
   72% { opacity: .72; }
   100% { transform: translate(var(--drift), -44px); opacity: 0; }
 }
-.hero:not([data-creators-intro]) .atmosphere {
-  --light-edge: 66.5%;
+/* The ones that would come to rest on the words make way as the bulb slides. */
+.away { transition: opacity calc(.76s * var(--intro-time)) cubic-bezier(.32,0,.4,1); }
+.hero:not([data-creators-intro]) .away { opacity: 0; }
+/* So does the glow: its left edge closes in from beyond the stage. */
+.atmosphere::before {
+  mask: linear-gradient(to left, black 62%, transparent 74%) 100% 0 / 162% 100% no-repeat;
+  transition: mask-size calc(.76s * var(--intro-time)) cubic-bezier(.32,0,.4,1);
 }
-.hero:not([data-creators-intro]) .atmosphere::before {
-  mask-image: linear-gradient(to left, black 62%, transparent 74%);
-}
+.hero:not([data-creators-intro]) .atmosphere::before { mask-size: 100% 100%; }
 
 .hero[data-creators-intro]:not([data-ready]) .atmosphere { opacity: .085; }
 @keyframes kindle {
@@ -394,8 +396,8 @@
   .inner { min-height: 0; grid-template-columns: 100%; grid-template-rows: auto 1fr; align-content: start; }
   .stage { --travel: 0px; height: var(--size); position: relative; grid-row: 1; }
   .atmosphere { mask-image: linear-gradient(black 74%, transparent 92%); }
-  .aura { --light-edge: 88%; --spread: 100%; }
-  .hero:not([data-creators-intro]) .atmosphere::before { mask-image: none; }
+  .hero:not([data-creators-intro]) .away { opacity: 1; }
+  .atmosphere::before { mask-image: none; }
   .content { grid-column: 1; grid-row: 2; align-self: stretch; text-align: center; }
   .beat, .beat[data-side="right"] { left: 5vw; right: 5vw; width: auto; }
   /* In the world the words sit at the foot of the screen, under the people. */
@@ -462,11 +464,10 @@
   .hero[data-creators-intro][data-ready] .pool { animation: spill calc(4.28s * var(--intro-time)) ease both; }
 
   .hero[data-creators-intro]:not([data-ready]) .aura { opacity: 0; }
-  .hero[data-creators-intro][data-ready] .aura { animation: arrive calc(2.45s * var(--intro-time)) calc(.87s * var(--intro-time)) both; }
+  .hero[data-creators-intro][data-ready] .aura { transition: opacity calc(2.45s * var(--intro-time)) calc(.87s * var(--intro-time)); }
   .hero[data-question] .stage,
   .hero[data-question] .origin { animation: release calc(1s * var(--intro-time)) both; }
   .hero[data-question] .layer { animation: follow calc(1.05s * var(--intro-time)) cubic-bezier(.44,.02,.23,1) both; }
-  .hero[data-question] .aura { animation: gather calc(.76s * var(--intro-time)) cubic-bezier(.32,0,.4,1) both; }
   /* The light drags behind the bulb as it moves into place, then catches up. */
   .hero[data-question] .column { animation: trail calc(1.5s * var(--intro-time)) cubic-bezier(.25,.1,.25,1) both; }
   .hero[data-ready] .layer circle {
