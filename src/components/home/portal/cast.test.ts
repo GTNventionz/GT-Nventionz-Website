@@ -43,12 +43,14 @@ describe("the people in the world", () => {
     for (const { talk, rest } of spoken) expect(talk + rest).toBeLessThanOrEqual(1.0001);
   });
 
-  it("never has two people talking at once, until they all laugh together", () => {
-    for (const name of names) for (let t = 0; t < LOOP; t += .05) {
-      if (t > 9.3 && t < 11.4) continue; // the laugh
-      const speaking = Object.entries(CASTS[name].act(t, calm).looks).filter(([, { talk }]) => talk > .3).map(([who]) => who);
-      expect(speaking.length, `${name} at ${t.toFixed(2)}: ${speaking}`).toBeLessThanOrEqual(1);
+  it.each(names)("has one person talk at a time in the %s scene, until they all laugh together", name => {
+    const together: number[] = [];
+    for (let t = 0; t < LOOP; t += .05) {
+      const { looks } = CASTS[name].act(t, calm);
+      if (Object.values(looks).filter(({ talk }) => talk > .3).length > 1) together.push(t);
     }
+    // One laugh, and no other moment.
+    if (together.length) expect(together.at(-1)! - together[0]).toBeLessThan(2);
   });
 
   it("starts and ends every track in the same place", () => {

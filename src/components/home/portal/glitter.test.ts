@@ -19,18 +19,22 @@ describe("the glitter", () => {
   it("never moves, swells or brightens in a jump, even past the pointer", () => {
     const flecks = makeFlecks(120, 20);
     let before: Float32Array = place(flecks, new Float32Array(140 * 4), setting, 0, 1).slice();
+    let moved = 0, brighter = 0, smallest = 99;
     for (let n = 1; n < 600; n++) {
       const pointer: Pointer = { x: 200 + n * 1.6, y: 400 + 200 * Math.sin(n / 40), vx: 96, vy: 60, near: Math.min(1, n / 20) }; // it eases in, as on the page
       stir(flecks, before, pointer, 1 / 60);
       const now = place(flecks, new Float32Array(140 * 4), setting, n / 60, 1);
       for (let i = 0; i < 140; i++) {
         const a = read(before, i), b = read(now, i);
-        expect(Math.hypot(b.x - a.x, b.y - a.y)).toBeLessThan(6);
-        expect(Math.abs(b.light - a.light)).toBeLessThan(.09);
-        expect(b.size).toBeGreaterThan(3.9);
+        moved = Math.max(moved, Math.hypot(b.x - a.x, b.y - a.y));
+        brighter = Math.max(brighter, Math.abs(b.light - a.light));
+        smallest = Math.min(smallest, b.size);
       }
       before = now;
     }
+    expect(moved).toBeLessThan(6);
+    expect(brighter).toBeLessThan(.09);
+    expect(smallest).toBeGreaterThan(3.9);
   });
 
   it("pulses all the way in and out", () => {

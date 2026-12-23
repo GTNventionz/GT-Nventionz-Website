@@ -406,7 +406,10 @@
   .actions { justify-content: center; gap: 10px; margin-top: 2.45vh; }
   .action { min-height: 45px; font-size: clamp(min(.82rem,4.2vw), 3.45vw, 1rem); padding: 11px 1.2em; }
   .controls { left: auto; right: 2%; top: 0; bottom: auto; flex-direction: column; }
-  .controls button::before { inset: 5px; } /* it covers less of the picture */
+  /* Smaller, to cover less of the picture. Always there: the bulb's lights pass
+     behind these two on a phone, and on the dark stage the disc itself is unseen. */
+  .controls button::before { inset: 5px; opacity: 1; }
+  .hero:not([data-in-world]) .controls button::before { background: rgba(10, 10, 10, .86); }
   .eyebrow { font-size: clamp(min(.64rem,3.2vw), 2.5vw, .84rem); }
 }
 @media (max-width: 359px) {

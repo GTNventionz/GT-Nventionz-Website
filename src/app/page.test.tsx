@@ -218,7 +218,8 @@ describe("HomePage", () => {
     renderHomepage();
 
     const hero = screen.getByTestId("home-hero");
-    const bulb = within(hero).getByRole("img", { name: /inside a glowing light bulb/i });
+    expect(within(hero).getByRole("img", { name: /inside a glowing light bulb/i })).toBeInTheDocument();
+    const bulb = hero.querySelector("[data-glass]")!;
     expect(bulb.querySelector("svg clipPath")).toBeInTheDocument();
     expect(bulb.querySelector("canvas")).toBeInTheDocument();
     expect(hero).toHaveAttribute("data-creators-intro");

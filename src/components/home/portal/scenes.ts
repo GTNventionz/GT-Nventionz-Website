@@ -63,7 +63,7 @@ export const SCENES: Scene[] = [
       { picture: "board", at: [318, 152], box: [930, 620], d: .86, phone: within(team, FOUNDERS_FULL) },
       { picture: "founders", cast: "founders", at: [318, 152], box: [930, 620], d: .95, phone: { ...team, picture: "founders-full", full: FOUNDERS_FULL, shadow: { at: [318, 236], box: [470, 74] } } },
     ] },
-  { name: "shops", focus: [-150, -200], sun: [-180, -243], view: { x: 110, y: 0, zoom: 1 }, phone: { x: -330, y: 0, zoom: 1, crop: -660.3 }, dusk: .7,
+  { name: "shops", focus: [-150, -200], sun: [-180, -243], view: { x: 110, y: 0, zoom: 1 }, phone: { x: -330, y: 0, zoom: 1, crop: -660.3 }, dusk: .78,
     path: wide([[289, 259], [300, 253], [319, 246], [340, 241], [360, 235], [362, 232], [340, 226], [310, 217], [298, 208], [310, 199], [345, 192], [385, 188], [412, 181], [415, 174], [400, 168], [378, 158]]),
     layers: [
       { picture: "business", cast: "business", at: [-245, 130], box: [1000, 667], d: .95, phone: { at: [-330, 40], box: [380, 570], picture: "business-full", full: BUSINESS_FULL, shadow: { at: [-332, 296], box: [370, 62] } } },
