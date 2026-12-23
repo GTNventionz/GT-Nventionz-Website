@@ -196,6 +196,11 @@ export function followScroll(
   function wake() {
     if (!frame) frame = requestAnimationFrame(tick);
   }
+  // The hover rests while the bulb is off screen.
+  const onStage = new IntersectionObserver(([entry]) => {
+    hero.toggleAttribute("data-offstage", !entry.isIntersecting);
+  });
+  if (glass) onStage.observe(glass);
   const resize = new ResizeObserver(() => { measure(); place(); wake(); });
   for (const element of [aura, track, area, ...beats]) resize.observe(element);
   measure();
@@ -207,6 +212,7 @@ export function followScroll(
   return () => {
     cancelAnimationFrame(frame);
     resize.disconnect();
+    onStage.disconnect();
     removeEventListener("scroll", wake);
     reduced.removeEventListener("change", wake);
     hero.removeAttribute("data-story");

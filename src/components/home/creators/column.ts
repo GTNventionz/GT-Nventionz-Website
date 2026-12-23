@@ -1,7 +1,8 @@
 // The loose lights around the bulb come out from behind the bulb itself. Each
 // mote starts somewhere behind the glass and travels outward in its own
 // direction, mostly upward, so together they fill the space all around the
-// bulb. They float all the time (a slow drift, a sway, a twinkle). Scrolling
+// bulb. At rest they only float where they are (a slow loop and a twinkle);
+// they move outward only as the page scrolls. Scrolling
 // down pushes the whole cloud outward faster; scrolling up draws it back in,
 // behind the glass, along the same paths. A fixed pool is reused (a mote that
 // fades out at the edge starts again behind the bulb), so it never runs out.
@@ -16,7 +17,7 @@ export type Mote = {
   reach: number; // how far it travels before it fades
   phase: number;
   rate: number; // paths travelled per screen of scroll
-  drift: number; // paths travelled per second on its own
+  drift: number; // how far it wanders in its own loop at rest, glass units
   size: number; // px at an 824px bulb
   glow: number; // peak opacity
   sway: number;
@@ -51,7 +52,7 @@ export function makeMotes(count = 200): Mote[] {
       reach: .55 + random() * .45,
       phase: random(),
       rate: .4 + near * .6,
-      drift: .008 + near * .012,
+      drift: .012 + random() * .02,
       size: 1.6 + near * 6.4,
       glow: .55 + near * .45,
       sway: random(),
@@ -65,12 +66,14 @@ const TAU = Math.PI * 2;
 
 // s: screens scrolled; time: seconds of floating; pull: gather into the bulb.
 export function moteAt(m: Mote, s: number, pull = 0, time = 0) {
-  const t = ((m.phase + s * m.rate + time * m.drift) % 1 + 1) % 1;
+  // Only the scroll moves a mote along its path; time just lets it float.
+  const t = ((m.phase + s * m.rate) % 1 + 1) % 1;
   const along = m.reach * t;
   let x = m.ox + m.dx * along +
     .014 * Math.sin((t * 2.5 + m.sway) * TAU) +
-    .006 * Math.sin(time * TAU / (5 + m.sway * 4) + m.sway * 6);
-  let y = m.oy + m.dy * along - .08 * t;
+    m.drift * Math.sin(time * TAU / (7 + m.sway * 5) + m.sway * 6);
+  let y = m.oy + m.dy * along - .08 * t +
+    m.drift * .8 * Math.cos(time * TAU / (9 + m.sway * 4) + m.sway * 4);
   const twinkle = .86 + .14 * Math.sin(time * TAU / (3 + m.sway * 5) + m.sway * 9);
   let alpha = m.glow * twinkle * smooth(t / .12) * (1 - smooth((t - .7) / .3));
   // The invitation gathers the cloud back into the bulb.

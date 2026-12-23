@@ -5,6 +5,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type 
 import { LoadingMark } from "./loading-mark";
 import { rememberIntro } from "@/lib/intro";
 import { startColumn } from "./column";
+import { startHover } from "./hover";
 import { followScroll, restAt, STORY } from "./follow-scroll";
 import { artwork, INTRO_PACE, startStudio } from "./studio";
 import { writeQuestion } from "./write-question";
@@ -158,7 +159,9 @@ export function CreatorsHero({ beats, introSeen = false }: { beats: Beat[]; intr
       : undefined;
     lights.current = column ?? null;
     const stop = followScroll(section, rail, text, panels, svg, layers, () => pausedNow.current, column);
-    return () => { stop(); column?.dispose(); lights.current = null; };
+    const float = section.querySelector<HTMLElement>("[data-float]");
+    const stopHover = float ? startHover(section, float, section.querySelector<HTMLElement>("[data-pool]")) : () => {};
+    return () => { stop(); stopHover(); column?.dispose(); lights.current = null; };
   }, []);
 
   function replay() {
@@ -185,6 +188,8 @@ export function CreatorsHero({ beats, introSeen = false }: { beats: Beat[]; intr
     >
       <div className={styles.inner}>
         <div className={styles.stage}>
+          {/* Everything that hovers moves together, so no seam opens between them. */}
+          <div className={styles.float} data-float="">
           <div className={styles.glass} data-glass="" role="img"
             aria-label="Inside a glowing light bulb, people sketch, build and try a new app together.">
             <Atmosphere aura={aura} />
@@ -198,6 +203,9 @@ export function CreatorsHero({ beats, introSeen = false }: { beats: Beat[]; intr
           </div>
           {/* The column of light the bulb emits and draws back in as the page scrolls. */}
           <canvas ref={stream} className={styles.column} aria-hidden="true" />
+          </div>
+          {/* The pool of light under the bulb stays on the ground as it hovers. */}
+          <div className={styles.pool} data-pool="" aria-hidden="true" />
         </div>
         <div ref={area} className={styles.content}>
           {beats.map(({ id, content }, i) => (

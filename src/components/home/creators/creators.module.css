@@ -1,5 +1,6 @@
 .hero {
   --nav: 88px;
+
   /* The opening's pace: 1 / INTRO_PACE in studio.ts. */
   --intro-time: .8;
   --size: min(52vw, calc(96svh - var(--nav)), 824px);
@@ -64,6 +65,27 @@
 .ink > g {
   filter: drop-shadow(0 0 3px #ffd75c) drop-shadow(0 0 10px #ff8c17);
 }
+/* The bulb, its light and its particles hover together in this layer
+   (hover.ts moves it; phones hover downward, toward the pool). */
+.float { position: absolute; inset: 0; will-change: transform; }
+/* The pool of light under the brass base (it used to sit in the halo).
+   Same box as the glass, a little taller so the glow isn't cut off. */
+.pool {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--size);
+  height: calc(var(--size) * 1.1);
+  /* Placed with margins, not a transform, so scaling keeps it on the ground. */
+  margin: calc(var(--size) * -.49) 0 0 calc(var(--size) * -.5);
+  transform-origin: 50% 89.1%;
+  pointer-events: none;
+  opacity: .8;
+  background:
+    radial-gradient(ellipse 16.5% .41% at 50% 88.95%, #ffe1a66b, transparent),
+    radial-gradient(ellipse 36% 2.27% at 50% 89.1%, #ff8e244d, transparent);
+}
+.hero[data-creators-intro]:not([data-ready]) .pool { opacity: .085; }
 .glass {
   width: var(--size);
   isolation: isolate;
@@ -141,8 +163,6 @@
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(ellipse 5.5% .3% at 50% 81.9%, #ffe1a66b, transparent),
-    radial-gradient(ellipse 12% 1.65% at 50% 82%, #ff8e244d, transparent),
     radial-gradient(ellipse 17% 17% at 50% 72%, #d2772336, transparent),
     radial-gradient(ellipse 29% 56% at 50% 45%, #e68a321c 21%, #ef84132b 40%, #a6500b0e 76%, transparent);
 }
@@ -322,6 +342,7 @@
 .controls button:focus-visible, .skip:focus-visible { outline: 2px solid #ffd21a; }
 
 @keyframes arrive { from { opacity: 0; } to { opacity: 1; } }
+
 /* The opposite of where the bulb is heading, then home. --drop is the phone's rise. */
 @keyframes trail {
   0% { translate: 0 0; }
@@ -403,7 +424,9 @@
   }
   .hero[data-creators-intro][data-ready] .mark use:last-child { color: inherit; }
   .hero[data-creators-intro][data-ready] canvas { animation: arrive calc(.65s * var(--intro-time)) calc(.22s * var(--intro-time)) both; }
-  .hero[data-creators-intro][data-ready] .atmosphere { animation: spill calc(4.28s * var(--intro-time)) ease both; }
+  .hero[data-creators-intro][data-ready] .atmosphere,
+  .hero[data-creators-intro][data-ready] .pool { animation: spill calc(4.28s * var(--intro-time)) ease both; }
+
   .hero[data-creators-intro]:not([data-ready]) .aura { opacity: 0; }
   .hero[data-creators-intro][data-ready] .aura { animation: arrive calc(2.45s * var(--intro-time)) calc(.87s * var(--intro-time)) both; }
   .hero[data-question] .stage,

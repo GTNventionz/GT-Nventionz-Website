@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BEATS, leadInAt, momentsAt, restAt, springStep, STORY, storyAt } from "./follow-scroll";
+import { hoverAt } from "./hover";
 
 function run(kick: number) {
   const dt = 1 / 60;
@@ -82,5 +83,24 @@ describe("lead-in between beats", () => {
   it("leaves something fully readable half-way through", () => {
     expect(leadInAt(-.5, 1)).toBeLessThan(.1);
     expect(leadInAt(.5, 0)).toBeLessThan(.1);
+  });
+});
+
+describe("the bulb's hover", () => {
+  it("rests in place when rigid, whatever the moment in the hover", () => {
+    for (const shape of [0, .3, 1]) expect(hoverAt(shape, 0, -12).y + 0).toBe(0);
+  });
+
+  it("rises up to the full lift on laptops, and sinks toward the pool on phones", () => {
+    expect(hoverAt(1, 1, -12).y).toBe(-12);
+    expect(hoverAt(1, 1, 6).y).toBe(6);
+  });
+
+  it("widens and softens the pool as the bulb rises, tightens it as it sinks", () => {
+    const up = hoverAt(1, 1, -12), down = hoverAt(1, 1, 6), rest = hoverAt(0, 1, -12);
+    expect(up.poolX).toBeGreaterThan(rest.poolX);
+    expect(up.poolLight).toBeLessThan(rest.poolLight);
+    expect(down.poolX).toBeLessThan(rest.poolX);
+    expect(down.poolLight).toBeGreaterThan(rest.poolLight);
   });
 });
