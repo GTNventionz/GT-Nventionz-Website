@@ -472,9 +472,10 @@
   .hero[data-paused] .layer circle { animation-play-state: paused; }
   .hero[data-creators-intro] .content { opacity: 0; pointer-events: none; }
   .hero[data-creators-intro] .content:focus-within { opacity: 1; }
-  .hero[data-question] .eyebrow { animation: copyIn calc(.58s * var(--intro-time)) calc(.64s * var(--intro-time)) var(--ease) both; }
-  .hero[data-question] .intro { animation: copyIn calc(.48s * var(--intro-time)) calc(2.26s * var(--intro-time)) var(--ease) both; }
-  .hero[data-question] .actions { animation: copyIn calc(.48s * var(--intro-time)) calc(2.39s * var(--intro-time)) var(--ease) both; }
+  /* Only the opening's own words: the later beats use the same styles. */
+  .hero[data-question] .beat:first-child .eyebrow { animation: copyIn calc(.58s * var(--intro-time)) calc(.64s * var(--intro-time)) var(--ease) both; }
+  .hero[data-question] .beat:first-child .intro { animation: copyIn calc(.48s * var(--intro-time)) calc(2.26s * var(--intro-time)) var(--ease) both; }
+  .hero[data-question] .beat:first-child .actions { animation: copyIn calc(.48s * var(--intro-time)) calc(2.39s * var(--intro-time)) var(--ease) both; }
 }
 @media (scripting: none) {
   .mark, .glass canvas, .skip { display: none; }
