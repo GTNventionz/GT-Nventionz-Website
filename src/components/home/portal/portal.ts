@@ -28,7 +28,7 @@ export function startPortal(parts: Parts) {
   const { hero, track, canvas, beats, shade } = parts;
   const reduced = matchMedia(MOTION), stacked = matchMedia(NARROW), header = document.querySelector<HTMLElement>("header");
   const units = beats.map(beat => Array.from(beat.querySelectorAll<HTMLElement>("[data-unit]")));
-  let engine: Engine | null = null, gone = false, seen = true;
+  let engine: Engine | null = null, gone = false, flat = false, seen = true;
   let p = 0, time = 0, last = 0, frame = 0, on = false, openedAt = hero.hasAttribute("data-creators-intro") ? 0 : -1e9, current = -1, lamp = 0, lampTo = 0;
   let handed = { motes: 0, time: 0 }; // the lights carry on from where the opening left them
   let boxes: { left: number; top: number; right: number; bottom: number }[] = [], shown = "";
@@ -105,6 +105,7 @@ export function startPortal(parts: Parts) {
 
   function tick(at: number) {
     frame = 0;
+    if (flat) return;
     const real = last ? (at - last) / 1000 : 1 / 60, dt = Math.min(real, .05), still = reduced.matches, halted = still || parts.paused();
     last = at;
     take();
@@ -125,7 +126,7 @@ export function startPortal(parts: Parts) {
     if (seen && !document.hidden && (!halted || Math.abs(to - p) > .0003 || !on || Math.abs(lampTo - lamp) > .01)) wake();
     else last = 0;
   }
-  function wake() { if (!frame && !gone) frame = requestAnimationFrame(tick); }
+  function wake() { if (!frame && !gone && !flat) frame = requestAnimationFrame(tick); }
 
   // ---- going somewhere ------------------------------------------------------
   let ride = 0;
@@ -214,6 +215,15 @@ export function startPortal(parts: Parts) {
   ];
   for (const [on_, type, handler, options] of listen) on_.addEventListener(type, handler, options);
 
+  // The same story as plain, stacked sections, with every word in place.
+  function lieFlat() {
+    engine = null;
+    flat = true;
+    for (const unit of units.flat()) unit.style.opacity = unit.style.transform = "";
+    for (const beat of beats) beat.style.pointerEvents = "";
+    shade.style.opacity = "0";
+    hero.dataset.flat = "";
+  }
   async function open() {
     try {
       engine = createEngine(canvas, parts.painting);
@@ -229,7 +239,7 @@ export function startPortal(parts: Parts) {
       if (gone) return;
       console.warn(problem);
       release();
-      if (!engine?.ready(0)) { engine = null; hero.dataset.flat = ""; } // the same story as plain, stacked sections
+      if (!engine?.ready(0)) lieFlat();
     }
   }
   hero.toggleAttribute("data-story", true);

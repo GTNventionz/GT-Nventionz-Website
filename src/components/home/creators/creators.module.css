@@ -250,7 +250,9 @@
 .beat h1:focus, .beat h2:focus { outline: none; }
 /* Before the script has placed them, only the first beat is seen; the others
    stay in the reading order for everyone who listens. */
-.hero:not([data-story], [data-flat]) .beat + .beat { opacity: 0; pointer-events: none; }
+@media (scripting: enabled) {
+  .hero:not([data-story], [data-flat]) .beat + .beat { opacity: 0; pointer-events: none; }
+}
 @media (min-width: 768px) { .beat { left: 2rem; } .beat[data-side="right"] { right: 2rem; } }
 /* Laptops and up: the story starts on the logo's left edge, and the bulb sits
    a set gap beyond the headline (196px at 1280, growing to 230px at 1920).
@@ -486,6 +488,7 @@
 .hero[data-flat] .inner { position: relative; height: auto; width: 100%; }
 .hero[data-flat] .stage { position: absolute; height: calc(100svh - var(--nav)); }
 .hero[data-flat] .content { grid-column: 1 / -1; }
+.hero[data-flat] .anchor { top: calc(var(--n) * (100svh - var(--nav))); }
 .hero[data-flat] .beat, .hero[data-flat] .beat + .beat { position: relative; inset: auto; width: auto; transform: none; opacity: 1; pointer-events: auto; min-height: calc(100svh - var(--nav)); padding: 12vh 6vw; display: flex; align-items: center; }
 .hero[data-flat] .beat > * { max-width: min(34rem, 100%); }
 .hero[data-flat] .beat + .beat { background: linear-gradient(90deg, rgba(14, 7, 2, .92), rgba(14, 7, 2, .8) 50%, rgba(14, 7, 2, .3)), var(--place) center / cover; }
@@ -498,6 +501,7 @@
   .hero .inner { position: relative; height: auto; width: 100%; }
   .hero .stage { position: absolute; height: calc(100svh - var(--nav)); }
   .hero .content { grid-column: 1 / -1; }
+  .hero .anchor { top: calc(var(--n) * (100svh - var(--nav))); }
   .hero .beat, .hero .beat + .beat { position: relative; inset: auto; width: auto; transform: none; opacity: 1; pointer-events: auto; min-height: calc(100svh - var(--nav)); padding: 12vh 6vw; display: flex; align-items: center; }
   .hero .beat > * { max-width: min(34rem, 100%); }
   .hero .beat + .beat { background: linear-gradient(90deg, rgba(14, 7, 2, .92), rgba(14, 7, 2, .8) 50%, rgba(14, 7, 2, .3)), var(--place) center / cover; }
@@ -505,6 +509,19 @@
   .hero .beat[data-beat="3"] { --place: url(/world/terrace.webp); }
   .hero .beat[data-beat="4"] { --place: url(/world/shops.webp); }
   .hero .beat[data-beat="5"] { --place: url(/world/summit.webp); }
+}
+/* Stacked on a phone: the bulb first, then its words beneath it. */
+@media (max-width: 740px), (max-aspect-ratio: 10/11) {
+  .hero[data-flat] .stage { position: relative; height: var(--size); }
+  .hero[data-flat] .content { grid-row: 2; }
+  .hero[data-flat] .beat:first-child { min-height: 0; padding: 3vh 5vw 8vh; }
+  .hero[data-flat] .beat { justify-content: center; }
+  @media (scripting: none) {
+    .hero .stage { position: relative; height: var(--size); }
+    .hero .content { grid-row: 2; }
+    .hero .beat:first-child { min-height: 0; padding: 3vh 5vw 8vh; }
+    .hero .beat { justify-content: center; }
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .controls, .skip { display: none; }
