@@ -53,7 +53,7 @@ export function makeMotes(count = 200): Mote[] {
       rate: .4 + near * .6,
       drift: .008 + near * .012,
       size: 1.6 + near * 6.4,
-      glow: .3 + near * .62,
+      glow: .55 + near * .45,
       sway: random(),
     };
   });
@@ -71,7 +71,7 @@ export function moteAt(m: Mote, s: number, pull = 0, time = 0) {
     .014 * Math.sin((t * 2.5 + m.sway) * TAU) +
     .006 * Math.sin(time * TAU / (5 + m.sway * 4) + m.sway * 6);
   let y = m.oy + m.dy * along - .08 * t;
-  const twinkle = .78 + .22 * Math.sin(time * TAU / (3 + m.sway * 5) + m.sway * 9);
+  const twinkle = .86 + .14 * Math.sin(time * TAU / (3 + m.sway * 5) + m.sway * 9);
   let alpha = m.glow * twinkle * smooth(t / .12) * (1 - smooth((t - .7) / .3));
   // The invitation gathers the cloud back into the bulb.
   x += (HEART.x - x) * pull * .9;
@@ -90,11 +90,12 @@ export function startColumn(canvas: HTMLCanvasElement, moving: () => boolean, co
   const paint = sprite.getContext("2d");
   if (paint) {
     const g = paint.createRadialGradient(32, 32, 0, 32, 32, 32);
-    // Pale, warm cream-gold: near white at the core, a soft pale halo.
-    g.addColorStop(0, "#fffdf6");
-    g.addColorStop(.14, "#fff3d2");
-    g.addColorStop(.38, "#ffe2a666");
-    g.addColorStop(1, "#ffd58a00");
+    // Bright points of light: a lit, near-white core and a warm cream-gold halo.
+    g.addColorStop(0, "#ffffff");
+    g.addColorStop(.16, "#fff9e8");
+    g.addColorStop(.3, "#ffe4a2e0");
+    g.addColorStop(.55, "#ffc9667a");
+    g.addColorStop(1, "#ffb84a00");
     paint.fillStyle = g;
     paint.fillRect(0, 0, 64, 64);
   }
