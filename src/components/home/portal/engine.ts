@@ -23,6 +23,11 @@ const EXTRAS = [ // pictures that go with each place
   ["bulb-fine", "leaves", CREW.rail, ...CREW.groups.flatMap(({ cast, picture }) => [picture, `${cast}-heads`])],
   ["column", "vista"], [], [],
 ];
+// Everyone and everything that the bulb's own painting shows in front of the plaza.
+const COMPANY = [
+  ...SCENES[0].layers.flatMap(({ picture, cast }) => cast ? [picture, `${cast}-heads`] : [picture]),
+  CREW.rail, ...CREW.groups.map(({ picture }) => picture),
+];
 const FINE_CREW = 2.4; // the sharpest the people on the balconies are ever drawn, px per unit
 const soft = (t: number) => t < .5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
 const idle = () => new Promise<void>(done => {
@@ -84,6 +89,7 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
 
   // ---- loading --------------------------------------------------------------
   const ready = new Set<number>(), begun = new Set<number>();
+  let opened = Infinity; // when the glass could first open
   const far = (i: number) => pictures.load(`${SCENES[i].name}-far`, { mip: false });
   const mask = (i: number) => pictures.load(`${SCENES[i].name}-mask`, { mip: false, clear: false });
   // Phones and wide screens use different paintings. One that will not load
@@ -101,14 +107,19 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
         ...(layer.cast && Object.keys(CASTS[layer.cast].heads).length ? [pictures.load(`${layer.cast}-heads`)] : []),
       ]),
     ]);
-    // Work out how everyone bends now, not in the middle of the move that shows them.
-    for (const layer of layers) if (layer.cast && !gone) {
-      await idle();
-      figures.troupe(layer.cast, narrow ? layer.phone?.full : undefined);
-    }
-    if (i === 0) for (const { cast } of CREW.groups) if (!gone) { await idle(); figures.troupe(cast); }
+    await rehearse(i, narrow);
     ready.add(i);
     if (narrow !== phoneFirst()) void loadScene(i); // turned while it was loading
+  }
+
+  // Work out how everyone bends now, not in the middle of the move that shows them.
+  async function rehearse(i: number, narrow: boolean) {
+    const troupes = SCENES[i].layers.map(({ cast, phone }) => ({ cast, full: narrow ? phone?.full : undefined }));
+    for (const { cast, full } of i ? troupes : [...troupes, ...CREW.groups.map(({ cast }) => ({ cast, full: undefined }))]) {
+      if (!cast || gone) continue;
+      await idle();
+      figures.troupe(cast, full);
+    }
   }
 
   // ---- the people on the plaza's stairs: the bulb painting's own walkers -----
@@ -292,8 +303,8 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
     if (!layer.cast) { figures.show(figures.flat, false, values); return; }
     drawPeople(layer.cast, where.full, t, pointer.near * enter, 1, values);
   }
-  // Someone who arrives late fades in.
-  const arriving = ({ born }: Picture) => now.dt ? smooth((performance.now() - born) / 500) : 1;
+  // Someone who arrives after the glass could open fades in.
+  const arriving = ({ born }: Picture) => now.dt && born > opened ? smooth((performance.now() - born) / 500) : 1;
   // A group in conversation. `watch`: how much they notice the pointer, 0..1.
   function drawPeople(name: CastName, full: Full | undefined, time: number, watch: number, strength: number, values: Uniforms) {
     const { body, face, feel } = figures.troupe(name, full), large = picture(`${name}-heads`);
@@ -568,9 +579,13 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
 
   return {
     draw,
-    // Just enough to open the glass: a light copy of the first place stands in.
+    // Just enough to open the glass: a light copy of the first place stands in,
+    // but never without its people. One that cannot be had does not keep it shut.
     async loadFirst() {
-      await Promise.all([pictures.load("rim"), far(0), mask(0).catch(() => {}), loadStairs().catch(() => {})]);
+      const hopeful = [mask(0), loadStairs(), ...COMPANY.map(name => pictures.load(name))].map(coming => coming.catch(() => {}));
+      await Promise.all([pictures.load("rim"), far(0), ...hopeful]);
+      await rehearse(0, phoneFirst());
+      opened = performance.now();
       ready.add(0);
     },
     // Then every place in the order you meet them, or the one you asked for first.
