@@ -42,6 +42,17 @@ describe("bending a painted figure", () => {
     expect(y).toBeCloseTo(46);
   });
 
+  it("carries a rigid patch up with its joint and fades outside the outline", () => {
+    const patch: Part = { ...jaw, soft: -10 };
+    expect(weight(40, 50, patch)).toBe(1);
+    expect(weight(35, 50, patch)).toBeCloseTo(.5);
+    expect(weight(30, 50, patch)).toBe(0);
+    const points = Float32Array.from([50, 50, 50, 60, 60, 50]);
+    const bend = bindSkin(points, [head, patch]);
+    const out = bend(points.slice(), [{ stretch: .1 }, { turn: 90 }]);
+    expect([...out]).toEqual([50, 47, 40, 47, 50, 57]);
+  });
+
   it("returns to the painting exactly when nothing is posed", () => {
     const { points, triangles } = grid(0, 0, 100, 100, 4, 4);
     expect(bindSkin(points, [head, jaw])(new Float32Array(points.length), [])).toEqual(points);

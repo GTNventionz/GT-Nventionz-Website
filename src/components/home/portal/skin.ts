@@ -7,7 +7,7 @@ export type Point = [x: number, y: number];
 export type Part = {
   pivot: Point; // in the picture's own pixels
   area: Point[]; // the outline where the motion begins
-  soft: number; // how far inside it the motion is full, px
+  soft: number; // positive fades inside, negative fades outside a rigid patch, px
 };
 // Stretch is a fraction of the height above the pivot, independent of picture size.
 export type Pose = { turn?: number; x?: number; y?: number; stretch?: number };
@@ -30,15 +30,43 @@ export function distance(x: number, y: number, outline: Point[]) {
 }
 
 export function weight(x: number, y: number, part: Part) {
-  const t = Math.max(0, Math.min(1, -distance(x, y, part.area) / part.soft));
+  const d = distance(x, y, part.area);
+  const t = Math.max(0, Math.min(1, part.soft < 0 ? 1 + d / part.soft : -d / part.soft));
   return t * t * (3 - 2 * t);
 }
 
 type Pull = { index: Uint16Array; amount: Float32Array };
 
+// A rigid patch rides on the previous part at its pivot. Where two heads
+// touch, they share a pivot. Blend by direction from that point so the
+// transition gets wider with distance, even on a different size grid.
+function patches(points: Float32Array, parts: Part[]) {
+  const rigid = parts.flatMap((p, i) => p.soft < 0 ? [i] : []);
+  return rigid.flatMap(i => {
+    const part = parts[i], [px, py] = part.pivot;
+    const j = rigid.find(k => k !== i && parts[k].pivot[0] === px && parts[k].pivot[1] === py) ?? i;
+    if (j < i) return [];
+    const centre = (k: number, axis: number) => parts[k].area.reduce((sum, p) => sum + p[axis], 0) / parts[k].area.length;
+    const dx = centre(i, 0) - centre(j, 0), dy = centre(i, 1) - centre(j, 1);
+    const length = Math.hypot(dx, dy);
+    const vertices: number[] = [];
+    for (let v = 0; v < points.length; v += 2) {
+      const x = points[v], y = points[v + 1];
+      const w = i === j ? weight(x, y, part) : Math.max(weight(x, y, part), weight(x, y, parts[j]));
+      if (w <= .001) continue;
+      const a = x - px, b = y - py;
+      const mix = length ? .5 + .5 * (a * dx + b * dy) / (length * Math.hypot(a, b, part.soft)) : 1;
+      vertices.push(v, w, mix);
+    }
+    return [{ i, j, px, py, vertices }];
+  });
+}
+
 // `points` is x, y, x, y... in picture pixels.
 export function bindSkin(points: Float32Array, parts: Part[]) {
-  const pulls: Pull[] = parts.map(part => {
+  const fixed = patches(points, parts);
+  const pulls: (Pull | undefined)[] = parts.map(part => {
+    if (part.soft < 0) return;
     const index: number[] = [], amount: number[] = [];
     for (let i = 0; i < points.length / 2; i++) {
       const w = weight(points[i * 2], points[i * 2 + 1], part);
@@ -47,12 +75,14 @@ export function bindSkin(points: Float32Array, parts: Part[]) {
     return { index: Uint16Array.from(index), amount: Float32Array.from(amount) };
   });
   // How strongly each earlier part carries a later part's pivot.
-  const carried = parts.map((part, i) => parts.slice(0, i).map(other => weight(...part.pivot, other)));
+  const carried = parts.map((part, i) => parts.slice(0, i).map(other => other.soft < 0 ? 0 : weight(...part.pivot, other)));
 
   return function bend(out: Float32Array, poses: Pose[]) {
     out.set(points);
     const pivots = parts.map(part => [...part.pivot] as Point);
     parts.forEach((_, i) => {
+      const pull = pulls[i];
+      if (!pull) return;
       const { turn = 0, x = 0, y = 0, stretch = 0 } = poses[i] ?? {};
       if (!turn && !x && !y && !stretch) return;
       const angle = turn * Math.PI / 180, cos = Math.cos(angle), sin = Math.sin(angle);
@@ -61,7 +91,7 @@ export function bindSkin(points: Float32Array, parts: Part[]) {
         const dx = vx - px, dy = vy - py + Math.min(0, vy - py) * stretch;
         return [vx + (px + x + dx * cos - dy * sin - vx) * w, vy + (py + y + dx * sin + dy * cos - vy) * w];
       };
-      const { index, amount } = pulls[i];
+      const { index, amount } = pull;
       for (let k = 0; k < index.length; k++) {
         const v = index[k] * 2;
         [out[v], out[v + 1]] = move(out[v], out[v + 1], amount[k]);
@@ -71,6 +101,33 @@ export function bindSkin(points: Float32Array, parts: Part[]) {
         if (w) pivots[j] = move(...pivots[j], w);
       }
     });
+    // Stretch lifts the joint without stretching the skull above it.
+    for (const { i, j, px, py, vertices } of fixed) {
+      const joint = (k: number) => {
+        const { turn = 0, x = 0, y = 0 } = poses[k] ?? {};
+        const chest = poses[k - 1] ?? {}, [cx, cy] = parts[k - 1]?.pivot ?? parts[k].pivot;
+        const angle = (chest.turn ?? 0) * Math.PI / 180;
+        const dx = px - cx, dy = py - cy, lift = Math.min(0, dy) * (chest.stretch ?? 0);
+        return {
+          x: (chest.x ?? 0) + x + dx * (Math.cos(angle) - 1) - (dy + lift) * Math.sin(angle),
+          y: (chest.y ?? 0) + y + dx * Math.sin(angle) + (dy + lift) * Math.cos(angle) - dy,
+          turn: turn + (chest.turn ?? 0),
+        };
+      };
+      const a = joint(i), b = i === j ? a : joint(j);
+      const x = (a.x + b.x) * (i === j ? .5 : .42), y = (a.y + b.y) * .5;
+      // Limit the difference across shared paint to 2.8 degrees.
+      const mid = (a.turn + b.turn) / 2, delta = 1.4 * Math.tanh((a.turn - b.turn) / 2.8);
+      const left = (mid + delta) * Math.PI / 180, right = (mid - delta) * Math.PI / 180;
+      const ca = Math.cos(left), sa = Math.sin(left), cb = Math.cos(right), sb = Math.sin(right);
+      for (let k = 0; k < vertices.length; k += 3) {
+        const v = vertices[k], w = vertices[k + 1], mix = vertices[k + 2];
+        const c = cb + mix * (ca - cb), s = sb + mix * (sa - sb);
+        const dx = points[v] - px, dy = points[v + 1] - py;
+        out[v] += w * (px + x + dx * c - dy * s - out[v]);
+        out[v + 1] += w * (py + y + dx * s + dy * c - out[v + 1]);
+      }
+    }
     return out;
   };
 }

@@ -1,8 +1,8 @@
 // A line cues both the speaker and the people listening. All motion is a
 // function of scene time, even when the visitor scrolls backwards.
 import {
-  BUSINESS, BUSINESS_PARTS, BUSINESS_TURNS, CREATOR_BREATHS, CREATORS_PARTS, FOUNDERS, FOUNDERS_PARTS,
-  HAND_BEATS, SHIFTS, TABLE, TABLE_PARTS, type PartData, type Role, type Span,
+  BUSINESS, BUSINESS_PARTS, BUSINESS_TURNS, CREATOR_BREATHS, CREATORS_PARTS, FOUNDERS, FOUNDERS_PARTS, FOUNDERS_TURNS,
+  HAND_BEATS, SHIFTS, TABLE, TABLE_PARTS, TABLE_TURNS, type PartData, type Role, type Span, type Turn,
 } from "./cast-data";
 import { HEADS, type Head } from "./heads-data";
 import type { Point, Pose } from "./skin";
@@ -77,7 +77,7 @@ export function mouthAt(t: number, voice: Voice, seed: number): Omit<Mouth, "lid
   const [from, to] = voice.laughs ?? [99, 99];
   const laughing = around(t, t => smooth((t - from) / .35) * smooth((to - t) / .45)
     * (.66 + .12 * Math.sin(TAU * Math.abs(voice.chuckle ?? 25 / 12) * (t - from) + seed)));
-  const smiling = around(t, t => smooth((t - from + .5) / .5) * smooth((to + 1.1 - t) / .8));
+  const smiling = around(t, t => smooth((t - from + .5) / .5) * smooth((from + .35 - t) / .35));
   const jaw = Math.max(speaking * jawAt(t, seed) * (voice.volume ?? 1), laughing);
   return { open, jaw, closed: (1 - open) * (1 - smiling) };
 }
@@ -136,8 +136,8 @@ const pulse = (t: number, at: number, rise: number, fall: number) =>
   smooth(1 + (t - at) / rise) * smooth(1 - (t - at) / fall);
 
 // The first word cues the lean. Later stresses can fall well into the sentence.
-function gesture(t: number, { start, end, reach }: Line, release: number) {
-  const stroke = smooth((t - start + .16) / .41) * smooth((end + .14 - t) / release);
+function gesture(t: number, { start, end, reach }: Line, release: number, hold = .14) {
+  const stroke = smooth((t - start + .16) / .41) * smooth((end + hold - t) / release);
   return reach * stroke * (1 + .21 * pulse(t, start + .25, .26, .55));
 }
 
@@ -149,14 +149,15 @@ function emphasis(t: number, { start, beats }: Line) {
 
 // Each move begins where the last one ended. The head catches up, passes
 // the chest a little and settles. The host takes longer to lean over the phone.
-function businessTurn(who: string, t: number, head: boolean) {
+function turnAt(keys: Turn[], t: number, head: boolean, passHead = false) {
+  t = wrap(t - keys[0][0]) + keys[0][0];
   let from = 0;
-  for (const [at, duration, chest, gaze, headTime] of BUSINESS_TURNS[who]) {
+  for (const [at, duration, chest, gaze, headTime] of keys) {
     const elapsed = t - at - (head ? .1 : 0);
     if (elapsed <= 0) break;
     const to = head ? gaze : chest;
     const travel = head ? headTime ?? Math.max(.35, duration - .12) : duration;
-    const overshoot = head && duration < 1 && Math.abs(to - from) > .65;
+    const overshoot = head && passHead && duration < 1 && Math.abs(to - from) > .65;
     if (elapsed < travel + (overshoot ? .18 : 0)) {
       const pass = overshoot ? .46 * Math.sign(to - from) * pulse(elapsed, travel, .26, .18) : 0;
       return from + (to - from) * smooth(elapsed / travel) + pass;
@@ -198,25 +199,36 @@ function spring(target: (t: number) => number, frequency: number) {
 }
 
 function stage(picture: Point, data: PartData[], heads: Record<string, Head>, roles: Record<string, Role>) {
+  const turns = roles === BUSINESS ? BUSINESS_TURNS : roles === TABLE ? TABLE_TURNS : FOUNDERS_TURNS;
   const lines = linesFor(roles), blinks = blinksFor(lines, roles);
   const voices = Object.entries(roles).map(([who, role]) => ({ who, ...role, blinks: blinks[who] }));
   const find = (who: string, part: string) => data.find(d => d.who === who && d.part === part)!;
   const keyed = (d: PartData, t: number) => d.track ? track(d.track, t) : 0;
-  const writing: Span[] = [[1.7, 3.75], [5.15, 6.42], [13.64, 15], [19.25, 21.8]];
+  const writing: Span[] = [[1.7, 3.22], [5.03, 6.14], [13.47, 14.76], [19.25, 21.21]];
   const notes = (t: number) => Math.max(...writing.map(span => during(t, span, .39)));
 
   function rehearse(body: PartData, index: number) {
     const { who } = body, head = find(who, "head"), role = roles[who];
+    const keys = turns[who];
     const own = lines.filter(line => line.who === who);
-    const listening = lines.filter(line => line.who !== who).map(({ who: speaker, start, end, order }) => {
-      const side = Math.sign(find(speaker, "head").pivot[0] - head.pivot[0]);
+    const listening = lines.filter(line => line.who !== who).map(({ start, end, order }) => {
       const response = (index + order) % 3;
-      const delay = .1 + response * .065;
-      const nod = start + (end - start) * (.57 + .13 * response);
-      return { side, start, end, delay, nod };
-    });
+      const nod = start + (end - start) * (.46 + .105 * response);
+      return { start, end, nod };
+    }).filter(({ nod }) => !own.some(line => Math.abs(line.start - nod) < 1.15));
     const [from, to] = role?.laughs ?? [0, 0];
-    const laugh = (t: number) => smooth((t - from) / .5) * smooth(1 - (t - to + .16) / .97);
+    // The maker has to draw breath for the next line before the others settle.
+    const recover = who === "maker" ? to - .5 : to - .16;
+    const laugh = (t: number) => smooth((t - from) / .5) * smooth(1 - (t - recover) / (who === "maker" ? .68 : .97));
+    // Save some of the breath for the beat before the first word.
+    const inhaleAt = (t: number) => {
+      const base = breath(t, role.breath);
+      for (const { start } of own) {
+        const before = wrap(start - t);
+        if (before < 1.5) return base * (1 - .39 * smooth((1.5 - before) / .98) * smooth((before - .12) / .39));
+      }
+      return base;
+    };
     const shake = (t: number) => during(t, [from, to], .36) * Math.sin((t - from) * Math.abs(role.chuckle) * TAU);
     const chin = who === "maker" || who === "elder";
     // The writer's brow and the maker's ear share a grid square.
@@ -224,12 +236,8 @@ function stage(picture: Point, data: PartData[], heads: Record<string, Head>, ro
     const business = roles === BUSINESS;
     const turnHead = (t: number) => {
       if (!role) return keyed(head, t) - .12 * breath(wrap(t - .13), CREATOR_BREATHS[who]);
-      let turn = business ? businessTurn(who, t, true) : keyed(head, t);
+      let turn = turnAt(keys, t, true, business && who !== "owner");
       for (const line of own) {
-        if (!business) {
-          const lean = who === "writer" ? -2.18 : chin ? 1.2 : 1.48;
-          turn += role.faces * lean * gesture(t, line, .56);
-        }
         // The owner's first stresses already fall on her opening move.
         if (who !== "owner") turn += role.faces * .88 * emphasis(t, line);
       }
@@ -239,17 +247,22 @@ function stage(picture: Point, data: PartData[], heads: Record<string, Head>, ro
         }
       }
       if (business) {
+        if (who === "owner") {
+          turn += 1.5 * pulse(t, 3.1, .32, .51) + .8 * pulse(t, 4.4, .31, .46);
+          for (const { start } of own) turn += .58 * pulse(t, start + .29, .22, .29);
+        }
         if (who === "elder") {
+          turn -= pulse(t, 3.8, .33, .54);
           turn -= pulse(t, 8.86, .34, .55) + pulse(t, 17.93, .38, .61) + 1.5 * pulse(t, 22.8, .39, .58);
         }
         return turn - role.faces * .23 * shake(t - .1);
       }
-      for (const { side, start, end, delay, nod } of listening) {
-        const look = smooth((t - start - delay) / .33) * smooth((end + .08 - t) / .59);
-        turn += side * 1.53 * look + role.faces * .72 * pulse(t, nod, .26, .38);
+      for (const { start, end, nod } of listening) {
+        if (end - start > 1.4) turn += role.faces * .65 * pulse(t, nod, .26, .38);
         if (end - start > 3) turn += role.faces * .56 * pulse(t, nod - .85, .23, .42);
       }
-      if (who === "writer") turn -= .88 * notes(t);
+      if (who === "writer") turn -= .88 * notes(t) + 2 * during(t, [22.2, 23.91], .42);
+      if (who === "maker") turn -= pulse(t, 23.1, .33, .53);
       const lag = who === "writer" ? .05 : .09;
       const lift = who === "maker" ? 2.1 : 2.45;
       return turn - role.faces * (Math.sign(role.chuckle) * lift * laugh(t - lag) + .52 * shake(t - lag));
@@ -260,7 +273,7 @@ function stage(picture: Point, data: PartData[], heads: Record<string, Head>, ro
     // Cancel the part of the chest's travel that arrived too early at this joint.
     function lag(t: number, delay: number, d: PartData) {
       if (!business) return 0;
-      const degrees = businessTurn(who, t - delay, false) - businessTurn(who, t, false);
+      const degrees = turnAt(keys, t - delay, false) - turnAt(keys, t, false);
       return (body.pivot[1] - d.pivot[1]) * degrees * Math.PI / 180;
     }
 
@@ -271,17 +284,13 @@ function stage(picture: Point, data: PartData[], heads: Record<string, Head>, ro
             const follow = shift(who, t - .15);
             return { turn: -.05 * follow, x: 2.3 * follow, stretch: rise * breath(t, CREATOR_BREATHS[who]) };
           }
-          const inhale = breath(t, role.breath);
-          if (business) return { turn: businessTurn(who, t, false), stretch: rise * (inhale + .42 * shake(t)) };
-          let turn = keyed(body, t);
-          for (const line of own) turn += (who === "writer" ? .4 : role.faces * .82) * gesture(t, line, .66);
-          for (const { side, start, end, delay } of listening) {
-            turn += side * .56 * smooth((t - start - delay - .06) / .34) * smooth((end + .06 - t) / .58);
-          }
+          const inhale = inhaleAt(t);
+          let turn = turnAt(keys, t, false);
+          if (business) return { turn, stretch: rise * (inhale + .42 * shake(t)) };
           if (who === "writer") turn += .9 * smooth((t - 10.4) / .5) * smooth((12.78 - t) / 1.2);
           else if (who === "maker") turn -= .8 * laugh(t - .04);
           else turn -= role.faces * (Math.sign(role.chuckle) * 1.03 * laugh(t) + .1 * shake(t));
-          return { turn: turn - role.faces * .1 * inhale, stretch: rise * (inhale + .25 * shake(t)) };
+          return { turn, stretch: rise * (inhale + .25 * shake(t)) };
         }
         // The jacket already carries part of the hip shift.
         case "hips": return { x: 4.5 * shift(who, t) - 2.3 * shift(who, t - .15) };
@@ -308,26 +317,43 @@ function stage(picture: Point, data: PartData[], heads: Record<string, Head>, ro
           return { turn: phone ? turn : turn + handBeat(who, t), x: lag(t, delay, d), y: 4 * lower };
         }
         case "arm": case "hand": case "finger": {
-          if (!role) {
-            const arm = find(who, "arm");
-            const at = d === arm ? t : t - .13;
-            return { turn: (d === arm ? 1 : 1.21) * keyed(arm, at) - .14 * breath(wrap(at - .1), CREATOR_BREATHS[who]) };
-          }
           const arm = d.part === "arm", finger = d.part === "finger";
-          const at = t - (arm ? .04 : .12);
-          const reach = arm ? (who === "guide" ? 2.08 : 2.94) : 3.1;
+          if (!role) {
+            const at = arm ? t : t - .13;
+            if (finger) return { turn: 1.65 * pulse(t, 16.89, .18, .28) };
+            const tap = arm ? 0 : 2.26 * pulse(t, 16.8, .21, .34);
+            return { turn: (arm ? 1 : 1.21) * keyed(find(who, "arm"), at) + tap - .14 * breath(wrap(at - .1), CREATOR_BREATHS[who]) };
+          }
+          if (who === "lead") {
+            const wrist = (t: number) => 4 * pulse(t, 19, .29, .5) - 3 * during(t, [19.96, 22.19], .34);
+            if (finger) return { turn: wrist(t - .08) - wrist(t) };
+            const at = t - (arm ? .04 : .12);
+            let turn = arm ? pulse(t, 19.08, .29, .5) - during(t, [20.04, 22.27], .34) : wrist(t) - handBeat(who, t);
+            for (const line of own) {
+              const reach = arm ? 2.94 : line.start > 12 ? 1.35 : 3.1;
+              turn -= reach * gesture(at, line, .53, line.start > 12 ? .53 : .14);
+            }
+            const sink = around(t, at => smooth((at - 22.6) / .77) * smooth((24.92 - at) / .42));
+            return { turn, y: arm ? 2.6 * sink : 0 };
+          }
+          // The finger tires first. Let the wrist catch up, then lift them together.
+          const sink = (t: number) => 2.08 * (smooth((t - 4.6) / 2.55) * smooth((8.72 - t) / .43)
+            + smooth((t - 10.85) / 2.64) * smooth((16.68 - t) / .48));
+          const at = t + (arm ? .1 : .02);
           let turn = 0;
           for (const line of own) {
-            // On the return to the board the guide lets her wrist drop.
-            const point = who === "guide" && !arm && line.start > 12 ? -.64 : 1;
-            if (!finger) turn -= point * reach * gesture(at, line, who === "lead" ? .53 : .84);
-            if (finger) turn -= 1.74 * emphasis(t - .07, line);
+            const reach = arm ? 2.08 : line.start > 12 ? -1.98 : 3.1;
+            if (!finger) turn -= reach * gesture(at, line, .84);
+            else turn -= 1.74 * emphasis(t - .07, line);
           }
-          if (who === "lead" && !arm) turn -= handBeat(who, t);
-          return { turn, y: who === "guide" && arm ? handBeat(who, t) : 0 };
+          if (finger) return { turn };
+          if (!arm) return { turn: turn + .8 * (sink(t) - sink(t - .2)) + .86 * pulse(t, 13.5, .47, .71) };
+          const drop = 4.04 * smooth((t - from - .21) / .48) * smooth((to + .99 - t) / .8);
+          return { turn, y: handBeat(who, t) + sink(t - .2) - breath(t, role.breath) + drop + .69 * shake(t - .21) };
         }
         case "pen": {
-          return { turn: notes(t) * (.8 * Math.sin(t * 1.1 * TAU) + .24 * Math.sin(t * 2.4 * TAU)) };
+          const strokes = pulse(t, 22.68, .14, .21) + pulse(t, 23.09, .16, .23);
+          return { turn: strokes + notes(t) * (.8 * Math.sin(t * 1.1 * TAU) + .24 * Math.sin(t * 2.4 * TAU)) };
         }
         case "typing": return { turn: .63 * (during(t, [5.1, 6.89]) + during(t, [14, 15.58])) * Math.sin(t * 2.9 * TAU) };
         case "rest": return { turn: .38 * shift(who, t - .24) };

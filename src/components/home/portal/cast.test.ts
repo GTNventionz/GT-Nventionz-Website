@@ -1,6 +1,6 @@
 import { CASTS, jawAt, lidAt, LOOP, mouthAt, track, type CastName } from "./cast";
 import { BUSINESS, FOUNDERS, TABLE } from "./cast-data";
-import { bindSkin, weight, type Point } from "./skin";
+import { bindSkin, distance, weight, type Point } from "./skin";
 import { BUSINESS_FULL, CREW, FOUNDERS_FULL } from "./scenes";
 
 const calm = { x: 0, y: 0 };
@@ -175,36 +175,28 @@ describe("the two halves of the conversation", () => {
 
   it.each(scenes)("takes a breath before speaking and turns to each new speaker at %s", name => {
     const roles = conversations[name];
-    const place = (who: string) => CASTS[name].parts.find(p => p.who === who && p.part === "head")!.pivot[0];
-    for (const [who, role] of Object.entries(roles)) for (const [start] of role.talks) {
+    const place = (who: string) => CASTS[name].heads[who].at[0];
+    for (const [who, role] of Object.entries(roles)) for (const [start, end] of role.talks) {
       const chest = partAt(name, who, "body");
       expect(chest(start).stretch!).toBeGreaterThan(chest(start - .85).stretch! + .002);
       expect(chest(start).stretch!).toBeGreaterThan(chest(start + .55).stretch!);
       for (const listener of Object.keys(roles).filter(id => id !== who)) {
-        const side = Math.sign(place(who) - place(listener));
-        if (name === "business") {
-          // A listener already facing the speaker can stay there and nod.
-          const head = partAt(name, listener, "head"), body = partAt(name, listener, "body");
-          expect(side * head(start + 1.45).turn!, listener + " at " + start).toBeGreaterThan(.7);
-          expect(side * body(start + 1.45).turn!).toBeGreaterThan(.25);
-          continue;
-        }
-        for (const part of ["head", "body"]) {
-          const pose = partAt(name, listener, part), before = pose(start).turn!;
-          const turn = Array.from({ length: 42 }, (_, i) => side * (pose(start + (i + 1) * frame).turn! - before));
-          expect(Math.max(...turn), listener + " " + part + " at " + start).toBeGreaterThan(part === "head" ? 1 : .25);
-        }
+        // A listener already facing the speaker can stay there and nod.
+        const side = Math.sign(place(who) - place(listener)), t = Math.min(start + 1.45, end - .15);
+        const head = partAt(name, listener, "head"), body = partAt(name, listener, "body");
+        expect(side * head(t).turn!, listener + " at " + start).toBeGreaterThan(.7);
+        expect(side * body(t).turn!, listener + " at " + start).toBeGreaterThan(.25);
       }
     }
   });
 
-  it("lets the lead's hair catch up, pass her head and settle as she turns to the maker", () => {
+  it("lets the lead's hair catch up, pass her head and settle as she eases back after her line", () => {
     const head = partAt("table", "lead", "head"), hair = partAt("table", "lead", "hair");
-    const start = TABLE.maker.talks[0][0];
+    const start = TABLE.lead.talks[0][1] + .3;
     const lag = (t: number) => head(start + t).turn! - hair(start + t).turn!;
-    expect(lag(.3)).toBeGreaterThan(.3);
-    expect(lag(.6)).toBeLessThan(-.06);
-    expect(Math.abs(lag(.86))).toBeLessThan(.04);
+    expect(lag(.3)).toBeLessThan(-.13);
+    expect(lag(.8)).toBeGreaterThan(.02);
+    expect(Math.abs(lag(1.02))).toBeLessThan(.04);
   });
 
   it("keeps the chin and knuckles together in the bent painting", () => {
@@ -275,14 +267,20 @@ describe("the two halves of the conversation", () => {
 
   it("shifts weight on planted feet and follows the pointing arm", () => {
     const arm = partAt("creators", "pointer", "arm");
-    for (const lift of [1, 9.4, 17.3]) {
-      expect(arm(lift + 1).turn!).toBeLessThan(arm(lift).turn! - 3);
-      for (const who of ["looker", "dreamer"]) {
-        const head = partAt("creators", who, "head");
-        expect(Math.abs(head(lift + .3).turn! - head(lift).turn!)).toBeLessThan(.2);
-        expect(head(lift + 1.28).turn!).toBeGreaterThan(head(lift + .3).turn! + 1.25);
-      }
+    const looker = partAt("creators", "looker", "head"), dreamer = partAt("creators", "dreamer", "head");
+    expect(arm(2).turn!).toBeLessThan(arm(1).turn! - 3);
+    for (const head of [looker, dreamer]) {
+      expect(Math.abs(head(1.3).turn! - head(1).turn!)).toBeLessThan(.2);
+      expect(head(2.28).turn!).toBeGreaterThan(head(1.3).turn! + 1.25);
     }
+    expect(arm(10.5).turn! - arm(11.9).turn!).toBeCloseTo(3, 0);
+    expect(Math.abs(looker(14).turn! - looker(10.5).turn!)).toBeLessThan(.2);
+    expect(dreamer(14).turn! - dreamer(12.9).turn!).toBeGreaterThan(2);
+    const wrist = partAt("creators", "pointer", "hand");
+    expect(wrist(16.8).turn! - wrist(16.55).turn!).toBeGreaterThan(2);
+    expect(looker(17.94).turn! - looker(17.12).turn!).toBeCloseTo(1.5, 0);
+    expect(Math.abs(dreamer(17.94).turn! - dreamer(17.12).turn!)).toBeLessThan(.4);
+    expect(dreamer(19).turn! - dreamer(18).turn!).toBeGreaterThan(2);
     const { act, parts } = CASTS.creators;
     const rest = Float32Array.from([778, 610, 491, 632, 190, 700, 778, 1390, 491, 1390, 190, 1390]);
     const bend = bindSkin(rest, parts), out = new Float32Array(rest.length);
@@ -385,37 +383,48 @@ function sample(name: CastName, points: Point[]) {
   return (t: number, look = calm, strength = 1) => bend(out, act(t, look, strength).poses);
 }
 
-// A profile can have full weight and still share a triangle with another face.
-// Sample the same 16 px triangles as the painting, including the phone crops.
-function distortion(name: keyof typeof conversations, points: Point[]) {
+function viewsFor(name: keyof typeof conversations) {
   const full = name === "business" ? BUSINESS_FULL : name === "founders" ? FOUNDERS_FULL : null;
   const balcony = CREW.groups.find(group => group.cast === name);
   const views = [{ scale: 1, offset: [0, 0], strength: 1 }];
-  if (full && balcony) {
-    views.push({ ...full, strength: 1 }, { ...views[0], strength: balcony.strength });
-  }
+  if (full && balcony) views.push({ ...full, strength: 1 }, { ...views[0], strength: balcony.strength });
+  // The table has no balcony. Stress it at the stronger of the two settings.
+  else views.push({ ...views[0], strength: Math.max(...CREW.groups.map(group => group.strength)) });
+  return views;
+}
+
+// Sample the same 16 px triangles as the painting, including the phone crops.
+function painted(name: CastName, points: Point[], { scale, offset: [ox, oy], strength }: ReturnType<typeof viewsFor>[number]) {
+  const vertices: Point[] = [];
+  const weights = points.map(([x, y]) => {
+    const col = (x * scale + ox) / 16, row = (y * scale + oy) / 16;
+    const i = Math.floor(col), j = Math.floor(row), u = col - i, v = row - j;
+    const corner = (c: number, r: number): Point => [(16 * c - ox) / scale, (16 * r - oy) / scale];
+    vertices.push(corner(i + 1, j), corner(i, j + 1), u + v <= 1 ? corner(i, j) : corner(i + 1, j + 1));
+    return u + v <= 1 ? [u, v, 1 - u - v] : [1 - v, 1 - u, u + v - 1];
+  });
+  const at = sample(name, vertices), xy = new Float32Array(points.length * 2);
+  return (t: number, look = calm) => {
+    const grid = at(t, look, strength);
+    weights.forEach(([a, b, c], k) => {
+      for (let d = 0; d < 2; d++) {
+        const p = k * 6 + d;
+        xy[k * 2 + d] = a * grid[p] + b * grid[p + 2] + c * grid[p + 4];
+      }
+    });
+    return xy;
+  };
+}
+
+function distortion(name: keyof typeof conversations, points: Point[]) {
   const chords = points.flatMap(([x, y], i) => points.slice(0, i).map(([a, b], j) =>
     ({ i: i * 2, j: j * 2, square: (x - a) ** 2 + (y - b) ** 2 })));
   let worst = 0;
-  for (const { scale, offset: [ox, oy], strength } of views) {
-    const vertices: Point[] = [];
-    const weights = points.map(([x, y]) => {
-      const col = (x * scale + ox) / 16, row = (y * scale + oy) / 16;
-      const i = Math.floor(col), j = Math.floor(row), u = col - i, v = row - j;
-      const corner = (c: number, r: number): Point => [(16 * c - ox) / scale, (16 * r - oy) / scale];
-      vertices.push(corner(i + 1, j), corner(i, j + 1), u + v <= 1 ? corner(i, j) : corner(i + 1, j + 1));
-      return u + v <= 1 ? [u, v, 1 - u - v] : [1 - v, 1 - u, u + v - 1];
-    });
-    const at = sample(name, vertices), xy = new Float32Array(points.length * 2);
+  for (const view of viewsFor(name)) {
+    const at = painted(name, points, view);
     for (const look of [calm, { x: 1, y: -1 }, { x: -1, y: 1 }, { x: 1, y: 1 }, { x: -1, y: -1 }]) {
       for (let f = 0; f < LOOP * 60; f++) {
-        const grid = at(f * frame, look, strength);
-        weights.forEach(([a, b, c], k) => {
-          for (let d = 0; d < 2; d++) {
-            const p = k * 6 + d;
-            xy[k * 2 + d] = a * grid[p] + b * grid[p + 2] + c * grid[p + 4];
-          }
-        });
+        const xy = at(f * frame, look);
         for (const { i, j, square } of chords) {
           const moved = (xy[i] - xy[j]) ** 2 + (xy[i + 1] - xy[j + 1]) ** 2;
           worst = Math.max(worst, Math.abs(Math.sqrt(moved / square) - 1));
@@ -446,7 +455,8 @@ describe("motion in the painting", () => {
   });
 
   it("keeps the tablet and supporting hand rigid", () => {
-    const frame: Point[] = [[522, 280], [639, 266], [690, 381], [572, 399]];
+    // The last full tablet cell ends just before the rim of the gold disc.
+    const frame: Point[] = [[522, 280], [639, 266], [672, 368], [572, 399]];
     expect(distortion("table", [...frame, [541, 375], [648, 393], [560, 276], [605, 270], [665, 325]])).toBeLessThan(.001);
   });
 
@@ -470,7 +480,7 @@ describe("motion in the painting", () => {
     for (const [who, role] of Object.entries(roles)) for (const [start] of role.talks) {
       const onset = (person: string) => {
         const head = partAt(name, person, "head"), body = partAt(name, person, "body");
-        const a = start - .16;
+        const a = start - .41;
         for (let t = a + frame; t < start + 1; t += frame) {
           if (Math.abs(head(t).turn! - head(a).turn!) > .12 || Math.abs(body(t).turn! - body(a).turn!) > .05) return t;
         }
@@ -501,9 +511,16 @@ describe("motion in the painting", () => {
 
   it("beats with the open hands and dips the pointing hand", () => {
     const palm = partAt("table", "lead", "hand");
-    for (const [t, degrees] of [[2.3, 1.8], [3.6, 1.2], [19.2, 1.5], [20.4, 2]]) {
+    for (const [t, degrees] of [[2.3, 1.8], [3.6, 1.2]]) {
       expect(palm(t - .25).turn! - palm(t).turn!).toBeCloseTo(degrees, 1);
     }
+    const forearm = partAt("table", "lead", "arm"), fingers = partAt("table", "lead", "finger");
+    expect(palm(19).turn! - palm(18.7).turn!).toBeCloseTo(4);
+    expect(palm(19.5).turn!).toBeCloseTo(palm(18.7).turn!);
+    expect(forearm(19.08).turn! - forearm(18.7).turn!).toBeCloseTo(1);
+    expect(palm(19.08).turn! + fingers(19.08).turn!).toBeCloseTo(palm(19).turn!);
+    expect(palm(19.5).turn! - palm(20.3).turn!).toBeCloseTo(3);
+    expect(palm(21.4).turn!).toBeCloseTo(palm(20.3).turn!);
     const host = sample("business", [[698, 552]]), guide = sample("founders", [[920, 558]]);
     for (const t of [2.7, 3.9]) {
       const lift = host(t - .25)[1] - host(t)[1];
@@ -563,5 +580,193 @@ describe("motion in the painting", () => {
       const span = widths.map(row => row[j]);
       expect(Math.max(...span) - Math.min(...span), String(sleeve)).toBeLessThanOrEqual(2);
     });
+  });
+});
+
+// The original painted outlines include the ears and the back of the hair.
+const outlines: typeof profiles = {
+  table: {
+    lead: [[300, 154], [323, 97], [384, 56], [461, 67], [515, 118], [519, 189], [499, 241], [445, 246], [415, 254], [384, 230], [330, 220]],
+    maker: [[1001, 200], [988, 154], [991, 108], [1021, 53], [1075, 43], [1134, 63], [1154, 102], [1149, 120], [1124, 136], [1115, 154], [1109, 178], [1083, 202], [1052, 211], [1032, 199]],
+    writer: [[1097, 230], [1103, 174], [1115, 143], [1144, 115], [1190, 102], [1232, 118], [1263, 111], [1298, 148], [1296, 186], [1272, 203], [1263, 222], [1229, 233], [1206, 251], [1183, 268], [1137, 273], [1120, 262], [1114, 246]],
+  },
+  founders: {
+    guide: [[553, 614], [554, 558], [591, 524], [645, 515], [685, 530], [699, 551], [710, 575], [734, 609], [728, 671], [699, 686], [668, 684], [653, 707], [614, 696], [591, 671], [576, 640]],
+    elder: [[492, 637], [495, 614], [501, 579], [482, 543], [465, 486], [445, 451], [384, 440], [307, 454], [266, 502], [270, 563], [300, 609], [346, 625], [399, 655], [445, 655]],
+    listener: [[1082, 614], [1082, 573], [1091, 532], [1089, 486], [1152, 466], [1213, 473], [1256, 522], [1263, 563], [1244, 606], [1226, 628], [1213, 655], [1175, 673], [1137, 666], [1114, 676], [1084, 671], [1082, 640]],
+  },
+  business: {
+    host: [[511, 220], [527, 148], [584, 105], [676, 102], [707, 154], [740, 205], [760, 256], [765, 333], [740, 369], [699, 365], [694, 384], [645, 396], [602, 364], [578, 319], [542, 287]],
+    owner: [[312, 297], [319, 230], [376, 195], [430, 186], [488, 201], [519, 236], [541, 292], [551, 348], [538, 384], [528, 415], [499, 434], [461, 430], [449, 451], [402, 440], [373, 404], [346, 358]],
+    elder: [[968, 317], [965, 256], [977, 184], [1021, 142], [1091, 130], [1163, 141], [1218, 198], [1246, 251], [1241, 317], [1209, 346], [1175, 356], [1129, 376], [1098, 396], [1068, 395], [1052, 387], [1014, 371], [995, 355], [988, 333]],
+  },
+};
+
+// The two principal stretches of a grid triangle bound the change in
+// length in every direction, even across a short ear.
+function headStrain(name: keyof typeof conversations, outline: Point[]) {
+  let worst = 0;
+  for (const { scale, offset: [ox, oy], strength } of viewsFor(name)) {
+    const step = 16 / scale, vertices: Point[] = [], indices = new Map<number, number>();
+    const vertex = (c: number, r: number) => {
+      const key = c + 128 * r;
+      if (!indices.has(key)) {
+        indices.set(key, vertices.length * 2);
+        vertices.push([(16 * c - ox) / scale, (16 * r - oy) / scale]);
+      }
+      return indices.get(key)!;
+    };
+    const triangles: number[][] = [];
+    for (let r = 0; r <= 96; r++) for (let c = 0; c <= 96; c++) {
+      const x = (16 * c - ox) / scale, y = (16 * r - oy) / scale;
+      const gap = distance(x, y, outline);
+      if (gap > step * Math.SQRT2) continue;
+      for (const sign of [-1, 1]) {
+        const d = step * sign;
+        // Clip each outline segment to the three sides of the triangle.
+        if (gap > 0 && !outline.some(([a, b], k) => {
+          const [u, v] = outline.at(k - 1)!;
+          let lo = 0, hi = 1;
+          for (const [start, end] of [[a - x, u - x], [b - y, v - y], [x + y + d - a - b, x + y + d - u - v]]) {
+            if (start * sign < 0 && end * sign < 0) return false;
+            if (start * sign < 0) lo = Math.max(lo, start / (start - end));
+            if (end * sign < 0) hi = Math.min(hi, start / (start - end));
+          }
+          return lo <= hi;
+        })) continue;
+        triangles.push([vertex(c, r), vertex(c + sign, r), vertex(c, r + sign)]);
+      }
+    }
+    const at = sample(name, vertices);
+    for (const look of [calm, { x: 1, y: -1 }, { x: -1, y: 1 }, { x: 1, y: 1 }, { x: -1, y: -1 }]) {
+      for (let i = 0; i < LOOP * 60; i++) {
+        const xy = at(i * frame, look, strength);
+        for (const [a, b, c] of triangles) {
+          const u = xy[b] - xy[a], v = xy[b + 1] - xy[a + 1], x = xy[c] - xy[a], y = xy[c + 1] - xy[a + 1];
+          const mean = Math.sqrt((u + y) ** 2 + (v - x) ** 2) / (2 * step);
+          const spread = Math.sqrt((u - y) ** 2 + (v + x) ** 2) / (2 * step);
+          worst = Math.max(worst, Math.abs(mean - 1) + spread);
+        }
+      }
+    }
+  }
+  return worst;
+}
+
+describe("the whole painting", () => {
+  for (const name of scenes) for (const [who, outline] of Object.entries(outlines[name])) {
+    it(`keeps lengths throughout the ${name} ${who}'s head within 3%`, () => {
+      expect(headStrain(name, outline)).toBeLessThan(.03);
+    });
+  }
+
+  it.each(scenes)("closes straight into the matching smile after every %s laugh", name => {
+    for (const [who, { laughs: [, end] }] of Object.entries(conversations[name])) {
+      for (let t = end; t < end + 1; t += frame) {
+        const { closed, open } = CASTS[name].act(t, calm).looks[who];
+        expect(closed, who).toBeCloseTo(1 - open, 6);
+        if (t >= end + .16 && t < end + .6) expect(closed).toBe(1);
+      }
+    }
+  });
+
+  it.each(["table", "founders"] as const)("separates the %s returns after each line", name => {
+    const roles = conversations[name];
+    const starts = Object.keys(roles).flatMap(who => {
+      const head = partAt(name, who, "head"), body = partAt(name, who, "body");
+      const angle = Array.from({ length: LOOP * 60 }, (_, i) => head(i * frame).turn! + body(i * frame).turn!);
+      const back = angle.map((v, i) => Math.abs(v) - Math.abs(angle[(i + 1) % angle.length]) > 1.2 * frame);
+      return back.flatMap((v, i) => v && !back.at(i - 1) && back[(i + 6) % angle.length] ? [{ who, t: i * frame }] : []);
+    });
+    for (const role of Object.values(roles)) for (const [, end] of role.talks) {
+      const near = starts.filter(({ t }) => t > end - .6 && t < end + .95);
+      for (const a of near) for (const b of near) if (a.who !== b.who) {
+        expect(Math.abs(a.t - b.t), JSON.stringify([a, b])).toBeGreaterThanOrEqual(.25 - 1e-8);
+      }
+    }
+  });
+
+  it.each(scenes)("lifts the %s shoulders, turns the head, then parts the lips", name => {
+    for (const [who, role] of Object.entries(conversations[name])) for (const [start] of role.talks) {
+      const head = partAt(name, who, "head"), body = partAt(name, who, "body");
+      const height = CASTS[name].parts.find(p => p.who === who && p.part === "body")!.pivot[1]
+        - CASTS[name].parts.find(p => p.who === who && p.part === "head")!.pivot[1];
+      const label = who + " at " + start, lip = start - .16;
+      const onset = (pose: typeof head, speed: number) => {
+        for (let t = lip - .46; t < lip; t += frame) {
+          if (Math.abs(pose(t + frame).turn! - pose(t).turn!) > speed * frame) return t;
+        }
+        return lip;
+      };
+      const chest = onset(body, .35), turn = onset(head, 1.2);
+      expect(turn - chest, label).toBeGreaterThan(.04);
+      expect(turn - chest, label).toBeLessThan(.17);
+      expect(lip - turn, label).toBeGreaterThan(.15);
+      expect(lip - turn, label).toBeLessThan(.32);
+      const lift = (body(lip).stretch! - body(lip - .36).stretch!) * height;
+      expect(lift, label).toBeGreaterThanOrEqual(1.5);
+      expect(lift, label).toBeLessThanOrEqual(2);
+      expect(CASTS[name].act(lip, calm).looks[who].open).toBeCloseTo(0);
+      expect(CASTS[name].act(lip + frame, calm).looks[who].open).toBeGreaterThan(0);
+    }
+  });
+
+  it("rests the lead's palm while the writer takes two notes and the maker nods", () => {
+    const arm = partAt("table", "lead", "arm"), pen = partAt("table", "writer", "pen");
+    const writer = partAt("table", "writer", "head"), maker = partAt("table", "maker", "head");
+    expect(writer(22.2).turn! - writer(22.64).turn!).toBeCloseTo(2);
+    expect(pen(22.68).turn!).toBeCloseTo(1);
+    expect(pen(22.9).turn!).toBe(0);
+    expect(pen(23.09).turn!).toBeCloseTo(1);
+    expect(maker(22.77).turn! - maker(23.1).turn!).toBeCloseTo(1, 1);
+    expect(arm(0).y! - arm(22.6).y!).toBeCloseTo(2.6);
+    expect(arm(.5).y! - arm(.92).y!).toBeCloseTo(2.6);
+  });
+
+  it("passes the early nods between the owner and the elder", () => {
+    const owner = partAt("business", "owner", "head"), elder = partAt("business", "elder", "head");
+    expect(owner(3.1).turn! - owner(2.78).turn!).toBeCloseTo(1.5);
+    expect(elder(3.47).turn! - elder(3.8).turn!).toBeCloseTo(1);
+    expect(owner(4.4).turn! - owner(4.09).turn!).toBeCloseTo(.8);
+  });
+
+  it("keeps the guide's fingertip moving through pauses and laughter", () => {
+    const tip = sample("founders", [[938, 529]]);
+    const arm = partAt("founders", "guide", "arm");
+    expect(arm(16.54).turn).toBeCloseTo(0);
+    expect(arm(16.65).turn!).toBeLessThan(-.2);
+    for (const [from, to, min] of [[4.6, 7.15, 2], [10.8, 13.4, 2], [21.5, 22.72, 4]]) {
+      const drop = tip(to)[1] - tip(from)[1];
+      expect(drop).toBeGreaterThan(min);
+      expect(drop).toBeLessThan(min + 1);
+    }
+    expect(tip(22.72)[1] - tip(23.53)[1]).toBeGreaterThan(4);
+    const heights = Array.from({ length: LOOP * 60 }, (_, i) => tip(i * frame)[1]);
+    const loop = [...heights, ...heights];
+    for (let i = 0; i < heights.length; i++) {
+      const span = loop.slice(i, i + 151);
+      expect(Math.max(...span) - Math.min(...span), String(i * frame)).toBeGreaterThan(.3);
+    }
+  });
+
+  it.each(["table", "founders"] as const)("leaves the %s props in place", name => {
+    const points: Point[] = name === "table" ? [
+      [686, 390], [692, 379], [700, 400], [755, 370], [810, 386], [650, 418], [674, 410], [696, 420],
+      [630, 435], [664, 463], [480, 422], [548, 413], [590, 420], [614, 421], [608, 456], [988, 333],
+    ] : [
+      [497, 265], [660, 300], [720, 440], [845, 469], [890, 420], [910, 441], [948, 444], [970, 392],
+      [995, 435], [1020, 479], [1038, 512], [1038, 565], [1000, 578], [971, 499], [991, 627],
+    ];
+    const direct = sample(name, points);
+    for (const view of viewsFor(name)) {
+      const rendered = painted(name, points, view);
+      let most = 0;
+      for (let i = 0; i < LOOP * 60; i++) {
+        for (const xy of [direct(i * frame, calm, view.strength), rendered(i * frame)]) {
+          points.forEach(([x, y], j) => { most = Math.max(most, Math.hypot(xy[j * 2] - x, xy[j * 2 + 1] - y)); });
+        }
+      }
+      expect(most).toBeLessThan(.2);
+    }
   });
 });
