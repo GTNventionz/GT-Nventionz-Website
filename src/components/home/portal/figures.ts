@@ -67,8 +67,8 @@ export function createFigures({ gl, pick, buffer, bind }: Gl) {
     function bendTo(poses: Pose[], looks: Record<string, Mouth>) {
       bend(out, poses);
       for (const { rig, skull, hand } of people) {
-        const { jaw, lid } = looks[rig.who];
-        rig.move(out, poses, jaw, lid);
+        const { jaw, lid, rest } = looks[rig.who];
+        rig.move(out, poses, jaw, lid, rest);
         upload(skull, rig.out);
         if (hand && rig.hand) upload(hand, rig.hand.out);
       }

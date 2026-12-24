@@ -349,7 +349,7 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
   function drawPeople(name: CastName, full: Full | undefined, time: number, watch: number, strength: number, values: Uniforms) {
     const people = figures.troupe(name, full);
     if (!now.still) {
-      const { poses, looks } = CASTS[name].act(time, { x: pointer.lookX * watch, y: pointer.lookY * watch }, strength);
+      const { poses, looks } = CASTS[name].draw(time, { x: pointer.lookX * watch, y: pointer.lookY * watch }, strength);
       people.bendTo(poses, looks);
     }
     people.draw(!now.still, values, picture(`${name}-heads`));

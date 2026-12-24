@@ -15,7 +15,7 @@ const wrap = (t: number) => ((t % LOOP) + LOOP) % LOOP;
 type Voice = { talks?: Span[]; laughs?: Span; blinks: number[]; chuckle?: number; volume?: number };
 type Look = { x: number; y: number };
 // Phrase and smile envelopes, jaw travel and eyelid closure, all 0 to 1.
-export type Mouth = { closed: number; open: number; jaw: number; lid: number };
+export type Mouth = { closed: number; open: number; jaw: number; lid: number; rest?: number };
 
 // A shared tangent through each passing key. The harmonic mean keeps the
 // curve between the two paintings, even on very unevenly spaced keys.
@@ -65,16 +65,40 @@ const joined = (spans: Span[]) => [...spans].sort((a, b) => a[0] - b[0]).reduce<
   return all;
 }, []);
 
-// Prepare the phrase before its first syllable. Let the smile linger after a laugh.
-export function mouthAt(t: number, voice: Voice, seed: number): Omit<Mouth, "lid"> {
-  const talks = voice.talks ?? [], spans = joined(voice.laughs ? [...talks, voice.laughs] : talks);
-  const open = around(t, t => Math.max(0, ...spans.map(([a, b]) => smooth((t - a + .16) / .16) * smooth((b + .16 - t) / .16))));
+function voicedJaw(t: number, voice: Voice, seed: number) {
+  const talks = voice.talks ?? [];
   const speaking = around(t, t => Math.max(0, ...talks.map(([a, b]) => smooth((t - a) / .18) * smooth((b - t) / .18))));
   const [from, to] = voice.laughs ?? [99, 99];
   const laughing = around(t, t => smooth((t - from) / .35) * smooth((to - t) / .45)
     * (.66 + .12 * Math.sin(TAU * Math.abs(voice.chuckle ?? 25 / 12) * (t - from) + seed)));
+  return Math.max(speaking * jawAt(t, seed) * (voice.volume ?? 1), laughing);
+}
+
+// Sample on both sides of the requested time, even on a seek or a reversal.
+// A syllable carries the jaw for 120 ms. The knuckles barely feel it.
+function settle(t: number, voice: Voice, seed: number, mouth: Mouth, hand: boolean) {
+  mouth.lid = (lidAt(t - .033, voice.blinks) + 2 * mouth.lid + lidAt(t + .033, voice.blinks)) / 4;
+  if (!mouth.open) return;
+  let sum = mouth.jaw;
+  for (let i = 1; i <= 3; i++) {
+    sum += voicedJaw(t - i * .02, voice, seed) + voicedJaw(t + i * .02, voice, seed);
+  }
+  mouth.jaw = sum / 7;
+  if (hand) {
+    for (let i = 4; i <= 10; i++) {
+      sum += voicedJaw(t - i * .02, voice, seed) + voicedJaw(t + i * .02, voice, seed);
+    }
+    mouth.rest = Math.min(sum / 21, mouth.jaw * 2);
+  }
+}
+
+// Prepare the phrase before its first syllable. Let the smile linger after a laugh.
+export function mouthAt(t: number, voice: Voice, seed: number): Omit<Mouth, "lid"> {
+  const talks = voice.talks ?? [], spans = joined(voice.laughs ? [...talks, voice.laughs] : talks);
+  const open = around(t, t => Math.max(0, ...spans.map(([a, b]) => smooth((t - a + .16) / .16) * smooth((b + .16 - t) / .16))));
+  const [from] = voice.laughs ?? [99];
   const smiling = around(t, t => smooth((t - from + .5) / .5) * smooth((from + .35 - t) / .35));
-  const jaw = Math.max(speaking * jawAt(t, seed) * (voice.volume ?? 1), laughing);
+  const jaw = voicedJaw(t, voice, seed);
   return { open, jaw, closed: (1 - open) * (1 - smiling) };
 }
 
@@ -387,7 +411,12 @@ function stage(picture: Point, data: PartData[], heads: Record<string, Head>, ro
     }
     return { poses, looks };
   }
-  return { picture, parts: data, heads, act };
+  function draw(time: number, look: Look, strength = 1) {
+    const frame = act(time, look, strength), t = wrap(time);
+    voices.forEach((v, i) => settle(t, v, i + 1, frame.looks[v.who], !!heads[v.who].hand));
+    return frame;
+  }
+  return { picture, parts: data, heads, act, draw };
 }
 
 export const CASTS = {

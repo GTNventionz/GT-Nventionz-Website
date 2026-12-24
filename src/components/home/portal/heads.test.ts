@@ -6,7 +6,7 @@ import { attachment, expression, opening, portrait } from "./heads";
 import { BUSINESS_FULL, CREW, FOUNDERS_FULL, type Full } from "./scenes";
 import { SHADERS } from "./shaders";
 import { bindSkin, grid, type Point } from "./skin";
-import { mix, smooth } from "./timeline";
+import { clamp, mix, smooth } from "./timeline";
 
 const groups = ["table", "founders", "business"] as const;
 type Group = typeof groups[number];
@@ -33,13 +33,13 @@ it.each(groups)("keeps every %s pose, jaw, smile and blink on its original frame
 function scalar(name: string) {
   const source = SHADERS.head[1].split(`float ${name}(`)[1];
   const [args, body] = source.split(") {", 2);
-  const fn = new Function("mix", "smoothstep", "min", ...args.replaceAll("float ", "").split(", "),
+  const fn = new Function("mix", "smoothstep", "max", "clamp", ...args.replaceAll("float ", "").split(", "),
     body.split("}")[0].replaceAll("float ", "let "));
   const step = (a: number, b: number, x: number) => smooth((x - a) / (b - a));
-  return (...numbers: number[]): number => fn(mix, step, Math.min, ...numbers);
+  return (...numbers: number[]): number => fn(mix, step, Math.max, clamp, ...numbers);
 }
 
-const coverage = scalar("lidCoverage"), aperture = scalar("aperture"), offset = scalar("jawOffset");
+const coverage = scalar("lidCoverage"), lipShift = scalar("lipShift");
 const curve = (h: ArrayLike<number>, t: number) => mix(h[0], h[2], t) + 4 * t * (1 - t) * (h[1] - (h[0] + h[2]) / 2);
 
 it.each(groups)("slides each %s lash by the same fraction and leaves the lens and brow alone", group => {
@@ -62,7 +62,7 @@ it.each(groups)("slides each %s lash by the same fraction and leaves the lens an
           for (const sign of [-1, 1]) {
             const y = cy + sign * (ry * Math.sqrt(Math.max(0, 1 - dx * dx)) + .01);
             const r = dx * dx + ((y - cy) / ry) ** 2;
-            if (coverage(r, t, y - head.eyes[1] - curve(moving, t), ry, lid)) throw Error(who + " leaked");
+            if (coverage(r, y - head.eyes[1] - curve(moving, t), ry, lid)) throw Error(who + " leaked");
           }
         }
       });
@@ -70,31 +70,31 @@ it.each(groups)("slides each %s lash by the same fraction and leaves the lens an
     expect(blinks, who).toBeGreaterThan(20);
     expect(error, who).toBeLessThan(.0001);
   }
-  expect(coverage(0, .5, 0, 7, 0)).toBe(0);
-  expect(coverage(0, .5, 0, 7, .01)).toBeLessThan(.01);
-  expect(coverage(0, .5, 0, 7, 1)).toBe(1);
-  expect(coverage(0, .5, 2, 7, 1)).toBe(0);
+  expect(coverage(0, 0, 7, 0)).toBe(0);
+  expect(coverage(0, 0, 7, .01)).toBeLessThan(.01);
+  expect(coverage(0, 0, 7, 1)).toBe(1);
+  expect(coverage(0, 2, 7, .5)).toBe(0);
 });
 
 it.each(groups)("reveals one continuous %s opening and returns to base", group => {
   const cast = CASTS[group];
   for (const [who, head] of Object.entries(cast.heads)) {
     const { values, set } = expression(head);
-    const gap = () => aperture(.7, values.drop, values.profile);
     let previous = 0, step = 0, peak = 0;
     for (let i = 0; i <= 1000; i++) {
       set(i / 1000, 0);
-      if (gap() < previous) throw Error(who + " reversed");
-      step = Math.max(step, gap() - previous);
-      previous = gap();
+      if (values.drop < previous) throw Error(who + " reversed");
+      step = Math.max(step, values.drop - previous);
+      previous = values.drop;
     }
     expect(step).toBeLessThan(.04);
-    expect(opening(head, .4)).toBe(head.drop[0]);
+    expect(opening(head, .48)).toBeCloseTo(values.depth[0]);
+    expect(previous).toBeCloseTo(values.depth[1] * .7);
     for (let i = 0; i < frames; i++) {
-      const { jaw, lid } = cast.act(i / 60, still).looks[who];
+      const { jaw, lid } = cast.draw(i / 60, still).looks[who];
       set(jaw, lid);
-      if (!jaw && gap() !== 0) throw Error(who + " open at rest");
-      peak = Math.max(peak, gap());
+      if (!jaw && values.drop !== 0) throw Error(who + " open at rest");
+      peak = Math.max(peak, values.drop);
     }
     const width = CREW.groups.find(g => g.cast === group)?.box[0] ?? 560;
     expect(peak * width / 1536 * (844 / 941), who).toBeGreaterThan(1);
@@ -102,6 +102,81 @@ it.each(groups)("reveals one continuous %s opening and returns to base", group =
     expect([values.drop, values.lid]).toEqual([0, 0]);
   }
   expect(SHADERS.head[1]).toContain("if (drop > 0. && within(jaw))");
+});
+
+it.each(groups)("registers both %s paintings at the same upper and lower edges", group => {
+  for (const head of Object.values(CASTS[group].heads)) {
+    const { values, set } = expression(head);
+    for (let frame = 1; frame <= 100; frame++) {
+      set(frame / 100, 0);
+      const [calm, wide] = values.depth;
+      for (let j = 0; j < 4; j++) {
+        const a = head.talk.gap[j], b = head.open.gap[j];
+        const gap = mix(a * clamp(values.drop / calm), b, clamp((values.drop - calm) / (wide - calm)));
+        for (const source of [0, a, b]) {
+          expect(lipShift(0, gap, source)).toBeCloseTo(0);
+          expect(gap + lipShift(gap, gap, source)).toBeCloseTo(source, 5);
+        }
+      }
+    }
+  }
+});
+
+// Samples at 240 Hz include the short syllables between the film frames.
+it.each(groups)("gives every %s syllable a continuous rise and at least 80 ms at half height", group => {
+  const cast = CASTS[group], rate = 240;
+  const frames = Array.from({ length: LOOP * rate }, (_, i) => cast.draw(i / rate, still).looks);
+  for (const [who, head] of Object.entries(cast.heads)) {
+    const gap = frames.map(row => opening(head, row[who].jaw) / Math.max(...head.open.gap));
+    let peaks = 0, step = 0, blink = 0, motion = 0, handStep = 0;
+    for (let i = 0; i < gap.length; i++) {
+      step = Math.max(step, Math.abs(gap[i] - gap.at(i - 1)!));
+      const lid = frames[i][who].lid;
+      const travel = (frames[i][who].rest ?? 0) - (frames.at(i - rate / 30)![who].rest ?? 0);
+      handStep = Math.max(handStep, Math.abs(travel) * 1.5);
+      blink = Math.max(blink, lid);
+      motion = Math.max(motion, Math.abs(lid - frames.at(i - rate / 30)![who].lid));
+      if (gap[i] > 0 && gap[i] >= gap.at(i - 1)! && gap[i] > gap[(i + 1) % gap.length]) {
+        let start = i, end = i;
+        while (gap[start - 1] >= gap[i] / 2) start--;
+        while (gap[end + 1] >= gap[i] / 2) end++;
+        expect((end - start + 1) / rate, who).toBeGreaterThanOrEqual(.08);
+        peaks++;
+      }
+    }
+    expect(peaks).toBeGreaterThan(3);
+    expect(step).toBeLessThan(.02);
+    expect(Math.max(...gap)).toBeLessThanOrEqual(.7);
+    expect(blink).toBeGreaterThan(.95);
+    expect(motion).toBeLessThan(.4);
+    expect(handStep).toBeLessThan(.25);
+  }
+});
+
+// Outermost open lash pixels, measured in painting coordinates. Some are
+// beyond the ends of the moving curves and still need the closed picture.
+it("covers the projecting lashes all the way to their tips", () => {
+  const { table, founders, business } = CASTS;
+  for (const [head, x, y] of [
+    [table.heads.lead, 478, 152.4], [founders.heads.guide, 705.8, 595.7],
+    [founders.heads.listener, 1094.5, 574], [business.heads.owner, 533.7, 316],
+    [business.heads.host, 732, 231.8],
+  ] as const) {
+    const [cx, cy, rx, ry] = head.lids.at(-1)!.ellipse;
+    const r = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2;
+    expect(coverage(r, y - cy, ry, 1)).toBe(1);
+  }
+});
+
+it("occludes both the walkers and their luminous edges behind opaque crew and rail", () => {
+  const scene = SHADERS.scene[1];
+  const body = scene.slice(scene.indexOf("col = v.rgb + col"), scene.indexOf("// A lit balcony"));
+  const over = new Function("col", "glow", "v", body.split("}")[0] + "return col + glow;");
+  for (const alpha of [0, .1, .5, .9, 1]) {
+    const walker = .8 * alpha;
+    expect(over(.2 * (1 - alpha) + walker * alpha, walker * (1 - alpha), { rgb: .4, a: 1 })).toBe(.4);
+  }
+  expect(over(.2, .4, { rgb: .3, a: .5 })).toBeCloseTo(.6);
 });
 
 it.each(groups)("draws the complete %s cast at rest after moving", group => {
@@ -135,7 +210,7 @@ it.each(groups)("draws the complete %s cast at rest after moving", group => {
 });
 
 // Skull landmarks include the nose, glasses, ear, upper hair and jewellery.
-// The last point lies on the painted collar seam.
+// The last point is on the collar, which now belongs entirely to the body.
 const marks: Record<Group, Record<string, Point[]>> = {
   table: {
     lead: [[490, 174], [457, 154], [412, 178], [411, 205], [465, 225], [420, 100], [415, 268]],
@@ -170,11 +245,9 @@ function stage(group: Group, full?: Full) {
       cuff: attachment(rig.hand.mesh, 1, ...head.hand.cuff),
       sleeve: on(head.hand.cuff),
     };
-    const pins = (who === "guide" ? [neck, [548, 732] as Point] : [neck]).map(p => {
-      const collar = at(p), shirt = on([collar(rig.mesh.points, 0), collar(rig.mesh.points, 1)]);
-      return { collar, shirt };
-    });
-    return { rig, head, points, skull: points.slice(0, -1).map(at), pins, hand };
+    const pins = who === "guide" ? [{ collar: at([548, 732]), shirt: on([548, 732]) }] : [];
+    const collar = on(neck);
+    return { rig, head, points, collar, skull: points.slice(0, -1).map(at), pins, hand };
   });
   return { people, body, bend };
 }
@@ -188,11 +261,13 @@ for (const group of groups) {
       const { people, body, bend } = stage(group, full);
       let strain = 0, slip = 0, drift = 0;
       for (let i = 0; i < frames; i++) {
-        const { poses, looks } = CASTS[group].act(i / 60, { x: Math.cos(i / 90), y: Math.sin(i / 90) }, strength);
+        const { poses, looks } = CASTS[group].draw(i / 60, { x: Math.cos(i / 90), y: Math.sin(i / 90) }, strength);
         bend(body, poses);
-        for (const { rig, skull, points, pins, hand, head } of people) {
-          const { jaw, lid } = looks[rig.who];
-          rig.move(body, poses, jaw, lid);
+        for (const { rig, skull, points, pins, hand, head, collar } of people) {
+          const { jaw, lid, rest = 0 } = looks[rig.who];
+          const x0 = collar(body, 0), y0 = collar(body, 1);
+          rig.move(body, poses, jaw, lid, rest);
+          slip = Math.max(slip, Math.abs(x0 - collar(body, 0)), Math.abs(y0 - collar(body, 1)));
           const { out } = rig;
           for (let j = 0; j < skull.length; j++) for (let k = 0; k < j; k++) {
             const a = skull[j], b = skull[k];
@@ -207,14 +282,14 @@ for (const group of groups) {
             const corners = rig.hand.out, [, , w, h] = head.hand.at;
             const diagonal = Math.hypot(corners[6] - corners[0], corners[7] - corners[1]);
             strain = Math.max(strain, Math.abs(diagonal / Math.hypot(w, h) - 1));
-            const [x, y] = head.hand.chin, { drop, profile } = rig.face.values;
-            const t = (x - head.jaw[0] - head.lips[0]) / (head.lips[1] - head.lips[0]);
-            const down = y + drop - head.jaw[1] - curve(head.seam, Math.max(0, Math.min(1, t)));
-            const travel = offset(t, down, aperture(t, drop, profile), drop, head.drop[1]);
-            const chin = attachment(rig.mesh, rig.columns, x, y + travel);
+            const [x, y] = head.hand.chin;
+            const chin = attachment(rig.mesh, rig.columns, x, y);
+            const dx = hand.chin(corners, 0) - chin(out, 0), dy = hand.chin(corners, 1) - chin(out, 1);
+            // The beard can sink into the knuckles. The hand cannot move
+            // farther away than the underside of the chin.
+            if (Math.hypot(dx, dy) > Math.min(1.5, .48 * rig.face.values.drop) + .001) throw Error(rig.who);
             for (let d = 0; d < 2; d++) drift = Math.max(drift,
-              Math.abs(hand.chin(rig.hand.out, d) - chin(out, d)),
-              Math.abs(hand.cuff(rig.hand.out, d) - hand.sleeve(body, d)));
+              Math.abs(hand.cuff(corners, d) - hand.sleeve(body, d)));
           }
         }
       }

@@ -1,5 +1,7 @@
 import { createEngine, type Frame } from "./engine";
-import { CREW, SCENES } from "./scenes";
+import type { Gl } from "./gl";
+import { createPictures } from "./pictures";
+import { CREW, FOUNDERS_FULL, SCENES } from "./scenes";
 import { COLUMN, SUNRISE } from "./timeline";
 
 // jsdom has no WebGL, so the drawing itself is stubbed: these are about what is
@@ -12,7 +14,9 @@ vi.mock("./gl", () => ({
   createGl: () => ({
     gl: new Proxy({}, { get: (_, key) => key === "createFramebuffer" ? () => ({}) : typeof key === "string" && /^[A-Z_0-9]+$/.test(key) ? 1 : () => null }),
     compile() {}, sheet, pick() {}, bind() {}, buffer: () => ({}), texture: () => ({}), blend: { off() {}, over() {}, add() {}, screen() {} },
-    fill(texture: { of?: string }, image: { src?: string }) { texture.of = image.src; },
+    fill(texture: { of?: string }, image: { src?: string; dataset?: DOMStringMap }) {
+      texture.of = image.src ?? image.dataset?.picture;
+    },
   }),
 }));
 vi.mock("./outlines", () => ({ measureOutlines: () => ({ texture: {}, fromGlass: () => 0 }) }));
@@ -43,9 +47,12 @@ describe("opening the glass", () => {
     waiting = [];
     shown.length = 0;
     vi.clearAllMocks();
-    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
-      setTransform() {}, clearRect() {},
-    } as unknown as CanvasRenderingContext2D);
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(function (this: HTMLCanvasElement) {
+      return {
+        setTransform() {}, clearRect() {},
+        drawImage: (image: HTMLImageElement) => { this.dataset.picture ??= image.src; },
+      } as unknown as CanvasRenderingContext2D;
+    });
     vi.stubGlobal("Image", class {
       src = ""; naturalWidth = 100;
       decode() { return new Promise<void>((arrive, fail) => waiting.push({ name: this.src.replace(/^.*\/|\.webp.*$/g, ""), arrive, fail: () => fail(new Error("lost")) })); }
@@ -59,6 +66,27 @@ describe("opening the glass", () => {
     void engine.loadFirst();
     return engine;
   };
+
+  it.each(["small", "full"])("fills the %s guide's tail from the painted body in the same coordinates", async size => {
+    const drawImage = vi.fn(), fill = vi.fn();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage } as unknown as CanvasRenderingContext2D);
+    vi.stubGlobal("Image", class {
+      src = "";
+      get naturalWidth() { return this.src.endsWith("/founders.webp") ? 2304 : size === "full" ? 1536 : 1024; }
+      async decode() {}
+    });
+    const pictures = createPictures({ texture: () => ({}), fill } as unknown as Gl, () => {});
+    await pictures.load(`founders-${size}`);
+    const { scale, offset: [x, y] } = size === "full" ? FOUNDERS_FULL : { scale: 1024 / 1536, offset: [0, 0] };
+    const [body, left, top, width, height, dx, dy, w, h] = drawImage.mock.calls.find(([, l, t, w, h]) =>
+      l < 548 * 1.5 && l + w > 548 * 1.5 && t < 732 * 1.5 && t + h > 758 * 1.5)!;
+    expect(body.src).toBe("/world/founders.webp");
+    expect(dx).toBeCloseTo(x + left / 1.5 * scale);
+    expect(dy).toBeCloseTo(y + top / 1.5 * scale);
+    expect(w).toBeCloseTo(width / 1.5 * scale);
+    expect(h).toBeCloseTo(height / 1.5 * scale);
+    expect(fill.mock.calls[0][1]).toBeInstanceOf(HTMLCanvasElement);
+  });
 
   it("waits until everyone the bulb shows is there, then draws them all at full strength", async () => {
     const engine = start();

@@ -1,16 +1,17 @@
 // All joints and expression measurements stay in the original group painting.
 import type { PartData } from "./cast-data";
 import type { Head } from "./heads-data";
-import { distance, grid, type Pose } from "./skin";
-import { mix, smooth } from "./timeline";
+import { grid, type Pose } from "./skin";
+import { clamp, mix, smooth } from "./timeline";
 
 const rad = Math.PI / 180;
 
 export function opening(head: Head, jaw: number) {
-  const [talk, wide] = head.drop;
-  // Reach the calm painting at .4 and the widest at .88.
-  const travel = jaw / .4;
-  return Math.min(wide, talk * travel + (wide - 2.2 * talk) * (Math.max(0, travel - 1) / 1.2) ** 2);
+  // Ordinary speech reaches the calm painting at .48. Ease into the
+  // wider painting and leave the last 30 percent in reserve.
+  const talk = Math.max(...head.talk.gap), wide = Math.max(...head.open.gap);
+  const stress = clamp((jaw - .48) / .52);
+  return Math.min(.7 * wide, talk * jaw / .48 + stress * stress * (.7 * wide - talk / .48));
 }
 
 // The three heights specify a parabola through both corners and the middle.
@@ -18,14 +19,16 @@ export function opening(head: Head, jaw: number) {
 export function expression(head: Head) {
   const edge = new Float32Array(6);
   const values = {
-    base: head.head, jaw: head.jaw, eyes: head.eyes, lips: head.lips, profile: head.profile ? 1 : 0,
-    seam: head.seam, calm: head.talk, wide: head.open,
+    base: head.head, jaw: head.jaw, eyes: head.eyes, lips: head.lips, seam: head.seam, warmth: head.warmth ?? 0,
+    calm: head.talk.upper, calmGap: head.talk.gap, calmLips: head.talk.lips, calmChin: head.talk.chin,
+    wide: head.open.upper, wideGap: head.open.gap, wideLips: head.open.lips, wideChin: head.open.chin,
+    depth: [Math.max(...head.talk.gap), Math.max(...head.open.gap)],
     baseCell: head.cells.base, shutCell: head.cells.shut, jawMaskCell: head.cells.jawMask,
     talkCell: head.cells.talk, openCell: head.cells.open,
     ellipse: Float32Array.from(head.lids.flatMap(l => l.ellipse)),
     span: Float32Array.from(head.lids.flatMap(l => l.span)),
     lash: Float32Array.from(head.lids.flatMap(l => l.lash)),
-    count: { int: head.lids.length }, edge, lid: 0, drop: 0, depth: head.drop,
+    count: { int: head.lids.length }, edge, lid: 0, drop: 0,
   };
   function set(jaw: number, lid: number) {
     values.drop = opening(head, jaw);
@@ -90,32 +93,24 @@ export function portrait(who: string, head: Head, parts: PartData[], body: Grid,
   const [hx, hy] = parts[hair]?.pivot ?? [0, 0];
   const [, , w, h] = head.head;
   const columns = Math.ceil(w / 9), mesh = grid(...head.head, columns, Math.ceil(h / 9));
-  const { points } = mesh, out = points.slice(), uv = head.tuck ? points.slice() : points;
+  const { points } = mesh, out = points.slice();
   const pins: { i: number; weight: number; at: ReturnType<typeof attachment> }[] = [];
   const locks: number[] = [];
   const face = expression(head);
   const hand = head.hand && support(head.hand, body, cols);
+  // Most heads slide freely over the painted neck. At the two narrow
+  // throats let the soft edge follow the body, as the guide's tail does.
   for (let i = 0; i < points.length; i += 2) {
     const x = points[i], y = points[i + 1];
-    const [left, top, right] = head.neck;
-    const start = who === "maker" ? Math.max(top, 213 - Math.max(0, x - 1052)) : top;
-    const neck = smooth((y - start) / 12) * smooth((x - left) / 12) * smooth((right - x) / 12);
-    const gap = neck ? Math.min(...head.collar.map(poly => distance(x, y, poly))) : Infinity;
-    let weight = neck * (1 - smooth((gap - 8) / 23));
-    if (hair >= 0) {
-      const tail = smooth((y - hy - 16) / 82) * smooth((left - x) / 26);
-      if (tail) locks.push(i, tail);
-      if (who === "guide" && x < left) weight = smooth((y - 688) / 32);
-    }
-    if (head.tuck) {
-      const fit = smooth((y - py + 40) / 36) * smooth((right - x) / 18);
-      points[i] += head.tuck[0] * fit * smooth((x - px + 31) / 36);
-      points[i + 1] += head.tuck[1] * fit;
-    }
-    if (weight) pins.push({ i, weight, at: attachment(body, cols, points[i], points[i + 1]) });
+    const tail = head.hairEdge ? smooth((y - hy - 16) / 82) * smooth((head.hairEdge - x) / 26) : 0;
+    if (tail) locks.push(i, tail);
+    const join = head.join;
+    let weight = join ? smooth((y - join[1] + 28) / 28) * smooth((35 - Math.abs(x - join[0])) / 24) : 0;
+    if (tail && who === "guide") weight = smooth((y - 657) / 54);
+    if (weight) pins.push({ i, weight, at: attachment(body, cols, x, y) });
   }
 
-  function move(body: Float32Array, poses: Pose[], jaw: number, lid: number) {
+  function move(body: Float32Array, poses: Pose[], jaw: number, lid: number, rest = 0) {
     face.set(jaw, lid);
     const pose = poses[skull], turn = (pose.turn ?? 0) * rad;
     const lean = (poses[chest].turn ?? 0) * rad;
@@ -137,7 +132,7 @@ export function portrait(who: string, head: Head, parts: PartData[], body: Grid,
       }
     }
     if (hand && head.hand) {
-      const a = head.hand.chin[0] - px, b = head.hand.chin[1] - py + face.values.drop;
+      const a = head.hand.chin[0] - px, b = head.hand.chin[1] - py + 1.5 * rest;
       hand.move(body, x + a * c - b * s, y + a * s + b * c);
     }
     for (const { i, weight, at } of pins) {
@@ -145,5 +140,5 @@ export function portrait(who: string, head: Head, parts: PartData[], body: Grid,
       out[i + 1] = mix(out[i + 1], at(body, 1), weight);
     }
   }
-  return { who, mesh, columns, uv, out, face, hand, move };
+  return { who, mesh, columns, uv: points, out, face, hand, move };
 }
