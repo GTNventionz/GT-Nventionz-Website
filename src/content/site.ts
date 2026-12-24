@@ -39,7 +39,7 @@ export const whatWeDo =
   "We design and build websites, online shops and apps, for new ideas and growing businesses.";
 
 // Where applications go. Shown on the Apply page, so it is public.
-export const applicationsEmail = "gtnvention@gmail.com";
+export const applicationsEmail = "gtnventionz@gmail.com";
 
 const possibilityRoute: SiteRoute = {
   href: "/possibilities",

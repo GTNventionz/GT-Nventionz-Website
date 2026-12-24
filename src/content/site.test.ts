@@ -1,4 +1,9 @@
-import { primaryRoutes, supportingRoutes } from "./site";
+import { brand } from "./brand";
+import { applicationsEmail, primaryRoutes, supportingRoutes } from "./site";
+
+it("spells the address for applications like the company's name", () => {
+  expect(applicationsEmail).toBe(`${brand.name.replace(" ", "").toLowerCase()}@gmail.com`);
+});
 
 describe("site routes", () => {
   it("keeps conversion and supporting routes directly reachable", () => {
