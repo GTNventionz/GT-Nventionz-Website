@@ -33,6 +33,21 @@ function fullyVisible(p: Pose, world: number) {
 }
 
 describe.each([0, 1])("stair contacts in painting %i", world => {
+  it.each([0, 4])("keeps the head falling steadily on every tread for walker %i", id => {
+    let frames = 0, slowest = Infinity, fastest = 0;
+    for (let frame = 0; frame < STAIR_LOOP * 30; frame++) {
+      const a = stairPose(id, frame / 30, world), b = stairPose(id, (frame + 1) / 30, world);
+      if (!a || !b || a.hip.s <= 0 || b.hip.s >= 9) continue;
+      const fall = (b.head.y - a.head.y) / a.height;
+      slowest = Math.min(slowest, fall);
+      fastest = Math.max(fastest, fall);
+      frames++;
+    }
+    expect(frames).toBeGreaterThanOrEqual(133);
+    expect(slowest).toBeGreaterThanOrEqual(.009);
+    expect(fastest).toBeLessThanOrEqual(.025);
+  });
+
   it.each(ids)("plants the shoes and bends both legs forward for walker %i", id => {
     const bottom = id === 0 || id === 4 ? 9 : 13; // left turn above the rail
     const touched = new Set<number>();
@@ -245,6 +260,46 @@ describe.each([0, 1])("stair contacts in painting %i", world => {
   });
 });
 
+it.each([
+  [0, 0, 2, 16], [4, 10.8, 2, 16], // out of the doorway
+  [0, 0, 5, 9], [4, 10.8, 5, 9], // second step below the door
+  [0, 0, 13, 9], [4, 10.8, 13, 9], // towards the plant
+  [1, 12.6, 6, 4], [5, 3.1, 7, 5], // into the climb
+  [1, 12.6, 20, 16], [5, 3.1, 21, 17], // off the top
+])("leads the turn with the head for walker %i starting at %f on step %i", (id, start, step, straight) => {
+  const pace = paces[id];
+  const at = (beat: number) => stairPose(id, start + beat / pace)!;
+  const before = (frames: number) => {
+    const offset = .055 - frames * pace / 30;
+    const p = at(step + offset), ref = at(straight + offset);
+    // Subtract the ordinary shoulder and hip swing at the same point in a straight stride.
+    return {
+      head: p.head.turn, chest: p.chest.turn - ref.chest.turn + ref.head.turn,
+      hips: p.hip.turn - ref.hip.turn + ref.head.turn, both: p.feet.every(f => f.planted),
+    };
+  };
+  const initial = before(8).head;
+  expect(before(6).head).not.toBeCloseTo(initial, 5);
+  expect(before(4).chest).toBeCloseTo(initial, 5);
+  expect(before(3).chest).not.toBeCloseTo(initial, 5);
+  expect(before(2).hips).toBeCloseTo(initial, 5);
+  expect(before(1).hips).not.toBeCloseTo(initial, 5);
+  expect(before(.1).both).toBe(true);
+  expect(before(-.1).both).toBe(false);
+});
+
+it.each([3, 6])("keeps climber %i clear of the couple under the tree in the opening", id => {
+  let samples = 0, gap = Infinity;
+  for (let frame = 0; frame < STAIR_LOOP * 120; frame++) {
+    const p = stairPose(id, frame / 120, 0);
+    if (!p || p.head.y < 303 || p.head.y > 322) continue;
+    gap = Math.min(gap, Math.abs(p.head.x - 848));
+    samples++;
+  }
+  expect(samples).toBeGreaterThan(120);
+  expect(gap).toBeGreaterThan(5);
+});
+
 it.each([1, 5])("keeps climber %i beside the painted man in the opening", id => {
   let samples = 0, right = 0;
   for (let i = 0; i < STAIR_LOOP * 240; i++) {
@@ -318,34 +373,73 @@ it.each(ids)("clears the next edge and transfers weight for walker %i", id => {
   }
 });
 
-it("draws the open far flight without the opening’s garden wall", () => {
-  // Record clips on the far walkers’ patches before the engine adds the balcony.
-  let farPatch = false, patches = 0, clips = 0;
+function withStairCanvas(
+  world: number, patch: (x: number) => void, clip: (path?: string) => void,
+  run: (paint: (time: number) => void) => void,
+) {
   const gradient = () => ({ addColorStop() {} });
   const context = new Proxy({
     createLinearGradient: gradient, createRadialGradient: gradient,
-    clearRect(x: number) {
-      farPatch = x > 780;
-      if (farPatch) patches++;
-    },
-    clip() { if (farPatch) clips++; },
+    clearRect: patch,
+    clip(path?: { d: string }) { clip(path?.d); },
   }, { get: (target, key) => Reflect.get(target, key) ?? (() => {}) }) as unknown as CanvasRenderingContext2D;
-  vi.stubGlobal("Path2D", class {});
+  vi.stubGlobal("Path2D", class { constructor(readonly d: string) {} });
   const canvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context);
   try {
-    const paint = createStairs({ art: new Image(), backdrop() {} }, 2);
-    for (let frame = 0; frame < STAIR_LOOP * 12; frame++) {
-      const t = frame / 12;
-      const far = ids.map(id => stairPose(id, t, 1)).filter((p): p is Pose => !!p?.far);
-      patches = clips = 0;
-      paint(context, t, 1);
-      expect(patches).toBe(far.length);
-      expect(clips).toBe(far.filter(p => p.hip.s < 0).length);
-    }
+    const paint = createStairs({ art: new Image(), backdrop() {} }, 1 + world);
+    run(t => paint(context, t, world));
   } finally {
     canvas.mockRestore();
     vi.unstubAllGlobals();
   }
+}
+
+it.each([0, 1])("hides the whole walker together at the plant in painting %i", world => {
+  // Read the actual clip applied to the patch as it passes the pot.
+  let exit = false, mask = "";
+  withStairCanvas(world, x => { exit = x < 510; }, d => {
+    if (exit && d) mask = d;
+  }, paint => paint(8.5));
+  const left = mask.split("H")[0].trim();
+  expect(left).toMatch(/^M[\d. ]+(L[\d. ]+)+$/);
+  const edge = [...left.matchAll(/[ML]([\d.]+) ([\d.]+)/g)].map(([, x, y]) => ({ x: +x, y: +y }));
+  expect(Math.max(...edge.map(p => p.x))).toBeLessThanOrEqual(530);
+  const visible = (p: Point, radius: number) => {
+    const i = edge.findIndex(q => q.y <= p.y);
+    const a = edge[i - 1], b = edge[i];
+    return p.x + radius > a.x + (b.x - a.x) * (p.y - a.y) / (b.y - a.y);
+  };
+  for (const id of [0, 4]) {
+    let split = 0, outlines = 0, hidden = 0;
+    for (let frame = 0; frame < STAIR_LOOP * 30; frame++) {
+      const p = stairPose(id, frame / 30, world);
+      if (!p || p.hip.x > 550 || p.hip.s !== 9) continue;
+      if (visible(p.head, 0) !== p.feet.some(f => visible(f, 0))) split++;
+      const head = visible(p.head, .06 * p.height), shoes = p.feet.some(f => visible(f, 6 * f.scale));
+      if (head !== shoes) outlines++;
+      if (!head && !shoes && !visible(p.chest, .1 * p.height)) hidden++;
+    }
+    expect(split).toBeLessThanOrEqual(6);
+    expect(outlines).toBeLessThanOrEqual(6);
+    expect(hidden).toBeGreaterThan(0);
+  }
+});
+
+it("draws the open far flight without the opening’s garden wall", () => {
+  let farPatch = false, patches = 0, clips = 0;
+  withStairCanvas(1, x => {
+    farPatch = x > 780;
+    if (farPatch) patches++;
+  }, () => { if (farPatch) clips++; }, paint => {
+    for (let frame = 0; frame < STAIR_LOOP * 12; frame++) {
+      const t = frame / 12;
+      const far = ids.map(id => stairPose(id, t, 1)).filter((p): p is Pose => !!p?.far);
+      patches = clips = 0;
+      paint(t);
+      expect(patches).toBe(far.length);
+      expect(clips).toBe(far.filter(p => p.hip.s < 0).length);
+    }
+  });
 });
 
 const draw = vi.hoisted(() => vi.fn());
