@@ -1,4 +1,4 @@
-import {changes,frames,size} from './walkers.mjs'
+import {changes,cloth,flatChanges,frames,size} from './walkers.mjs'
 
 /**
  * GT Nventionz living bulb. The stair paintings load independently.
@@ -635,8 +635,8 @@ export function stairPose(id,seconds,world=0){
 }
 
 // A seek and a replay must show the same pair, even across the loop seam.
-export function stairKeys(id,t,out){
-  const list=changes[id]
+export function stairKeys(id,t,out,flat=false){
+  const list=(flat?flatChanges:changes)[id]
   const phase=(t%STAIR_LOOP-walkers[id].start+2*STAIR_LOOP)%STAIR_LOOP
   // Snap round-off at the first and last tick of a fade.
   const time=Math.round(phase*240*1e6)/1e6
@@ -656,25 +656,19 @@ export function stairKeys(id,t,out){
 function joints(p,q){
   q[0]=p.hip;q[1]=p.chest;q[2]=p.head
   for(let i=0;i<2;i++){
-    const f=p.feet[i], a=p.arms[i], j=3+4*i, k=11+3*i
-    q[j]=f.hip;q[j+1]=f.knee;q[j+2]=f.ankle;q[j+3]=f
+    const a=p.arms[i], k=3+3*i
     q[k]=a.shoulder;q[k+1]=a.elbow;q[k+2]=a.wrist
   }
   return q
 }
 
-const bones=[
-  [0,1],[1,2],
-  [3,4],[4,5],[5,6],[7,8],[8,9],[9,10],
-  [1,11],[11,12],[12,13],[1,14],[14,15],[15,16]
-]
+const bones=[[0,1],[1,2],[1,3],[3,4],[4,5],[1,6],[6,7],[7,8]]
 
-// Bind once in body units. Soften the seams between nearby limbs and let
-// the whole shoe, hand, head and centre of the pack follow a single motion.
-const pull=new Float32Array(17)
+// Only the coat, hair and arms share weights. Stop at the hem.
+const hem=[3.4,2.4,2,5.6,2.5,3.2,3]
+const pull=new Float32Array(9)
 function skin(x,y,q,up,weights,i){
   pull.fill(0)
-  let sole=0, closest=Infinity, other=Infinity
   for(let j=0;j<bones.length;j++){
     const a=bones[j][0], b=bones[j][1], start=q[a], end=q[b]
     const dx=end.x-start.x, dy=end.y-start.y
@@ -684,13 +678,7 @@ function skin(x,y,q,up,weights,i){
     if(b===2){
       u=ramp(u,0,.62)
       d*=lerp(1,.08,u)
-    }else if(b===6||b===10){
-      const gap=(x-end.x)**2+(y-end.y)**2
-      if(gap<closest){other=closest;closest=gap;sole=b}
-      else other=gap
-      u=1
-      d*=.32
-    }else if(b===13||b===16){
+    }else if(b===5||b===8){
       u=ramp(u,0,.82)
       d*=lerp(1,.52,u)
     }else if(a===0&&up){
@@ -702,29 +690,32 @@ function skin(x,y,q,up,weights,i){
     pull[a]+=w*(1-u)
     pull[b]+=w*u
   }
-  const shoe=ramp(y-q[sole].y,-4,-1)*ramp(closest/other,.9,.28)
+  // Let the hem follow the hips when a hand crosses the coat.
+  const tuck=up?ramp(y,-2,3)*ramp(Math.abs(x),10,6):0
+  if(tuck)for(let j=3;j<9;j++){
+    pull[0]+=tuck*pull[j]
+    pull[j]*=1-tuck
+  }
   const head=ramp(y-q[2].y,7,4)
-  if(shoe||head){
+  if(head){
     let total=0
-    for(let j=0;j<17;j++){
+    for(let j=0;j<9;j++){
       total+=pull[j]
-      pull[j]*=1-shoe-head
+      pull[j]*=1-head
     }
-    pull[sole]+=total*shoe
     pull[2]+=total*head
   }
   let sum=0
   for(let k=i;k<i+4;k++){
     let best=0
-    for(let j=1;j<17;j++)if(pull[j]>pull[best])best=j
+    for(let j=1;j<9;j++)if(pull[j]>pull[best])best=j
     weights[k]=best;weights[k+4]=pull[best]
     sum+=pull[best];pull[best]=0
   }
   for(let k=i+4;k<i+8;k++)weights[k]/=sum
 }
 
-// Split the containing triangle at each joint. Even at a crossing the two
-// soles have independent vertices, with no interpolation error at contact.
+// Split the containing triangle at each joint.
 function pin(points,indices,x,y){
   const p=points.length/2
   for(let i=0;i<indices.length;i+=3){
@@ -740,19 +731,49 @@ function pin(points,indices,x,y){
   points.push(x,y)
 }
 
-function mesh(p,frame){
-  const {at:[left,top,w,h],k,o}=frame, s=p.height*k/60
+// Corresponding rows pass through the crown, collar and hem. Trace the
+// painted edges once, so a change can share an outline as well as a pose.
+const rows=56, cols=10
+export function traceWalkers(rgba){
+  for(const set of paintings)for(const key of set){
+    const {at:[left,top,w],o,k}=key.frame, p=source(key)
+    const bottom=p.hip.y*k+o[1]+hem[p.id]*p.height*k/60
+    const edges=key.edges=new Float32Array(2*(rows+1))
+    for(let r=0;r<=rows;r++){
+      const y=Math.max(2,Math.floor(bottom*r/rows))
+      const start=((top+y)*size[0]+left)*4+3
+      let l=0,h=w
+      while(l<w&&rgba[start+4*l]<128)l++
+      while(h>l&&rgba[start+4*(h-1)]<128)h--
+      if(l===h){l=w/2-3;h=w/2+3}
+      edges[2*r]=l;edges[2*r+1]=h
+    }
+    key.mesh=null
+  }
+}
+
+function mesh(p,frame,edges){
+  const {at:[left,top,w],k,o}=frame, s=p.height*k/60
   const ox=p.hip.x*k+o[0], oy=p.hip.y*k+o[1]
   const q=joints(p,[]).map(j=>({x:(j.x-p.hip.x)*60/p.height,y:(j.y-p.hip.y)*60/p.height}))
   // A few hidden wrists sit just beyond the cropped paint.
   const x0=Math.min(-ox/s,...q.map(j=>j.x)), x1=Math.max((w-ox)/s,...q.map(j=>j.x))
-  const y0=Math.min(-oy/s,...q.map(j=>j.y)), y1=Math.max((h-oy)/s,...q.map(j=>j.y))
-  const cols=Math.ceil((x1-x0)/2), rows=Math.ceil((y1-y0)/2)
+  const y0=Math.min(-oy/s,...q.map(j=>j.y)), y1=Math.max(hem[p.id],...q.map(j=>j.y))
   const points=[], indices=[]
-  for(let r=0;r<=rows;r++)for(let c=0;c<=cols;c++){
-    const i=points.length/2, j=i+cols+1
-    points.push(lerp(x0,x1,c/cols),lerp(y0,y1,r/rows))
-    if(c<cols&&r<rows)indices.push(i,i+1,j,j,i+1,j+1)
+  for(let r=0;r<=rows;r++){
+    const l=edges?(edges[2*r]-ox)/s:x0, h=edges?(edges[2*r+1]-ox)/s:x1
+    for(let c=0;c<=cols;c++){
+      const i=points.length/2, j=i+cols+1
+      const x=c===0?x0-1:c===cols?x1+1:lerp(l,h,(c-1)/(cols-2))
+      points.push(x,lerp(y0,hem[p.id],r/rows))
+      if(c<cols&&r<rows)indices.push(i,i+1,j,j,i+1,j+1)
+    }
+  }
+  if(y1>hem[p.id]){
+    const i=points.length/2
+    points.push(x0-1,y1+1,x1+1,y1+1)
+    for(let c=0;c<cols;c++)indices.push(i-cols-1+c,i-cols+c,i)
+    indices.push(i-1,i+1,i)
   }
   const first=points.length/2
   for(const j of q)pin(points,indices,j.x,j.y)
@@ -763,23 +784,27 @@ function mesh(p,frame){
     vertices[4*i+3]=top+oy+s*y
     if(i<first)skin(x,y,q,p.up,weights,8*i)
   }
-  return {points:Float32Array.from(points),indices:Uint16Array.from(indices),vertices,first,weights}
+  return {bottom:top+oy+s*hem[p.id],points:Float32Array.from(points),indices:Uint16Array.from(indices),vertices,first,weights}
 }
 
 const paintings=frames.map((set,id)=>set.map(frame=>({frame,id,pose:null,mesh:null})))
-const target=[], dx=new Float32Array(17), dy=new Float32Array(17)
+const target=[], dx=new Float32Array(9), dy=new Float32Array(9)
 function source(key){
   return key.pose??=stairPose(key.id,key.frame.t,1)
 }
 
 function bind(key){
-  return key.mesh??=mesh(source(key),key.frame)
+  return key.mesh??=mesh(source(key),key.frame,key.edges)
 }
 
 // Use spare time after loading. A seek can still bind its own key immediately.
 function warmWalkers(){
   if(typeof requestIdleCallback!=='function')return
-  const keys=paintings.flat()
+  const keys=[]
+  for(let id=0;id<changes.length;id++){
+    const used=new Set(changes[id].map(entry=>entry[1]))
+    for(const n of used)keys.push(paintings[id][n])
+  }
   function prepare(deadline){
     while(keys.length&&deadline.timeRemaining()>1)bind(keys.pop())
     if(keys.length)requestIdleCallback(prepare)
@@ -808,6 +833,102 @@ export function bendWalker(p,n){
   return m
 }
 
+// Keep the transparent guard columns in their own cells. Limit large
+// adjustments at an outstretched cuff to the same six-pixel bend budget.
+function align(m,i,x,y,p){
+  const u=p.hip.x+m.points[i/2]*p.height/60, v=p.hip.y+m.points[i/2+1]*p.height/60
+  const dx=x-u, dy=y-v, d=dx*dx+dy*dy
+  const limit=5.99, scale=d>limit*limit?limit/Math.sqrt(d):1
+  m.vertices[i]=u+dx*scale
+  m.vertices[i+1]=v+dy*scale
+}
+
+export function matchCoats(a,b,mix,p){
+  for(let r=0;r<=rows;r++)for(let c=1;c<cols;c++){
+    const i=4*(r*(cols+1)+c)
+    const x=lerp(a.vertices[i],b.vertices[i],mix)
+    const y=lerp(a.vertices[i+1],b.vertices[i+1],mix)
+    align(a,i,x,y,p)
+    align(b,i,x,y,p)
+  }
+}
+
+// Each strip has a centre pin and two edges. Stretch along the bone only.
+// A small round knee fills the outside corner, even in a folded projection.
+// Bands of three vertices, ordered hip, thigh, knee (both normals),
+// calf, ankle, shoe collar, instep, sole. The knee fan comes last.
+const legSize=3*9+13
+const legs=(()=>{
+  const triangles=[]
+  for(let base=0;base<2*legSize;base+=legSize){
+    for(const row of [0,3,9,12,15,18,21]){
+      for(let i=base+row;i<base+row+2;i++)triangles.push(i,i+1,i+3,i+3,i+1,i+4)
+    }
+    const k=base+27
+    for(let i=0;i<12;i++)triangles.push(k,k+1+i,k+1+(i+1)%12)
+  }
+  return {front:0,vertices:new Float32Array(2*legSize*6),indices:Uint16Array.from(triangles)}
+})()
+
+function clothVertex(i,x,y,u,v,side,shade){
+  const a=legs.vertices, j=i*6
+  a[j]=x;a[j+1]=y;a[j+2]=u;a[j+3]=v;a[j+4]=side;a[j+5]=shade
+}
+
+function band(i,x,y,nx,ny,row,shade){
+  const [u,v,w]=row
+  // Pad for the feather so half coverage falls on the painted edge.
+  for(let side=-1;side<=1;side++){
+    const d=w*side*12/11
+    clothVertex(i+side+1,x+d*nx,y+d*ny,u+side*w*.88,v,side,shade)
+  }
+}
+
+function trouser(p,f,base,shade){
+  const {hip,knee,ankle}=f, rows=cloth[p.id], scale=p.height/150
+  let dx=knee.x-hip.x, dy=knee.y-hip.y, k=scale/(Math.hypot(dx,dy)||1)
+  // Tuck the root under the hem. Reach full width within three pixels
+  // without shortening the outer edge of a foreshortened thigh.
+  const tuck=Math.min(.25,7*k)
+  band(base,hip.x,hip.y,dy*k*.54,-dx*k*.54,rows[0],shade)
+  band(base+3,hip.x+tuck*dx,hip.y+tuck*dy,dy*k,-dx*k,rows[0],shade)
+  band(base+6,knee.x,knee.y,dy*k,-dx*k,rows[1],shade)
+  dx=ankle.x-knee.x;dy=ankle.y-knee.y;k=scale/(Math.hypot(dx,dy)||1)
+  band(base+9,knee.x,knee.y,dy*k,-dx*k,rows[1],shade)
+  band(base+12,knee.x+.3*dx,knee.y+.3*dy,dy*k,-dx*k,rows[2],shade)
+  band(base+15,ankle.x,ankle.y,dy*k,-dx*k,rows[3],shade)
+  const [u,v,w]=rows[1]
+  clothVertex(base+27,knee.x,knee.y,u,v,0,shade)
+  for(let i=0;i<12;i++){
+    const x=w*Math.cos(i*tau/12), y=w*Math.sin(i*tau/12)
+    clothVertex(base+28+i,knee.x+scale*x*12/11,knee.y+scale*y*12/11,u+.75*x,v+.65*y,1,shade)
+  }
+  // Roll the shoe about its contact. Extend only the toe in profile.
+  const turn=Math.sin(f.turn), pitch=Math.sin(f.pitch)
+  for(let side=-1;side<=1;side++){
+    const toe=Math.max(0,side*turn)
+    const roll=scale*toe*8*pitch
+    const x=f.x+scale*side*(rows[4][2]+8*toe)
+    const y=lerp(ankle.y,f.y,.56)+roll
+    clothVertex(base+19+side,ankle.x+side*scale*rows[3][2],ankle.y-.4*scale,
+      rows[3][0]+side*rows[3][2]*.8,rows[3][1],side,shade)
+    clothVertex(base+22+side,x,y,rows[4][0]+side*rows[4][2]*.8,rows[4][1],side,shade)
+    clothVertex(base+25+side,f.x+scale*side*(rows[5][2]+7*toe),f.y+roll,
+      rows[5][0]+side*rows[5][2]*.8,rows[5][1],side,shade)
+  }
+}
+
+export function walkerLegs(p){
+  // On a landing both soles have the same tread. Use the turn to
+  // distinguish the nearer leg and ease out its contrast at crossings.
+  const depth=p.feet[0].s-p.feet[1].s+(p.up?-1:1)*.55*Math.sin(p.hip.turn)
+  const front=depth>0?0:1, shade=.06*ramp(Math.abs(depth),0,.5)
+  legs.front=front
+  trouser(p,p.feet[front],0,.94+shade)
+  trouser(p,p.feet[1-front],legSize,.94-shade)
+  return legs
+}
+
 function walkerProgram(gl,image){
   const program=gl.createProgram()
   function shader(type,code){
@@ -819,6 +940,8 @@ function walkerProgram(gl,image){
   }
   shader(gl.VERTEX_SHADER,`
     layout(location=0) in vec4 vertex;
+    layout(location=1) in vec2 cloth;
+    out vec2 edge;
     uniform vec4 box;
     out vec2 uv;
     out float sun;
@@ -826,6 +949,7 @@ function walkerProgram(gl,image){
       vec2 p=(vertex.xy-box.xy)/box.zw;
       gl_Position=vec4(p.x*2.-1.,1.-p.y*2.,0.,1.);
       uv=vertex.zw;
+      edge=cloth;
       sun=clamp(1.25-p.x-.8*p.y,0.,1.);
     }`)
   shader(gl.FRAGMENT_SHADER,`
@@ -834,16 +958,23 @@ function walkerProgram(gl,image){
     uniform vec4 cell;
     uniform vec3 light;
     in vec2 uv;
+    in vec2 edge;
     in float sun;
     out vec4 paint;
     void main(){
-      vec2 texel=clamp(uv,cell.xy+1.,cell.zw-1.);
+      bool leg=edge.y>0.;
+      vec2 texel=leg?uv:clamp(uv,cell.xy+1.,cell.zw-1.);
       vec4 c=texture(sheet,texel/vec2(textureSize(sheet,0)));
-      if(c.a<.002||any(lessThan(uv,cell.xy))||any(greaterThan(uv,cell.zw)))discard;
+      if(leg){
+        float coverage=clamp((1.-abs(edge.x))*6.,0.,1.);
+        c=vec4(c.rgb*edge.y/max(c.a,.001),1.)*coverage;
+      }else if(c.a<.002||any(lessThan(uv,cell.xy))||any(greaterThan(uv,cell.zw)))discard;
       // Keep the shadows warm, including the translucent hair and coat edges.
       c.b=min(c.b,c.g*1.18+.035*c.a);
       c.rgb*=vec3(1.,.98,.91)*light.z+vec3(.11,.075,.035)*sun;
-      c.rgb=mix(c.rgb,vec3(.85,.55,.31)*c.a,light.y);
+      float value=dot(c.rgb,vec3(.299,.587,.114));
+      c.rgb=mix(c.rgb,vec3(value),1.65*light.y);
+      c.rgb=mix(c.rgb,vec3(.91,.686,.408)*c.a,light.y);
       paint=vec4(min(c.rgb,vec3(c.a)),c.a)*light.x;
     }`)
   gl.linkProgram(program)
@@ -860,30 +991,41 @@ function walkerProgram(gl,image){
   gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer())
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer())
   gl.enableVertexAttribArray(0)
-  gl.vertexAttribPointer(0,4,gl.FLOAT,false,0,0)
-  // Add premultiplied colours. A fold at a crossing gets just one coat of paint.
+  // Front to back. Keep one opaque coat through the handover and put
+  // both legs behind it once, even when two paintings are in use.
   gl.enable(gl.BLEND)
-  gl.blendFunc(gl.ONE,gl.ONE)
-  gl.enable(gl.STENCIL_TEST)
-  gl.stencilOp(gl.KEEP,gl.KEEP,gl.REPLACE)
-  function draw(p,n,weight,layer,world){
-    const {vertices,indices}=bendWalker(p,n), at=frames[p.id][n].at
-    gl.stencilFunc(gl.NOTEQUAL,layer,255)
-    gl.uniform4f(cell,at[0],at[1],at[0]+at[2],at[1]+at[3])
-    gl.uniform3f(light,weight,p.far?.16+.16*ramp(p.height,40,15):0,.91+.045*world)
-    gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STREAM_DRAW)
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STREAM_DRAW)
-    gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0)
+  gl.blendFunc(gl.ONE_MINUS_DST_ALPHA,gl.ONE)
+  function draw(mesh,weight,p,world){
+    gl.uniform3f(light,weight,p.far?.20+.18*ramp(p.height,40,15):0,.91+.045*world)
+    gl.bufferData(gl.ARRAY_BUFFER,mesh.vertices,gl.STREAM_DRAW)
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,mesh.indices,gl.STREAM_DRAW)
+    gl.drawElements(gl.TRIANGLES,mesh.indices.length,gl.UNSIGNED_SHORT,0)
+  }
+  function coat(m,p,n,weight,world){
+    const at=frames[p.id][n].at
+    gl.uniform4f(cell,at[0],at[1],at[0]+at[2],m.bottom)
+    draw(m,weight,p,world)
   }
   return function batch(people,world){
-    gl.clear(gl.COLOR_BUFFER_BIT|gl.STENCIL_BUFFER_BIT)
+    gl.clear(gl.COLOR_BUFFER_BIT)
     for(let i=0;i<people.length;i++){
       const {pose,x,y,w,h,sx,canvas,a,b,mix}=people[i]
       if(!pose)continue
       gl.viewport(sx,gl.canvas.height-canvas.height,canvas.width,canvas.height)
       gl.uniform4f(box,x,y,w,h)
-      if(mix<1)draw(pose,a,1-mix,1,world)
-      if(mix>0)draw(pose,b,mix,2,world)
+      gl.disableVertexAttribArray(1)
+      gl.vertexAttribPointer(0,4,gl.FLOAT,false,16,0)
+      const next=bendWalker(pose,b)
+      if(mix<1){
+        const prev=bendWalker(pose,a)
+        matchCoats(prev,next,mix,pose)
+        coat(next,pose,b,Math.min(1,mix/.75),world)
+        coat(prev,pose,a,Math.min(1,(1-mix)*4),world)
+      }else coat(next,pose,b,1,world)
+      gl.enableVertexAttribArray(1)
+      gl.vertexAttribPointer(0,4,gl.FLOAT,false,24,0)
+      gl.vertexAttribPointer(1,2,gl.FLOAT,false,24,16)
+      draw(walkerLegs(pose),1,pose,world)
     }
   }
 }
@@ -896,8 +1038,14 @@ function walkerSheet(){
   sheet=state
   image.onload=()=>{
     if(image.naturalWidth!==size[0]||image.naturalHeight!==size[1])return
-    const gl=canvas.getContext('webgl2',{alpha:true,antialias:false,depth:false,stencil:true})
+    const gl=canvas.getContext('webgl2',{alpha:true,antialias:false,depth:false,stencil:false})
     if(gl){
+      const copy=document.createElement('canvas')
+      copy.width=size[0];copy.height=size[1]
+      const c=copy.getContext('2d',{willReadFrequently:true})
+      c.drawImage(image,0,0)
+      traceWalkers(c.getImageData(0,0,...size).data)
+      copy.width=0
       canvas.addEventListener('webglcontextlost',event=>{
         event.preventDefault()
         state.batch=null
@@ -919,8 +1067,10 @@ function flatWalker(c,p,n,image){
   const key=paintings[p.id][n], {at,k,o}=key.frame, from=source(key)
   const i=p.feet[0].planted?0:1, foot=p.feet[i], anchor=from.feet[i]
   const scale=p.height/(k*from.height)
+  if(p.far)c.filter=p.height<28?'saturate(42%)':'saturate(64%)'
   c.drawImage(image,at[0],at[1],at[2],at[3],
     foot.x-(anchor.x*k+o[0])*scale,foot.y-(anchor.y*k+o[1])*scale,at[2]*scale,at[3]*scale)
+  if(p.far)c.filter='none'
 }
 
 // The world draws at twice the detail of the opening.
@@ -986,8 +1136,8 @@ export function createStairs({art,backdrop},detail=1){
     }
     for(let i=0;i<2;i++){
       const f=pose.feet[i]
-      p.save();p.translate(f.x,f.floor);p.scale(f.scale*(13+5*f.lift),f.scale*(2.5+2*f.lift))
-      p.globalAlpha=1-.92*f.lift;p.fillStyle=shade
+      p.save();p.translate(f.x,f.floor);p.scale(f.scale*(13+5*f.lift),Math.max(.9/scale,f.scale*(2.5+2*f.lift)))
+      p.globalAlpha=f.planted?1:1-.92*f.lift;p.fillStyle=shade
       p.beginPath();p.ellipse(0,0,1,1,0,0,tau);p.fill();p.restore()
     }
     if(atlas.batch)p.drawImage(atlas.canvas,sx,0,canvas.width,canvas.height,x,y,w,h)
@@ -1005,7 +1155,8 @@ export function createStairs({art,backdrop},detail=1){
         p.fillStyle=amber;p.fillRect(x,y,w,h)
       }
     }else if(!atlas.batch){
-      p.fillStyle='#d98c4f40';p.fillRect(x,y,w,h)
+      p.globalAlpha=.22+.2*ramp(pose.height,40,15)
+      p.fillStyle='#ddae74';p.fillRect(x,y,w,h)
     }
     p.restore()
   }
@@ -1018,7 +1169,7 @@ export function createStairs({art,backdrop},detail=1){
       if(!pose)continue
       person.x=2*Math.floor((pose.hip.x-person.w/2)/2)
       person.y=2*Math.floor((pose.hip.y-person.h/2)/2)
-      stairKeys(person.id,t,person)
+      stairKeys(person.id,t,person,!atlas.batch)
     }
     if(atlas.batch){
       if(atlas.canvas.width<width)atlas.canvas.width=width
