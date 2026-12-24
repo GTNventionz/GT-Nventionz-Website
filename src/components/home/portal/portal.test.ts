@@ -9,6 +9,7 @@ function page() {
   const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
   const part = find("#shade");
   return startPortal({
+    walkers: () => ({ time: 0, world: 0 }),
     hero: find("#hero"), track: find("#track"), canvas: find("#world"), painting: document.createElement("canvas"),
     glass: part, float: part, shade: part, beats: Array.from(document.querySelectorAll<HTMLElement>("[data-beat]")),
     motes: () => 0, released: () => {}, hover: () => ({ y: 0, tilt: 0, poolX: 1, poolY: 1, poolLight: 1 }), paused: () => false, atWork: () => {},

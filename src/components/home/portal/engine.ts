@@ -1,7 +1,7 @@
 // Draws the whole journey: the floating bulb and its light, the glass opening
 // around you, and the painted world behind it with people who move.
 import { createStairs } from "../creators/scene.mjs";
-import { artwork } from "../creators/studio";
+import { artwork, type Walk } from "../creators/studio";
 import { CASTS, type CastName } from "./cast";
 import { createFigures, type Sheet } from "./figures";
 import type { Pointer, Setting } from "./glitter";
@@ -38,6 +38,7 @@ const idle = () => new Promise<void>(done => {
 export type Bulb = { x: number; y: number; size: number }; // the glass box at rest, px from the stage's corner
 export type Hover = { y: number; tilt: number; poolX: number; poolY: number; poolLight: number };
 export type Frame = {
+  walkers: Walk;
   p: number;
   time: number;
   dt: number;
@@ -125,7 +126,8 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
   // ---- the people on the plaza's stairs: the bulb painting's own walkers -----
   const stairs = document.createElement("canvas"), walkers = g.texture(), FINE = 2.4;
   const [sx, sy, sw, sh] = [480, 270, 455, 274], STAIRS = [...fromArt(sx, sy), sw / 1.1005, sh / 1.1005];
-  let climb: ((time: number) => void) | null = null, plain: WebGLTexture | null = null; // the bulb painting as it came
+  let climb: ((walk: Walk) => void) | null = null, plain: WebGLTexture | null = null; // the bulb painting as it came
+  let painted: Walk | undefined;
   async function loadStairs() {
     const original = new Image();
     original.src = artwork;
@@ -137,11 +139,11 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
     plain = g!.texture();
     g!.fill(plain, original, { clear: false });
     const walk = createStairs({ art: original, backdrop() {} }, 2);
-    climb = time => {
+    climb = ({ time, world }) => {
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.clearRect(0, 0, stairs.width, stairs.height);
       c.setTransform(FINE, 0, 0, FINE, -sx * FINE, -sy * FINE);
-      walk(c, time);
+      walk(c, time, world);
     };
   }
 
@@ -245,7 +247,11 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
     const cam = camera(drift, 56), dolly = clamp(move.walk * .62, -.08, .1);
     const depth = picture(`${scene.name}-mask`);
     const living = i === 0 && !now.still && climb;
-    if (living && turn % 2 === 0) { living(t); g!.fill(walkers, stairs); } // 30 a second is plenty at their size
+    if (living && painted !== now.walkers) {
+      living(now.walkers);
+      g!.fill(walkers, stairs);
+      painted = now.walkers;
+    }
     blend.off();
     sheet("scene", {
       res: res(), c: [(view.c[0] + shift[0]) * dpr, (view.c[1] + shift[1]) * dpr], s, dolly, cam, f,

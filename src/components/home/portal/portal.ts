@@ -2,6 +2,7 @@
 // and leave with it, and the opening's bulb hands over to the drawn one without
 // a seam. The page keeps its native scroll throughout.
 import type { hoverAt } from "../creators/hover";
+import type { Walk } from "../creators/studio";
 import { createEngine, type Engine, type Frame } from "./engine";
 import {
   BEATS, clamp, END, FIRST_ON_PHONE, HANDOVER, isWalk, lift, mix, nearestStop, placeAt, presence, ramp, reach, smooth, stopAfter, stopBefore,
@@ -20,6 +21,7 @@ type Parts = {
   released: () => void; // the page draws its own bulb again
   hover: () => ReturnType<typeof hoverAt>;
   paused: () => boolean;
+  walkers: (at: number, blend: number, halted: boolean) => Walk;
   atWork: (drawing: boolean) => void; // the painting in the glass is on show, or not
 };
 
@@ -148,6 +150,7 @@ export function startPortal(parts: Parts) {
     if (on && engine) {
       const edge = !stacked.matches && boxes[0] ? boxes[0].right : -1;
       const next: Frame = {
+        walkers: parts.walkers(at, smooth(ramp(p, HANDOVER)), halted),
         p, time, dt: halted ? 0 : dt, hover: parts.hover(), motes: { time: handed.motes + time - handed.time, edge },
         quiet: boxes[current], hush, top, still, dusk, lamp,
       };

@@ -1,0 +1,305 @@
+import { createStairs, STAIR_LOOP, stairPose } from "./scene.mjs";
+import { startStudio, type Walk } from "./studio";
+
+type Pose = NonNullable<ReturnType<typeof stairPose>>;
+type Point = { x: number; y: number };
+const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+const near = [399, 405.5, 412.5, 421, 429.5, 439, 448.5, 458.5, 469, 479.5, 490.5, 501.5, 513.5, 525.5, 537.5];
+const far = [
+  [313, 316, 319, 322, 324.5, 327.5, 331, 334, 337.5, 341, 345, 350],
+  [311, 315.5, 319.3, 322.3, 325.5, 328.8, 332, 335.8, 339.8, 344, 349.5, 356.5, 363.8, 370.8, 378.5, 385.5],
+];
+const joints = (p: Pose) => [
+  p.hip, p.chest, p.head, ...p.feet.flatMap(f => [f.hip, f.knee, f.ankle, f]),
+  ...p.arms.flatMap(a => [a.shoulder, a.elbow, a.wrist]),
+];
+
+const ids = [0, 1, 2, 3, 4, 5, 6];
+const paces = [1.93, 1.61, 1.47, 1.29, 1.56, 1.74, 1.24];
+type Joint = Pose["hip"] | Pose["feet"][number]["knee"];
+const length = (a: Joint, b: Joint) => Math.hypot(a.X - b.X, .17 * (a.s - b.s), a.z - b.z);
+
+// Stay clear of the arch, the planter and the group obscuring the lower flight.
+function fullyVisible(p: Pose, world: number) {
+  if (p.crest !== null || p.door) return false;
+  if (!p.far) return p.hip.x > 560 && p.hip.x < 670 && p.feet.every(f => f.y < 511);
+  return p.feet.every(f => {
+    if (f.x < 833) return f.y < 338;
+    if (f.x < 848) return f.y < 338 + (f.x - 833) * .55;
+    return world ? f.y < 380 : f.x < 867 && f.y < 346;
+  });
+}
+
+describe.each([0, 1])("stair contacts in painting %i", world => {
+  it.each(ids)("plants the shoes and bends both legs forward for walker %i", id => {
+    const touched = new Set<number>();
+    const planted = new Map<number, Point>();
+    const landings: number[] = [];
+    let slip = 0, miss = 0, support = 2, boneError = 0, backward = 0;
+    let minHip = Infinity, maxHip = 0, sideways = 0, steps = 0;
+    for (let frame = -1; frame <= STAIR_LOOP * 240; frame++) {
+      const pose = stairPose(id, frame / 240, world);
+      if (!pose) { planted.clear(); continue; }
+      const edges = pose.far ? far[world] : near;
+      const low = Math.max(...pose.feet.map(f => f.y));
+      minHip = Math.min(minHip, (low - pose.hip.y) / pose.height);
+      maxHip = Math.max(maxHip, (low - pose.hip.y) / pose.height);
+      for (const foot of pose.feet) {
+        const { side, hip, knee, ankle } = foot;
+        boneError = Math.max(boneError, Math.abs(length(hip, knee) - .245), Math.abs(length(knee, ankle) - .246));
+        const forward = (p: Joint) => (p.X - hip.X) * Math.sin(foot.turn) +
+          (p.s - hip.s) * .17 * (pose.up ? -1 : 1) * Math.cos(foot.turn);
+        backward = Math.max(backward, forward(ankle) * (hip.z - knee.z) - forward(knee) * (hip.z - ankle.z));
+        // At the ends they turn across the landing and the bend is visible in profile.
+        if (hip.s > 0 && hip.s < (pose.far ? 15 : 13)) {
+          const t = (knee.y - hip.y) / (ankle.y - hip.y);
+          sideways = Math.max(sideways, Math.abs(knee.x - hip.x - (ankle.x - hip.x) * t) / pose.height);
+          steps++;
+        }
+        if (!foot.planted) { planted.delete(side); continue; }
+        const start = planted.get(side);
+        if (start) slip = Math.max(slip, distance(start, foot));
+        else {
+          if (pose.beat > 1 && frame > 0) {
+            expect(pose.beat % 1).toBeCloseTo(.42, 1);
+            landings.push(frame / 240);
+          }
+          planted.set(side, foot);
+        }
+        if (foot.s < 0 || foot.s >= edges.length) continue;
+        miss = Math.max(miss, Math.abs(edges[foot.s] - foot.y));
+        touched.add(foot.s);
+      }
+      support = Math.min(support, planted.size);
+    }
+    expect(touched.size).toBe(id === 2 || id === 3 || id === 6 ? far[world].length : 14);
+    expect(slip).toBe(0);
+    expect(miss).toBeLessThan(.75);
+    expect(support).toBeGreaterThanOrEqual(1);
+    expect(boneError).toBeLessThan(1e-8);
+    expect(backward).toBeLessThan(1e-8);
+    expect(steps).toBeGreaterThan(2400);
+    expect(minHip).toBeGreaterThanOrEqual(.46);
+    expect(maxHip).toBeLessThanOrEqual(.54);
+    expect(sideways).toBeLessThan(.06);
+    const intervals = landings.slice(1).map((t, i) => t - landings[i]).filter(dt => dt < 1);
+    expect(intervals.length).toBeGreaterThan(12);
+    const cadence = intervals.length / intervals.reduce((sum, dt) => sum + dt, 0);
+    expect(cadence).toBeCloseTo(paces[id], 2);
+  });
+
+  it.each([false, true])("keeps a whole walker in view and separates every pair (far %s)", far => {
+    let closest = Infinity, clearance = Infinity, fewest = Infinity, most = 0, empty = 0;
+    for (let i = 0; i < STAIR_LOOP * 240; i++) {
+      const on = ids.map(id => stairPose(id, i / 240, world)).filter((p): p is Pose => p?.far === far);
+      if (!on.some(p => fullyVisible(p, world))) empty++;
+      fewest = Math.min(fewest, on.length);
+      most = Math.max(most, on.length);
+      for (let j = 0; j < on.length; j++) for (const b of on.slice(j + 1)) {
+        const a = on[j], height = Math.max(a.height, b.height);
+        closest = Math.min(closest, Math.hypot(a.hip.x - b.hip.x, a.ground - b.ground) / height);
+        // A head can pass close to another person's shoes on the diagonal flight.
+        const other = joints(b);
+        for (const point of joints(a)) for (const q of other) {
+          clearance = Math.min(clearance, distance(point, q) / height);
+        }
+      }
+    }
+    expect(empty).toBe(0);
+    expect(most).toBeLessThanOrEqual(3);
+    if (!far) {
+      expect(fewest).toBe(1);
+      expect(most).toBe(3);
+    }
+    expect(closest).toBeGreaterThanOrEqual(.6);
+    expect(clearance).toBeGreaterThan(.125);
+  });
+
+  it.each([false, true])("changes the spacing half a loop later (far %s)", far => {
+    const on = (time: number) => ids.map(id => stairPose(id, time, world)).filter((p): p is Pose => p?.far === far);
+    let same = 0, total = 0;
+    for (let t = 0; t < STAIR_LOOP / 2; t += .25) {
+      const later = on(t + STAIR_LOOP / 2);
+      for (const p of on(t)) {
+        total++;
+        if (later.some(q => distance(p.hip, q.hip) < .3 * p.height)) same++;
+      }
+    }
+    expect(same / total).toBeLessThanOrEqual(.33);
+  });
+
+  it("keeps the head over the hips through the approach, turns and climb", () => {
+    let lean = 0, landing = 0;
+    for (const id of ids) for (let i = 0; i < STAIR_LOOP * 120; i++) {
+      const p = stairPose(id, i / 120, world);
+      if (!p) continue;
+      const angle = Math.atan2(Math.abs(p.head.x - p.hip.x), p.hip.y - p.head.y) * 180 / Math.PI;
+      lean = Math.max(lean, angle);
+      if (!p.far && p.feet.every(f => f.s === p.hip.s)) landing = Math.max(landing, angle);
+    }
+    expect(lean).toBeLessThanOrEqual(6);
+    expect(landing).toBeLessThanOrEqual(4);
+  });
+
+  it("moves all joints continuously through changes of support, turns and the seam", () => {
+    expect(STAIR_LOOP).toBe(20);
+    let fastest = 0, turn = 0, growth = 0;
+    for (const id of ids) {
+      let last = stairPose(id, -1 / 120, world);
+      for (let i = 0; i <= STAIR_LOOP * 120; i++) {
+        const p = stairPose(id, i / 120, world);
+        if (p && last) {
+          const previous = joints(last);
+          joints(p).forEach((joint, k) => { fastest = Math.max(fastest, distance(joint, previous[k]) / p.height); });
+          turn = Math.max(turn, Math.abs(p.hip.turn - last.hip.turn), Math.abs(p.chest.turn - last.chest.turn),
+            Math.abs(p.head.turn - last.head.turn), ...p.feet.map((f, k) => Math.abs(f.turn - last!.feet[k].turn)));
+          growth = Math.max(growth, Math.abs(p.height - last.height) / p.height);
+        } else if (p || last) {
+          const pose = (p ?? last)!;
+          const { head, height, crest } = pose;
+          const top = head.y - .11 * height;
+          if (!pose.far) {
+            expect(head.x < 570 || (head.x > 755 && head.y > 440)).toBe(true);
+          } else if (crest !== null) {
+            expect(pose.hip.s).toBeLessThan(0);
+            expect(top).toBeGreaterThan(crest);
+          } else {
+            expect(top).toBeGreaterThan(world ? 385 : 350);
+            expect(joints(pose).every(q => q.x >= 855 && q.y >= 350)).toBe(true);
+          }
+        }
+        last = p;
+      }
+      expect(last).toEqual(stairPose(id, 0, world));
+    }
+    expect(fastest).toBeLessThan(.02);
+    expect(turn).toBeLessThan(.06);
+    expect(growth).toBeLessThan(.01);
+  });
+});
+
+it.each(ids)("clears the next edge and transfers weight for walker %i", id => {
+  for (const world of [0, 1]) {
+    const time = Array.from({ length: STAIR_LOOP }, (_, t) => t).find(t => {
+      const p = stairPose(id, t, world);
+      return p && p.hip.s > 4 && p.hip.s < 9;
+    })!;
+    const pose = stairPose(id, time, world)!;
+    const at = (beat: number) => stairPose(id, time + (beat - pose.beat % 1) / pose.pace, world)!;
+    const contact = (beat: number) => at(beat).feet.find(f => f.planted)!;
+    const free = (beat: number) => at(beat).feet.find(f => !f.planted)!;
+    expect(contact(.2).side).toBe(-contact(1.2).side);
+    const shoe = free(.94);
+    expect(shoe.z + .095 * shoe.s).toBeCloseTo(.04, 2);
+    expect(free(.54).pitch).toBeGreaterThan(.2);
+    const lean = pose.chest.lean * 180 / Math.PI;
+    if (pose.up) {
+      expect(lean).toBeGreaterThanOrEqual(8);
+      expect(lean).toBeLessThanOrEqual(12);
+      expect(free(.2).z + .095 * free(.2).s).toBeGreaterThan(.05);
+      expect(contact(.5).pitch).toBe(0);
+      expect(shoe.pitch).toBeGreaterThan(0);
+    } else {
+      expect(lean).toBeLessThanOrEqual(0);
+      expect(shoe.pitch).toBe(0);
+    }
+
+    // Check both legs, measuring the thigh in stair space and the rise in the picture.
+    for (const step of [0, 1]) {
+      const { hip, knee } = free(step + .4);
+      const angle = Math.acos((hip.z - knee.z) / .245) * 180 / Math.PI;
+      const y = (u: number) => at(step + u).hip.y;
+      const rise = y(0) - y(1);
+      const share = (y(.35) - y(.8)) / rise;
+      if (pose.up) {
+        expect(angle).toBeGreaterThanOrEqual(55);
+        expect(angle).toBeLessThanOrEqual(65);
+        expect(rise).toBeGreaterThan(0);
+        expect(share).toBeGreaterThanOrEqual(.6);
+      } else {
+        expect(angle).toBeLessThan(55);
+        expect(rise).toBeLessThan(0);
+        expect(share).toBeLessThan(.6);
+      }
+    }
+  }
+});
+
+it("draws the open far flight without the opening’s garden wall", () => {
+  // Record clips on the far walkers’ patches before the engine adds the balcony.
+  let farPatch = false, patches = 0, clips = 0;
+  const gradient = () => ({ addColorStop() {} });
+  const context = new Proxy({
+    createLinearGradient: gradient, createRadialGradient: gradient,
+    clearRect(x: number) {
+      farPatch = x > 760;
+      if (farPatch) patches++;
+    },
+    clip() { if (farPatch) clips++; },
+  }, { get: (target, key) => Reflect.get(target, key) ?? (() => {}) }) as unknown as CanvasRenderingContext2D;
+  vi.stubGlobal("Path2D", class {});
+  const canvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context);
+  try {
+    const paint = createStairs({ art: new Image(), backdrop() {} }, 2);
+    for (let frame = 0; frame < STAIR_LOOP * 12; frame++) {
+      const t = frame / 12;
+      const far = ids.map(id => stairPose(id, t, 1)).filter((p): p is Pose => !!p?.far);
+      patches = clips = 0;
+      paint(context, t, 1);
+      expect(patches).toBe(far.length);
+      expect(clips).toBe(far.filter(p => p.hip.s < 0).length);
+    }
+  } finally {
+    canvas.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});
+
+const draw = vi.hoisted(() => vi.fn());
+vi.mock("./scene.mjs", async original => ({
+  ...await original<typeof import("./scene.mjs")>(),
+  createScene: () => draw,
+}));
+
+it("uses the last painted pose going in and repaints on the first frame back", async () => {
+  let tick: FrameRequestCallback;
+  vi.stubGlobal("requestAnimationFrame", (fn: FrameRequestCallback) => { tick = fn; return 1; });
+  vi.stubGlobal("fetch", async () => new Response(new Blob()));
+  vi.stubGlobal("Image", class { async decode() {} });
+  vi.stubGlobal("URL", { createObjectURL: () => "blob:studio", revokeObjectURL() {} });
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as CanvasRenderingContext2D);
+  const studio = startStudio(document.createElement("canvas"), document.createElementNS("http://www.w3.org/2000/svg", "path"),
+    vi.fn(), vi.fn(), vi.fn());
+  const opening = (): Walk => draw.mock.lastCall![3];
+  const poses = ({ time, world }: Walk) => ids.map(id => stairPose(id, time, world));
+  try {
+    await vi.waitFor(() => expect(draw).toHaveBeenCalled());
+    for (let ms = 100; ms <= 2000; ms += 50) tick!(ms);
+    const before = opening().time;
+    studio.skip();
+    expect(opening().time).toBe(before);
+    for (const ms of [2050, 2100, 2150]) {
+      tick!(ms);
+      expect(poses(studio.walkers(ms, .5, false))).toEqual(poses(opening()));
+    }
+    expect(opening().time - before).toBeCloseTo(.15, 1);
+    // The portal can also run before the studio on this frame.
+    expect(studio.walkers(2200, .9, false)).toBe(opening());
+    tick!(2200);
+    studio.pause(true);
+    const inside = studio.walkers(2250, 1, false);
+    const later = studio.walkers(13500, 1, false);
+    expect(later.time - inside.time).toBeCloseTo(11.25, 1);
+    expect(opening().time).toBeLessThan(later.time);
+    const back = studio.walkers(13550, .8, false);
+    expect(back.time).toBeGreaterThan(later.time);
+    expect(poses(back)).toEqual(poses(opening()));
+    studio.pause(false);
+    tick!(13600);
+    expect(studio.walkers(13600, .2, false)).toBe(opening());
+    expect(studio.walkers(13650, .2, true)).toBe(studio.walkers(15650, .2, true));
+  } finally {
+    studio.dispose();
+    vi.unstubAllGlobals();
+  }
+});

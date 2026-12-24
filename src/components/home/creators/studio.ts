@@ -4,6 +4,7 @@ export const artwork = "/hero/creators/studio.webp";
 // The opening plays this much faster than real time (the CSS keeps --intro-time = 1 / INTRO_PACE).
 export const INTRO_PACE = 1.25;
 type Draw = ReturnType<typeof createScene>;
+export type Walk = { time: number; world: number };
 // The sun peaks at 0.48 + 3.57 s. Move only after the light has reached it.
 const SLIDE_AT = 4.28;
 
@@ -51,9 +52,20 @@ export function startStudio(
   let context: CanvasRenderingContext2D | null = null;
   let image: HTMLImageElement | undefined;
 
+  // Both animation callbacks receive the same timestamp. Either can keep
+  // the walkers moving while the other canvas rests.
+  let walkTime = 0, lastWalk = 0, world = 0;
+  let walk: Walk = { time: 0, world }, painted = walk;
+  function advance(at: number, halted: boolean) {
+    if (!halted && lastWalk) walkTime += (at - lastWalk) / 1000;
+    lastWalk = halted ? 0 : at;
+    const time = Math.floor(walkTime * 30) / 30;
+    if (time !== walk.time) walk = { time, world };
+  }
   function paint() {
     if (!context || !image) return;
-    if (draw && !reduced.matches) draw(context, canvas.width, elapsed + (skipped ? 10 : 0));
+    painted = walk;
+    if (draw && !reduced.matches) draw(context, canvas.width, elapsed + (skipped ? 10 : 0), painted);
     else context.drawImage(image, 0, 0, canvas.width, canvas.height);
   }
   function resize() {
@@ -88,6 +100,7 @@ export function startStudio(
       const previous = elapsed;
       // Only the opening is quickened; the people's loop keeps its own time.
       elapsed += dt * (skipped || elapsed >= SLIDE_AT ? 1 : INTRO_PACE);
+      if (!paused) advance(now, reduced.matches);
       paint();
       if (!skipped && previous < SLIDE_AT && elapsed >= SLIDE_AT) slide();
     }
@@ -147,10 +160,21 @@ export function startStudio(
   });
   schedule();
   return {
+    walkers(at: number, blend: number, halted: boolean) {
+      world = blend;
+      advance(at, halted);
+      if (world === 1) return walk;
+      // On the first frame back the studio has no scheduled frame yet.
+      // Otherwise match the pixels being uploaded, whichever callback ran first.
+      if ((paused || !active) && painted !== walk) paint();
+      return painted;
+    },
     pause(value: boolean) { paused = value; resume(); },
     replay() {
       // Rewind the same decoded artwork and cast, including the logo fill.
       water = elapsed = 0;
+      walkTime = lastWalk = world = 0;
+      walk = { time: 0, world };
       skipped = paused = prepared = false;
       fill(level, 0, 0);
       paint();

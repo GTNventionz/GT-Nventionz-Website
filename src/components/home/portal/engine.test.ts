@@ -17,10 +17,12 @@ vi.mock("./lights", () => ({ createLights: () => new Proxy({}, { get: () => () =
 vi.mock("./figures", () => ({
   createFigures: () => ({ flat: {}, make: () => ({}), troupe: () => ({ body: {}, face: {}, feel() {} }), bendTo() {}, show(_: unknown, __: boolean, values: { tex?: unknown; alpha?: number; shadow?: number }) { shown.push(values); } }),
 }));
-vi.mock("../creators/scene.mjs", () => ({ createStairs: () => () => {} }));
+const walk = vi.hoisted(() => vi.fn());
+vi.mock("../creators/scene.mjs", () => ({ createStairs: () => walk }));
 
 const PEOPLE = [...SCENES[0].layers.map(layer => layer.picture), "table-heads", CREW.rail, ...CREW.groups.map(group => group.picture)];
 const frame = (p: number): Frame => ({
+  walkers: { time: 1, world: 1 },
   p, time: 1, dt: 1 / 60, hover: { y: 0, tilt: 0, poolX: 1, poolY: 1, poolLight: 1 }, motes: { time: 0, edge: 0 },
   hush: 0, top: 88, still: false, dusk: { amount: 0, side: "left", edge: .4 }, lamp: 0,
 });
@@ -30,6 +32,10 @@ describe("opening the glass", () => {
   beforeEach(() => {
     waiting = [];
     shown.length = 0;
+    walk.mockClear();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+      setTransform() {}, clearRect() {},
+    } as unknown as CanvasRenderingContext2D);
     vi.stubGlobal("Image", class {
       src = ""; naturalWidth = 100;
       decode() { return new Promise<void>((arrive, fail) => waiting.push({ name: this.src.replace(/^.*\/|\.webp.*$/g, ""), arrive, fail: () => fail(new Error("lost")) })); }
@@ -58,6 +64,22 @@ describe("opening the glass", () => {
       expect(seen(name).length, name).toBeGreaterThan(0);
       for (const { alpha } of seen(name)) expect(alpha, name).toBeGreaterThan(.85); // the hologram itself flickers a little
     }
+    engine.stop();
+  });
+
+  it("draws the shared stair sample once, even on the first frame back", async () => {
+    const engine = start();
+    for (const picture of waiting) picture.arrive();
+    await vi.waitFor(() => expect(engine.ready(0)).toBe(true));
+    const entering = { ...frame(.1), walkers: { time: 12.5, world: .5 } };
+    engine.draw(entering);
+    engine.draw(entering);
+    expect(walk).toHaveBeenCalledExactlyOnceWith(expect.anything(), 12.5, .5);
+    engine.draw({ ...frame(.6), walkers: { time: 19, world: 1 } });
+    engine.draw({ ...frame(.12), walkers: { time: 25.75, world: .7 } });
+    expect(walk).toHaveBeenLastCalledWith(expect.anything(), 25.75, .7);
+    engine.draw({ ...frame(.1), still: true });
+    expect(walk).toHaveBeenCalledTimes(3);
     engine.stop();
   });
 
