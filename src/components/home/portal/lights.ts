@@ -7,7 +7,9 @@ import type { PathPoint } from "./scenes";
 import type { Point } from "./skin";
 import { clamp, mix, smooth } from "./timeline";
 
-export const TRAIL = 58; // the halo and its tail
+export const TRAIL = 49;
+export const POOL = 9;
+const SPEED = .085;
 const PULSES = 4;
 const PETALS = 22;
 
@@ -18,10 +20,16 @@ export function createLights({ gl, pick, bind, buffer, blend, texture, fill }: G
   const fleckBuffer = buffer(), dustBuffer = buffer();
   const sparks = makePathLights(), sparkBuffer = buffer();
   const petalData = new Float32Array(PETALS * 4), petalBuffer = buffer();
-  const sprite = texture(), orb = texture(), pool = texture();
+  const sprite = texture(), orb = texture(), halo = texture(), gold = texture();
   fill(sprite, brightPoint());
-  fill(orb, brightPoint([[0, "#ffffff"], [.28, "#fffef3"], [.65, "#ffeb95"], [.88, "#ffc34a"], [1, "#ffb63800"]]));
-  fill(pool, poolSprite());
+  fill(orb, brightPoint([
+    [0, "#fffef2"], [.16, "#fff9dbf8"], [.34, "#ffe087d8"], [.55, "#ffc34a84"], [.8, "#ffb63820"], [1, "#ffb63800"],
+  ]));
+  fill(halo, brightPoint([
+    [0, "#fff3c2"], [.16, "#ffdc80ad"], [.3, "#ffcc5e80"], [.55, "#ffc04a49"],
+    [.78, "#ffb6381c"], [.92, "#ffb63806"], [.97, "#ffb63801"], [1, "#ffb63800"],
+  ]));
+  fill(gold, brightPoint([[0, "#ffc34a"], [.25, "#ffbe43df"], [.55, "#ffb63880"], [.8, "#ffad3420"], [1, "#ffad3400"]]));
 
   function points(name: "lights" | "petals", into: WebGLBuffer, data: Float32Array, values: Uniforms) {
     pick(name, { ...screen(), ...values });
@@ -64,12 +72,11 @@ export function createLights({ gl, pick, bind, buffer, blend, texture, fill }: G
     // Light runs up the golden path towards the sun. Three pulses wander up it;
     // a fourth, brighter one runs ahead of you to the way out (`lead`, 0..1).
     path(line: PathPoint[], time: number, lead: number, scale: number, onto: Project) {
-      const { trails, pools, orbs } = sparks(line, time, lead, scale, onto);
+      const { trails, pools, halos, orbs } = sparks(line, time, lead, scale, onto);
       blend.add();
-      points("lights", sparkBuffer, trails, { sprite, amount: 1, behind: 0, star: 0 });
-      points("lights", sparkBuffer, pools, { sprite: pool, amount: 1, behind: 0, star: 0 });
-      // Keep the gold rim round even where the tail crosses a bright bend.
-      blend.over();
+      points("lights", sparkBuffer, trails, { sprite: gold, amount: 1, behind: 0, star: 0 });
+      points("lights", sparkBuffer, pools, { sprite: gold, amount: 1, behind: 0, star: 0 });
+      points("lights", sparkBuffer, halos, { sprite: halo, amount: 1, behind: 0, star: 0 });
       points("lights", sparkBuffer, orbs, { sprite: orb, amount: 1, behind: 0, star: 0 });
     },
 
@@ -103,47 +110,59 @@ export function createLights({ gl, pick, bind, buffer, blend, texture, fill }: G
 type Project = (point: PathPoint) => void;
 
 export function makePathLights() {
-  const orbs = new Float32Array(PULSES * 4), pools = new Float32Array(PULSES * 4);
-  const trails = new Float32Array(PULSES * TRAIL * 4), lights = { orbs, pools, trails };
+  const orbs = new Float32Array(PULSES * 4), halos = new Float32Array(PULSES * 4);
+  const pools = new Float32Array(PULSES * POOL * 4), trails = new Float32Array(PULSES * TRAIL * 4);
+  const lights = { orbs, halos, pools, trails };
   const point: PathPoint = [0, 0, 0, 0];
 
   return (line: PathPoint[], time: number, lead: number, scale: number, onto: Project) => {
-    const route = walkAlong(line);
+    const route = walkAlong(line), length = scale * route.length;
     for (let c = 0, n = 0; c < PULSES; c++) {
-      const guide = c === PULSES - 1, head = guide ? lead : (time * .085 + c / 3) % 1;
-      const fade = smooth(head * 9) * smooth((1 - head) * 6), strength = (guide ? 1.9 : 1) * fade;
+      const guide = c === PULSES - 1, head = guide ? lead : (time * SPEED + c / 3) % 1;
+      // Hold the light through the last turn, especially close to the plaza sun.
+      const exit = clamp(1 - (1 - head) / (.7 * SPEED));
+      const fade = smooth(head / (.4 * SPEED)) * (1 - smooth(exit * exit));
       route.at(head, point);
       onto(point);
       const [x, y, depth, width] = point;
       // Let the body shrink more slowly where the painted glow narrows.
       const size = width * mix(.55, 1 / 3, smooth(width / 44));
-      const body = Math.max(2, size * scale * (guide ? 1.1 : 1)), lift = body * 1.48;
+      const body = Math.max(2, size * scale * (guide ? 1.1 : 1)), lift = body * 1.1;
       const k = c * 4;
-      orbs[k] = pools[k] = trails[n] = x;
-      orbs[k + 1] = trails[n + 1] = y - lift;
-      orbs[k + 2] = body;
+      orbs[k] = halos[k] = x;
+      orbs[k + 1] = halos[k + 1] = y - lift;
+      orbs[k + 2] = body * 1.4;
       orbs[k + 3] = fade * (guide ? 1 : .92);
-      pools[k + 1] = y;
-      pools[k + 2] = body * 1.8;
-      pools[k + 3] = fade * (guide ? 1.25 : 1) * mix(.1, .56, smooth((depth - .1) / .16));
-      trails[n + 2] = body * 2.5;
-      trails[n + 3] = fade * (guide ? .88 : .52);
-      n += 4;
+      halos[k + 2] = body * 2.5;
+      halos[k + 3] = fade * (guide ? .88 : .52);
 
+      const strength = fade * (guide ? 1.9 : 1);
       let u = head, height = lift;
-      for (let j = 1; j < TRAIL; j++, n += 4) {
-        const t = j / (TRAIL - 1), next = lift * (1 - smooth(t * 3));
-        // Measure the tail at half brightness, .55 of the way to the sprite's edge.
-        const radius = mix(body * .6, Math.max(.77, body * .19), t) / .55;
-        // Leave room for the fall and for the camera stretching a bend.
-        u -= (radius * .23 - (height - next)) / (scale * route.length);
+      for (let j = 1; j <= TRAIL; j++, n += 4) {
+        const t = j / TRAIL, taper = smooth(t), next = lift * (1 - smooth(t * 3));
+        // The gold point is half as bright at .55 of its radius.
+        const radius = mix(body * .9, Math.max(.77, body * .19), t) / .55;
+        // Pack the points closer where the tail drops into the pool.
+        u -= (radius * mix(.16, .21, taper) - (height - next)) / length;
         height = next;
         route.at(u, point);
         onto(point);
         trails[n] = point[0];
         trails[n + 1] = point[1] - height;
         trails[n + 2] = radius;
-        trails[n + 3] = u > 0 ? strength * .072 * (1 - smooth(t)) : 0;
+        trails[n + 3] = strength * .056 * (1 - taper) * smooth(u * length / radius);
+      }
+
+      // Overlap soft points along the painting so the pool turns with the path.
+      const ground = fade * (guide ? 1.25 : 1) * mix(.1, .56, smooth((depth - .1) / .16));
+      for (let j = 0; j < POOL; j++) {
+        const t = j * 2 / (POOL - 1) - 1, i = (c * POOL + j) * 4;
+        route.at(head + t * body * 1.2 / length, point);
+        onto(point);
+        pools[i] = point[0];
+        pools[i + 1] = point[1];
+        pools[i + 2] = Math.min(body * .6, point[3] * scale);
+        pools[i + 3] = ground * .48 * (1 - .85 * t * t);
       }
     }
     return lights;
@@ -206,20 +225,15 @@ function trace(line: PathPoint[]) {
   return { length, at };
 }
 
-export function poolSprite() {
-  return brightPoint([[0, "#ffcd61"], [.4, "#ffc24aa0"], [1, "#ffad3400"]], 3);
-}
-
 // By default, the same bright point the page's own light column uses.
 function brightPoint(stops: [number, string][] = [
   [0, "#ffffff"], [.16, "#fff9e8"], [.3, "#ffe4a2e0"], [.55, "#ffc9667a"], [1, "#ffb84a00"],
-], aspect = 1) {
+]) {
   const dot = document.createElement("canvas");
   dot.width = dot.height = 64;
   const paint = dot.getContext("2d");
   if (!paint) return dot;
   paint.translate(32, 32);
-  paint.scale(1, 1 / aspect);
   const halo = paint.createRadialGradient(0, 0, 0, 0, 0, 32);
   for (const [at, colour] of stops) halo.addColorStop(at, colour);
   paint.fillStyle = halo;
