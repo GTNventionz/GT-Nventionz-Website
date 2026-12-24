@@ -1,7 +1,7 @@
 import { makePathLights, POOL, TRAIL, walkAlong } from "./lights";
 import { SCENES, type PathPoint } from "./scenes";
 
-// From truth-units.json at 40 even intervals and at the tips of the bends.
+// From truth-units.json at 40 even intervals and at the tips of the bends. Extra samples follow the summit turns.
 const measured: Record<string, PathPoint[]> = {
   plaza: [
     [-173.35, 79.29, .36, 19.45], [-185.14, 69.15, .38, 19.14], [-179.54, 59.72, .39, 18.89], [-153.94, 48.95, .38, 18.55],
@@ -50,14 +50,18 @@ const measured: Record<string, PathPoint[]> = {
     [-81.3, 528.69, .75, 52.16], [-78.26, 516.5, .72, 51.26], [-84.1, 489.6, .65, 49.23], [-85.11, 482.09, .62, 48.68],
     [-71.79, 452.79, .55, 46.48], [-41.37, 427.19, .49, 44.56], [-5.38, 409.92, .45, 43.27], [32.25, 396.35, .42, 42.25],
     [70.33, 384.08, .39, 41.33], [108.25, 371.28, .36, 40.37], [145.03, 355.72, .32, 39.19], [169.3, 328.43, .28, 37.15],
-    [169.17, 325.82, .28, 36.96], [140.19, 295.97, .26, 34.72], [103.67, 279.75, .26, 33.5], [65.86, 266.67, .26, 32.52],
-    [27.87, 254.04, .27, 31.59], [-9.54, 240.02, .27, 30.53], [-37.27, 215.91, .29, 28.71], [-37.15, 213.18, .29, 28.52],
-    [-5.72, 189.28, .25, 26.74], [32.6, 177.83, .24, 25.87], [71.63, 168.99, .24, 25.2], [110.72, 160.69, .22, 24.59],
+    [169.17, 325.82, .28, 36.96], [163.95, 314.26, .27, 36.11], [140.19, 295.97, .26, 34.72], [103.67, 279.75, .26, 33.5],
+    [65.86, 266.67, .26, 32.52], [27.87, 254.04, .27, 31.59], [-9.54, 240.02, .27, 30.53], [-37.27, 215.91, .29, 28.71],
+    [-37.15, 213.18, .29, 28.52], [-30.26, 202.12, .28, 27.73], [-5.72, 189.28, .25, 26.74], [8.49, 184.52, .24, 26.38],
+    [32.6, 177.83, .24, 25.87], [56.9, 171.91, .24, 25.43], [71.63, 168.99, .24, 25.2], [110.72, 160.69, .22, 24.59],
     [152.31, 151.84, .2, 23.92], [190.94, 141.53, .22, 23.15], [228.07, 126.76, .24, 21.99], [237.36, 114.34, .23, 21.09],
-    [219.35, 97.32, .2, 19.84], [180.75, 86.68, .17, 19.03], [141.48, 79.11, .15, 18.46], [102.26, 71.44, .13, 17.87],
-    [64.25, 57.95, .12, 16.8], [62.23, 52.51, .11, 16.45], [92.06, 35.18, .1, 15.13], [130.89, 25.62, .09, 14.42],
-    [172.54, 17.15, .1, 13.8], [211.54, 8.37, .11, 13.14], [246.48, -8.77, .1, 11.86], [211.07, -23.96, .07, 10.72],
-    [171.64, -30.52, .04, 10.2], [153.35, -40.42, .03, 9.49], [168.21, -48.52, .03, 8.88],
+    [230.75, 102.91, .22, 20.29], [219.35, 97.32, .2, 19.84], [202.63, 91.98, .19, 19.43], [180.75, 86.68, .17, 19.03],
+    [141.48, 79.11, .15, 18.46], [102.26, 71.44, .13, 17.87], [64.25, 57.95, .12, 16.8], [62.23, 52.51, .11, 16.45],
+    [70.63, 42.23, .1, 15.73], [80.09, 38.63, .1, 15.41], [92.06, 35.18, .1, 15.13], [111.37, 30.04, .1, 14.76],
+    [130.89, 25.62, .09, 14.42], [172.54, 17.15, .1, 13.8], [211.54, 8.37, .11, 13.14], [246.48, -8.77, .1, 11.86],
+    [242.28, -14.93, .09, 11.41], [235.29, -17.95, .09, 11.18], [225.76, -20.82, .07, 10.95], [211.07, -23.96, .07, 10.72],
+    [171.64, -30.52, .04, 10.2], [153.35, -40.42, .03, 9.49], [161.01, -46.41, .03, 9.04], [165.77, -47.9, .03, 8.92],
+    [168.21, -48.52, .03, 8.88],
   ],
 };
 
@@ -65,13 +69,39 @@ const distance = (a: PathPoint, b: PathPoint) => Math.hypot(a[0] - b[0], a[1] - 
 
 const stride = 1 + TRAIL + POOL; // projected points per light
 const middle = (c: number) => (c * POOL + (POOL - 1) / 2) * 4;
-const stepAt60 = .085 / 60;
+const speed = .085;
+
+it("keeps every summit light above 5% brightness within its lift of the painted line", () => {
+  const { path } = SCENES.find(scene => scene.name === "summit")!;
+  const draw = makePathLights(), duration = 1 / speed;
+  const frames = Math.ceil(duration * 120), line = measured.summit;
+  let worst = 0;
+  for (let frame = 0; frame <= frames; frame++) {
+    const head = frame / frames;
+    const { orbs } = draw(path, head * duration, head, 1, () => {});
+    for (let c = 0; c < 4; c++) {
+      const k = c * 4, peak = c === 3 ? 1 : .92;
+      if (orbs[k + 3] <= .05 * peak) continue;
+      const x = orbs[k], y = orbs[k + 1], lift = orbs[k + 2] / 1.4 * 1.1;
+      let nearest = Infinity;
+      for (let i = 1; i < line.length; i++) {
+        const [a, b] = line[i - 1], dx = line[i][0] - a, dy = line[i][1] - b;
+        const t = Math.max(0, Math.min(1, ((x - a) * dx + (y - b) * dy) / (dx * dx + dy * dy)));
+        nearest = Math.min(nearest, Math.hypot(x - a - t * dx, y - b - t * dy));
+      }
+      worst = Math.max(worst, nearest - lift);
+    }
+  }
+  expect(worst).toBeLessThanOrEqual(0);
+});
 
 for (const { name, path, sun, focus } of SCENES) describe(name + " path", () => {
-  it("follows the painted centre and its depth from the near end to the sun", () => {
+  const stepAt60 = speed / 60;
+
+  it("follows the painted centre and its depth from the near end to the route's end", () => {
     const route = walkAlong(path), truth = measured[name];
     expect(distance(route.at(0), truth[0])).toBeLessThan(1);
-    expect(route.at(1).slice(0, 2)).toEqual(sun);
+    expect(route.at(1).slice(0, 2)).toEqual(name === "summit" ? truth.at(-1)!.slice(0, 2) : sun);
     const samples = Array.from({ length: Math.ceil(route.length * 4) }, (_, i) => route.at(i / (route.length * 4)));
     for (const point of truth) {
       const closest = samples.reduce((a, b) => distance(a, point) < distance(b, point) ? a : b);
@@ -92,14 +122,14 @@ for (const { name, path, sun, focus } of SCENES) describe(name + " path", () => 
     expect(worst).toBeLessThan(.02);
   });
 
-  it("changes size by at most 3% per frame at 60 fps, right up to the sun", () => {
+  it("changes size by at most 3% per frame at 60 fps, right up to the end", () => {
     const draw = makePathLights();
     let worst = 0;
     for (const scale of [.5, 1.6]) {
       let previous = 0, guide = 0;
       for (let frame = 0; frame * stepAt60 < 1; frame++) {
         const time = frame / 60;
-        const { orbs } = draw(path, time, time * .085, scale, p => project(p, scale));
+        const { orbs } = draw(path, time, time * speed, scale, p => project(p, scale));
         if (frame) worst = Math.max(worst, Math.abs(orbs[2] / previous - 1), Math.abs(orbs[14] / guide - 1));
         previous = orbs[2];
         guide = orbs[14];
@@ -110,7 +140,8 @@ for (const { name, path, sun, focus } of SCENES) describe(name + " path", () => 
     expect(worst).toBeLessThanOrEqual(.03);
   });
 
-  it("keeps at least half the light at the last painted bend", () => {
+  // The summit's path stops at its last bend, so there the light goes out on it.
+  it.skipIf(name === "summit")("keeps at least half the light at the last painted bend", () => {
     const draw = makePathLights(), route = walkAlong(path), truth = measured[name];
     const bend = truth.findLast(([x], i) => i > 0 && i < truth.length - 1 &&
       (x - truth[i - 1][0]) * (truth[i + 1][0] - x) < 0)!;
@@ -118,25 +149,28 @@ for (const { name, path, sun, focus } of SCENES) describe(name + " path", () => 
     for (let i = 1; i <= 4000; i++) {
       if (distance(route.at(i / 4000), bend) < distance(route.at(head), bend)) head = i / 4000;
     }
-    const { orbs } = draw(path, head / .085, head, 1, () => {});
+    const { orbs } = draw(path, head / speed, head, 1, () => {});
     expect(orbs[3]).toBeGreaterThanOrEqual(.5);
     expect(orbs[15]).toBeGreaterThanOrEqual(.5);
   });
 
-  it("brings up the brightness over .4 seconds and fades every layer into the sun", () => {
+  it("brings up the brightness over .4 seconds and fades every layer by the end", () => {
     const draw = makePathLights();
     const at = (u: number) => draw(path, 0, u, 1, () => {});
     expect(at(0).orbs[15]).toBe(0);
-    expect(at(.2 * .085).orbs[15]).toBeCloseTo(.5);
-    expect(at(.4 * .085).orbs[15]).toBe(1);
-    expect(at(1 - .7 * .085).orbs[15]).toBe(1);
-    const { orbs, halos, pools, trails } = at(1 - .2 * .085);
+    expect(at(.2 * speed).orbs[15]).toBeCloseTo(.5);
+    expect(at(.4 * speed).orbs[15]).toBe(1);
+    expect(at(1 - .7 * speed).orbs[15]).toBe(1);
+    const { orbs, halos, pools, trails } = at(1 - .2 * speed);
     expect(orbs[15]).toBeGreaterThan(0);
     expect(orbs[15]).toBeLessThan(1);
     expect(halos[15] / .88).toBeCloseTo(orbs[15]);
     expect(pools[middle(3) + 3]).toBeGreaterThan(0);
     expect(trails[3 * TRAIL * 4 + 3]).toBeGreaterThan(0);
-    for (const layer of Object.values(at(1))) {
+    const end = at(1);
+    expect(end.pools[middle(3)]).toBeCloseTo(path.at(-1)![0], 3);
+    expect(end.pools[middle(3) + 1]).toBeCloseTo(path.at(-1)![1], 3);
+    for (const layer of Object.values(end)) {
       for (let i = layer.length * .75 + 3; i < layer.length; i += 4) expect(layer[i]).toBe(0);
     }
   });
@@ -148,7 +182,7 @@ for (const { name, path, sun, focus } of SCENES) describe(name + " path", () => 
       draw(path, 3, lead, 1, point => feet.push([...point]));
       expect(feet).toHaveLength(4 * stride);
       for (let c = 0; c < 4; c++) {
-        const head = c === 3 ? lead : (3 * .085 + c / 3) % 1;
+        const head = c === 3 ? lead : (3 * speed + c / 3) % 1;
         let s = head * route.length;
         expect(distance(feet[c * stride], route.at(head))).toBeLessThan(.001);
         for (let j = 1; j <= TRAIL; j++) {
@@ -200,7 +234,7 @@ for (const { name, path, sun, focus } of SCENES) describe(name + " path", () => 
       expect(orbs).toHaveLength(4 * 4);
       expect(orbs.length + halos.length + pools.length + trails.length).toBeLessThanOrEqual(4 * 60 * 4);
       for (let c = 0; c < 4; c++) {
-        const foot = route.at(c === 3 ? lead : (3 * .085 + c / 3) % 1);
+        const foot = route.at(c === 3 ? lead : (3 * speed + c / 3) % 1);
         project(foot, scale);
         const k = c * 4, body = orbs[k + 2] / 1.4, lift = foot[1] - orbs[k + 1];
         expect(orbs[k]).toBeCloseTo(foot[0], 3);
