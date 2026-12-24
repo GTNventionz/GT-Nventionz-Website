@@ -288,6 +288,25 @@ it.each([
   expect(before(-.1).both).toBe(false);
 });
 
+it.each([[1, 12.6, 7], [5, 3.1, 8]])("turns climber %i's shoes under the hips before the first rise", (id, start, step) => {
+  const at = (u: number) => stairPose(id, start + (step + u) / paces[id])!;
+  const side = at(.5).feet.findIndex(f => !f.planted);
+  const pass = at(.33), shoe = pass.feet[side];
+  expect(shoe.s).toBe(13);
+  expect(Math.abs(shoe.x - shoe.hip.x)).toBeLessThan(.02 * pass.height);
+  expect(at(.53).feet[side].turn).toBeCloseTo(at(1).feet[side].turn, 3);
+  expect(at(1).feet[side].y).toBeCloseTo(near[12]);
+  for (let frame = -30; frame <= 100; frame++) {
+    const { feet: [left, right], height } = at(frame / 100);
+    expect(right.x - left.x).toBeGreaterThan(.06 * height);
+    expect(right.knee.x - left.knee.x).toBeGreaterThan(.06 * height);
+    for (const { hip, knee, ankle } of [left, right]) {
+      const t = (knee.y - hip.y) / (ankle.y - hip.y);
+      expect(Math.abs(knee.x - hip.x - (ankle.x - hip.x) * t)).toBeLessThan(.05 * height);
+    }
+  }
+});
+
 it.each([3, 6])("keeps climber %i clear of the couple under the tree in the opening", id => {
   let samples = 0, gap = Infinity;
   for (let frame = 0; frame < STAIR_LOOP * 120; frame++) {
@@ -448,8 +467,9 @@ vi.mock("./scene.mjs", async original => ({
   createScene: () => draw,
 }));
 
-it("uses the last painted pose going in and repaints on the first frame back", async () => {
+async function withStudio(run: (studio: ReturnType<typeof startStudio>, tick: FrameRequestCallback, opening: () => Walk) => void) {
   let tick: FrameRequestCallback;
+  draw.mockClear();
   vi.stubGlobal("requestAnimationFrame", (fn: FrameRequestCallback) => { tick = fn; return 1; });
   vi.stubGlobal("fetch", async () => new Response(new Blob()));
   vi.stubGlobal("Image", class { async decode() {} });
@@ -458,21 +478,53 @@ it("uses the last painted pose going in and repaints on the first frame back", a
   const studio = startStudio(document.createElement("canvas"), document.createElementNS("http://www.w3.org/2000/svg", "path"),
     vi.fn(), vi.fn(), vi.fn());
   const opening = (): Walk => draw.mock.lastCall![3];
-  const poses = ({ time, world }: Walk) => ids.map(id => stairPose(id, time, world));
   try {
     await vi.waitFor(() => expect(draw).toHaveBeenCalled());
     for (let ms = 100; ms <= 2000; ms += 50) tick!(ms);
+    run(studio, tick!, opening);
+  } finally {
+    studio.dispose();
+    vi.unstubAllGlobals();
+  }
+}
+
+it("follows the painting while the walkers are paused", () =>
+  withStudio((studio, _, opening) => {
+    studio.pause(true);
+    const { time } = opening();
+    for (const world of [.5, 1, .7, 0]) {
+      const sample = studio.walkers(3000, world, true);
+      expect(sample).toEqual({ time, world });
+      if (world !== 1) expect(opening()).toBe(sample);
+    }
+  }));
+
+it("excludes a pause with no portal frames from the walk clock", () =>
+  withStudio((studio, tick, opening) => {
+    const { time } = opening();
+    expect(time).toBeGreaterThan(0);
+    studio.pause(true);
+    studio.pause(false);
+    tick(12000);
+    expect(opening().time).toBe(time);
+    tick(12100);
+    expect(opening().time - time).toBeCloseTo(.1, 1);
+  }));
+
+it("uses the last painted pose going in and repaints on the first frame back", () =>
+  withStudio((studio, tick, opening) => {
+    const poses = ({ time, world }: Walk) => ids.map(id => stairPose(id, time, world));
     const before = opening().time;
     studio.skip();
     expect(opening().time).toBe(before);
     for (const ms of [2050, 2100, 2150]) {
-      tick!(ms);
+      tick(ms);
       expect(poses(studio.walkers(ms, .5, false))).toEqual(poses(opening()));
     }
     expect(opening().time - before).toBeCloseTo(.15, 1);
     // The portal can also run before the studio on this frame.
     expect(studio.walkers(2200, .9, false)).toBe(opening());
-    tick!(2200);
+    tick(2200);
     studio.pause(true);
     const inside = studio.walkers(2250, 1, false);
     const later = studio.walkers(13500, 1, false);
@@ -482,11 +534,7 @@ it("uses the last painted pose going in and repaints on the first frame back", a
     expect(back.time).toBeGreaterThan(later.time);
     expect(poses(back)).toEqual(poses(opening()));
     studio.pause(false);
-    tick!(13600);
+    tick(13600);
     expect(studio.walkers(13600, .2, false)).toBe(opening());
     expect(studio.walkers(13650, .2, true)).toBe(studio.walkers(15650, .2, true));
-  } finally {
-    studio.dispose();
-    vi.unstubAllGlobals();
-  }
-});
+  }));

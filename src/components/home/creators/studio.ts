@@ -60,7 +60,7 @@ export function startStudio(
     if (!halted && lastWalk) walkTime += (at - lastWalk) / 1000;
     lastWalk = halted ? 0 : at;
     const time = Math.floor(walkTime * 30) / 30;
-    if (time !== walk.time) walk = { time, world };
+    if (time !== walk.time || (halted && world !== walk.world)) walk = { time, world };
   }
   function paint() {
     if (!context || !image) return;
@@ -169,7 +169,7 @@ export function startStudio(
       if ((paused || !active) && painted !== walk) paint();
       return painted;
     },
-    pause(value: boolean) { paused = value; resume(); },
+    pause(value: boolean) { paused = value; lastWalk = 0; resume(); },
     replay() {
       // Rewind the same decoded artwork and cast, including the logo fill.
       water = elapsed = 0;

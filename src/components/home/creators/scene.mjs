@@ -407,7 +407,7 @@ function through(values,s){
 }
 
 // X is measured in body heights, s in treads. Only the landings run across the picture.
-function flight(far,up,first,last,origin,drift,entry,exit=0){
+function flight(far,up,first,last,origin,drift,entry,exit=0,shorten=.39){
   // Keep the previous footprint even on the first frame of the approach.
   const path=[], bottom=up?13:9
   for(let j=first-(up?0:1);j<=last+(up?1:0);j++){
@@ -424,22 +424,24 @@ function flight(far,up,first,last,origin,drift,entry,exit=0){
       if(!up&&j===1)X=-.09
       // Shorten the step into the turn without moving the stair lane.
       if(up&&j<0)X+=entry*.5*ramp(j,-4,-1)
-      if(j>bottom)X-=exit*(up?.32:.39)
+      // Bring the last flat footprint under its own hip before the climb.
+      if(j>bottom)X-=exit*shorten
       // Bring the trailing heel inside the pot as the shoulders pass it.
       if(!up&&j>bottom+1)X=lerp(X,-1.266+exit*(j-bottom-4),clamp((j-bottom-1)/3))
     }
     let turn=Math.atan2(up?-dx:dx,ds)
     if(!far&&!up&&j===-1)turn=.52
     if(!far&&!up&&j===2)turn=-.25
-    path.push({s,X,turn})
+    const shoe=!far&&up&&j===bottom+1?-.82:turn
+    path.push({s,X,turn,shoe})
   }
   if(up)path.reverse()
   return {far,up,path,bottom,axis:far?origin:0}
 }
 const descent=flight(false,false,-4,14,-.17,-.021,.29,-.285)
-const climb=flight(false,true,-5,20,.73,-.023,.29,.315)
+const climb=flight(false,true,-5,20,.73,-.023,.29,.315,.95)
 const left=flight(false,false,-4,14,-.25,-.016,.29,-.285)
-const inside=flight(false,true,-4,21,.65,-.022,.29,.315)
+const inside=flight(false,true,-4,21,.65,-.022,.29,.315,.5)
 const plaza=flight(true,false,-5,20,1.06,-.027,-.105)
 const highRight=flight(true,true,-5,20,.26,-.022,.15)
 const highLeft=flight(true,true,-5,20,.10,-.017,.14)
@@ -505,6 +507,8 @@ export function stairPose(id,seconds,world=0){
   }
   const cycle=Math.cos(pi*phase), shift=Math.sin(pi*phase)
   const climbing=up&&a.s>b.s&&b.s>0
+  const turning=!far&&up&&b.s===bottom&&step(i+2).s<bottom
+  const firstRise=turning&&next.s<bottom
   // Look into the turn seven frames before toe-off. The shoulders follow.
   const toeOff=.055, delay=climbing?.035:toeOff
   const turnTime=phase-toeOff
@@ -519,10 +523,12 @@ export function stairPose(id,seconds,world=0){
     const stance=side===(i%2?1:-1), k=stance?i:i-1
     const v=stance?0:clamp((u-delay)/(1-delay)), lift=Math.sin(pi*v)**2
     const from=step(k), end=step(k+2), run=ramp(v,0,1)
-    const lane=p=>p.X+side*stride*Math.cos(p.turn)
-    const X=lerp(lane(from),lane(end),run)
-    const s=lerp(from.s,end.s,run)
-    const turn=lerp(from.turn,end.turn,ramp(v,!up?0:far?.09:.12,up?1:.9))
+    const lane=p=>p.X+side*stride*Math.cos(p.shoe)
+    // Finish moving across before the shoe comes up over the riser.
+    const X=lerp(lane(from),lane(end),turning?ramp(v,0,firstRise?.4:.78):run)
+    const s=lerp(from.s,end.s,firstRise?ramp(v,.3,1):run)
+    const pivot=turning?ramp(v,0,firstRise?.5:.66):ramp(v,!up?0:far?.09:.12,up?1:.9)
+    const turn=lerp(from.shoe,end.shoe,pivot)
     // Carry the toe over the lip before setting the sole flat.
     const clearance=climbing?.043*Math.sin(pi*clamp((v-.5)*2))**2:0
     const floor=edge(s), z=level(s)+.043*lift+clearance
@@ -536,7 +542,7 @@ export function stairPose(id,seconds,world=0){
   }
 
   // The pelvis passes over the standing ankle between heel strikes.
-  const travel=u-.035*Math.sin(tau*u)-.015*shift*shift
+  const travel=u-.035*Math.sin(tau*u)+(turning&&!firstRise?.06:-.015)*shift*shift
   const X=lerp(a.X+b.X,b.X+next.X,travel)*.5-shift*.011*Math.cos(hips)
   const low=(a,b)=>Math.abs(a.s)>Math.abs(b.s)?a.s:b.s
   const from=low(a,b), to=low(b,next)
@@ -574,8 +580,14 @@ export function stairPose(id,seconds,world=0){
     const length=Math.hypot(dx,ds,dz)
     const along=(thigh*thigh-shin*shin+length*length)/(2*length)
     const bend=Math.sqrt(Math.max(0,thigh*thigh-along*along))
+    // Lead the last flat swing with the knee, then bend with the hips.
+    let angle=f.turn
+    if(turning){
+      if(!firstRise&&!f.planted)angle=lerp(angle,next.shoe,ramp(u,toeOff,.42))
+      angle=lerp(angle,hips,firstRise?1-ramp(u,.65,1):ramp(u,.45,1))
+    }
     // Remove the component along the leg so the bend is always forward.
-    const fx=Math.sin(f.turn), fs=direction*Math.cos(f.turn)
+    const fx=Math.sin(angle), fs=direction*Math.cos(angle)
     const dot=(fx*dx+fs*ds)/length
     const forward=bend/Math.sqrt(1-dot*dot)
     const ratio=(along-forward*dot)/length
@@ -625,9 +637,7 @@ export function createStairs({art,backdrop},detail=1){
   const coats=[
     // shadow, wool, sunlight, trousers, skin, hair
     ['#733e20','#c57f42','#ffdf9a','#34241f','#b36232','#2a140b'],
-    ['#36281f','#804832','#e9a861','#352824','#ba6737','#2d1d14'],
-    ['#5b402c','#96694e','#ffc489','#503322','#b16537','#3a241c'],
-    ['#42343a','#78524d','#efb27b','#422c24','#834920','#321909']
+    ['#36281f','#804832','#e9a861','#352824','#ba6737','#2d1d14']
   ]
   // A passer-by in the original doorway now leaves the landing. Reconstruct the
   // narrow strip of shopfront and the two step edges she reveals as she moves.
@@ -722,6 +732,7 @@ export function createStairs({art,backdrop},detail=1){
   const jacket=new Path2D('M-4 -4 Q-12 -3 -11 2 L-8 17 Q-8 25 -10 34 Q-2 37 10 34 Q8 25 8 18 L11 1 Q10 -3 4 -4Z')
   const bag=new Path2D('M-7 9 Q-7 3 -2 3 H3 Q7 3 7 9 L7.6 24 Q6 28 -6 26 Q-8 26 -7 9Z')
   const face=new Path2D('M-5 -2 Q-5 -7 0 -7 Q6 -7 5 1 Q4 7 1 7 Q-5 6 -5 -2Z')
+  const tapered=new Path2D('M-4.9 -2 Q-5 -7 0 -7 Q5.6 -7 4.7 1 Q4 5 1 6.5 Q0 7 -1.5 6 Q-5 3 -4.9 -2Z')
   const shade=r.createRadialGradient(0,0,0,0,0,1)
   shade.addColorStop(0,'#512409ae');shade.addColorStop(.55,'#61290952');shade.addColorStop(1,'#82360900')
   function wool(light,cloth,dark,radius=10){
@@ -773,6 +784,7 @@ export function createStairs({art,backdrop},detail=1){
     const {dark,pants,shade:shadow,skin,hair,coat,cheek,hairTone,sleeve:weave}=far?crowd:dyes[id%dyes.length]
     const s=height/100, yaw=Math.sin(chest.turn), front=Math.abs(Math.cos(chest.turn))
     const near=(up?yaw:-yaw)>0?1:0
+    const bun=id===0
     for(const f of feet){
       c.save();c.translate(f.x,f.floor);c.scale(f.scale*(13+5*f.lift),f.scale*(2.5+2*f.lift))
       c.globalAlpha=1-.92*f.lift;oval(c,0,0,1,1,shade);c.restore()
@@ -794,9 +806,11 @@ export function createStairs({art,backdrop},detail=1){
       if(sole>0)oval(c,0,0,5,sole,'#75472d')
       c.restore()
     }
-    function arm({shoulder,elbow,wrist},behind){
+    function arm({shoulder,elbow,wrist,side},behind){
       const tone=behind&&front<.7?dark:weave
-      limb(c,shoulder,elbow,s,15,sleeve,tone)
+      // Bring the sleeve in at the seam without changing her stride.
+      if(bun)shoulder={x:shoulder.x-side*1.6*s*front,y:shoulder.y+.6*s}
+      limb(c,shoulder,elbow,bun?.9*s:s,15,sleeve,tone)
       limb(c,elbow,wrist,s,14,cuff,tone)
       oval(c,wrist.x+yaw*s,wrist.y+2*s,1.9*s,3.3*s,skin)
     }
@@ -807,7 +821,7 @@ export function createStairs({art,backdrop},detail=1){
     c.save()
     c.translate(chest.x,chest.y)
     c.rotate(Math.atan2(chest.x-hip.x,hip.y-chest.y))
-    c.scale(s*(.69+.31*front),(Math.hypot(hip.x-chest.x,hip.y-chest.y)+5*s)/35)
+    c.scale(s*(.69+(bun?.21:.31)*front),(Math.hypot(hip.x-chest.x,hip.y-chest.y)+5*s)/35)
     c.fillStyle=coat;c.fill(jacket)
     if(up){
       c.translate(-yaw*9,0);c.scale(.57+.3*front,1)
@@ -824,8 +838,12 @@ export function createStairs({art,backdrop},detail=1){
     const look=Math.sin(head.turn), profile=Math.abs(look)
     c.save();c.translate(head.x,head.y);c.scale(s,s)
     c.rotate(head.pitch*look)
-    oval(c,-look*2,6.6,3.1,4.6,skin)
-    c.fillStyle=cheek;c.fill(face)
+    oval(c,-look*2,6.6,bun?2.45:3.1,4.6,skin)
+    if(bun){
+      c.save();c.translate(-4*look,-10.5);c.scale(.72,1)
+      oval(c,0,0,6.4,4.5,hairTone);c.restore()
+    }
+    c.fillStyle=cheek;c.fill(bun?tapered:face)
     if(!up||profile>.65){
       c.globalAlpha=1-.42*profile
       oval(c,4.6*look,1.7,1.25,1.3,skin)
@@ -837,7 +855,9 @@ export function createStairs({art,backdrop},detail=1){
     // Keep the crown over the skull as the temple turns away from the brow.
     const sideView=ramp(profile,.2,1)
     const left=look<0?sideView:0, right=look>0?sideView:0
-    const top=id===0||id===3?-10:-8.7
+    const top=bun||id===3?-10:-8.7
+    // The nape narrows to the back edge of the head in profile.
+    if(id===3||bun&&up)oval(c,-4*look,1.3,5.6-3.1*profile,id===3?8:6.5,hairTone)
     const temple=up?3:1.6, fringe=lerp(up?5.5:-2.5,-3.8,sideView)
     c.beginPath();c.moveTo(-5.4+1.6*left,lerp(temple,-4.3,left))
     c.bezierCurveTo(-7+1.8*left,-4,-5.7,top,-look,top)
@@ -846,7 +866,12 @@ export function createStairs({art,backdrop},detail=1){
     c.quadraticCurveTo(-look,fringe+1,-3.3+3.8*left+1.6*right,lerp(fringe,.6,right))
     c.quadraticCurveTo(-4.2+2*left,lerp(fringe,2.4,right),-5.4+1.6*left,lerp(temple,-4.3,left))
     c.closePath();c.fillStyle=hairTone;c.fill()
-    if(!far&&sideView)oval(c,-1.7*look,.8,1.2*sideView,1.6*sideView,cheek)
+    if(bun){
+      // The loose lock slips behind the cheek on the far side.
+      const away=ramp(up?-look:look,0,.7)
+      oval(c,(up?-1:1)*(5.2-away),-.4-5*away,2.1*(1-away),6.3*(1-away),hairTone)
+      if(sideView)oval(c,-4.6*Math.sign(look),-4.5+4*sideView,2.3*sideView,6.3*sideView,hairTone)
+    }else if(!far&&sideView)oval(c,-1.7*look,.8,1.2*sideView,1.6*sideView,cheek)
     c.restore()
   }
   return function streets(c,t,world=detail>1?1:0){

@@ -1,7 +1,7 @@
 import { makePathLights, POOL, TRAIL, walkAlong } from "./lights";
 import { SCENES, type PathPoint } from "./scenes";
 
-// From truth-units.json at 40 even intervals and at the tips of the bends. Extra samples follow the summit turns.
+// Sample the painted lines at 40 even intervals and at the tips of the bends.
 const measured: Record<string, PathPoint[]> = {
   plaza: [
     [-173.35, 79.29, .36, 19.45], [-185.14, 69.15, .38, 19.14], [-179.54, 59.72, .39, 18.89], [-153.94, 48.95, .38, 18.55],

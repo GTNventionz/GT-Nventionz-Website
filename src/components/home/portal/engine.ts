@@ -170,7 +170,7 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
     // Additive light contributes colour alone. Only people obscure the painting.
     gl.colorMask(true, true, true, false);
     pathScreen = pathSize;
-    const top = pathBox[1] + pathBox[3], lead = now.p < COLUMN[0] ? leading(0, now.p) : 0;
+    const top = pathBox[1] + pathBox[3], lead = leading(0, now.p);
     lights.path(SCENES[0].path, now.time, lead, FINE, point => {
       point[0] = (point[0] - pathBox[0]) * FINE;
       point[1] = (point[1] - top) * FINE;
@@ -528,7 +528,7 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
     gl.bindFramebuffer(gl.FRAMEBUFFER, behind);
     drawScene(3, B, { walk: walked(3, p), shift: slide, people: { walk: walked(3, p), shift: [slide[0] + width * .34 * (1 - k), slide[1]] } });
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    drawScene(2, about(A, 2, 1 + .55 * leave), { walk: walked(2, p), show: "place" });
+    drawScene(2, about(A, 2, 1 + .55 * leave), { walk: walked(2, p), lead: leading(2, p), show: "place" });
     blend.over();
     sheet("sunrise", {
       world: behindTexture, res: res(), at: [c[0] * dpr, c[1] * dpr],

@@ -48,9 +48,15 @@ void main() {
   float beam = .5 + .5 * sin(turn * 9. + t * .10) * sin(turn * 14. - t * .07) + .22 * sin(turn * 23. + t * .13);
   col += vec3(1., .76, .42) * (m.b * .85 + .15 * (1. - m.r)) * exp(-far / 300.) * max(beam, 0.) * .34;
   col += vec3(1., .82, .5) * exp(-far * far / 2600.) * (.16 + .05 * sin(t * .8));
+  // Only walkers carry alpha. Keep the path bright over the shaded balcony.
+  vec3 glow = vec3(0.);
   if (hasLive == 1) {
     vec2 l = (w - liveBox.xy) / liveBox.zw;
-    if (l.x > 0. && l.y > 0. && l.x < 1. && l.y < 1.) { vec4 v = texture(live, l); col = v.rgb + col * (1. - v.a); }
+    if (l.x > 0. && l.y > 0. && l.x < 1. && l.y < 1.) {
+      vec4 v = texture(live, l);
+      glow = v.rgb * (1. - v.a);
+      col = mix(col, v.rgb, v.a);
+    }
   }
   if (hasCrew == 1) {
     vec2 l = (w - crewBox.xy) / crewBox.zw;
@@ -63,7 +69,7 @@ void main() {
   float side = dusk.y > 0. ? 1. - q.x : q.x, dim = dusk.x * (1. - smoothstep(dusk.z, dusk.z + .28, side)) * (1. - .92 * exp(-far * far / 30000.));
   dim *= 1. - (lamp.x < 0. ? .12 : .8) * min(1., lamp.z * 1.4) * exp(-dot(w - lamp.xy, w - lamp.xy) / 15000.); // a lit balcony shines through
   float lit = smoothstep(.50, .85, col.r - col.b) * smoothstep(dusk.z - .02, dusk.z + .2, side);
-  o = vec4(col * mix(vec3(1.), mix(vec3(.17, .145, .155), vec3(.40, .33, .24), lit), dim), 1.);
+  o = vec4(col * mix(vec3(1.), mix(vec3(.17, .145, .155), vec3(.40, .33, .24), lit), dim) + glow, 1.);
 }`],
 
   // A cut-out figure or object. `p` is a point of its bent grid, 0..1 of its picture.

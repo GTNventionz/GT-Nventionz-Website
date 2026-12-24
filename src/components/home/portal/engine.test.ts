@@ -1,23 +1,26 @@
 import { createEngine, type Frame } from "./engine";
 import { CREW, SCENES } from "./scenes";
+import { COLUMN, SUNRISE } from "./timeline";
 
 // jsdom has no WebGL, so the drawing itself is stubbed: these are about what is
 // there to be drawn, and when. Each picture arrives only when the test says so.
 const shown = vi.hoisted(() => [] as { tex?: unknown; alpha?: number; shadow?: number }[]);
+const { sheet, path, walk, feel, bendTo } = vi.hoisted(() => ({
+  sheet: vi.fn(), path: vi.fn(), walk: vi.fn(), feel: vi.fn(), bendTo: vi.fn(),
+}));
 vi.mock("./gl", () => ({
   createGl: () => ({
     gl: new Proxy({}, { get: (_, key) => key === "createFramebuffer" ? () => ({}) : typeof key === "string" && /^[A-Z_0-9]+$/.test(key) ? 1 : () => null }),
-    compile() {}, sheet() {}, pick() {}, bind() {}, buffer: () => ({}), texture: () => ({}), blend: { off() {}, over() {}, add() {}, screen() {} },
+    compile() {}, sheet, pick() {}, bind() {}, buffer: () => ({}), texture: () => ({}), blend: { off() {}, over() {}, add() {}, screen() {} },
     fill(texture: { of?: string }, image: { src?: string }) { texture.of = image.src; },
   }),
 }));
 vi.mock("./outlines", () => ({ measureOutlines: () => ({ texture: {}, fromGlass: () => 0 }) }));
 vi.mock("./screens", () => ({ drawScreens: () => ({ sketch: {}, app: {} }) }));
-vi.mock("./lights", () => ({ createLights: () => new Proxy({}, { get: () => () => {} }) }));
+vi.mock("./lights", () => ({ createLights: () => new Proxy({ path }, { get: (target, key) => Reflect.get(target, key) ?? (() => {}) }) }));
 vi.mock("./figures", () => ({
-  createFigures: () => ({ flat: {}, make: () => ({}), troupe: () => ({ body: {}, face: {}, feel() {} }), bendTo() {}, show(_: unknown, __: boolean, values: { tex?: unknown; alpha?: number; shadow?: number }) { shown.push(values); } }),
+  createFigures: () => ({ flat: {}, make: () => ({}), troupe: () => ({ body: {}, face: {}, feel }), bendTo, show(_: unknown, __: boolean, values: { tex?: unknown; alpha?: number; shadow?: number }) { shown.push(values); } }),
 }));
-const walk = vi.hoisted(() => vi.fn());
 vi.mock("../creators/scene.mjs", () => ({ createStairs: () => walk }));
 
 const PEOPLE = [...SCENES[0].layers.map(layer => layer.picture), "table-heads", CREW.rail, ...CREW.groups.map(group => group.picture)];
@@ -32,7 +35,7 @@ describe("opening the glass", () => {
   beforeEach(() => {
     waiting = [];
     shown.length = 0;
-    walk.mockClear();
+    vi.clearAllMocks();
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
       setTransform() {}, clearRect() {},
     } as unknown as CanvasRenderingContext2D);
@@ -78,8 +81,47 @@ describe("opening the glass", () => {
     engine.draw({ ...frame(.6), walkers: { time: 19, world: 1 } });
     engine.draw({ ...frame(.12), walkers: { time: 25.75, world: .7 } });
     expect(walk).toHaveBeenLastCalledWith(expect.anything(), 25.75, .7);
-    engine.draw({ ...frame(.1), still: true });
-    expect(walk).toHaveBeenCalledTimes(3);
+    engine.stop();
+  });
+
+  it("holds the path, walkers and conversations still under reduced motion", async () => {
+    const engine = start();
+    for (const picture of waiting) picture.arrive();
+    await vi.waitFor(() => expect(engine.ready(0)).toBe(true));
+    engine.draw(frame(3));
+    expect(path).toHaveBeenCalled();
+    expect(walk).toHaveBeenCalled();
+    expect(bendTo).toHaveBeenCalled();
+    expect(sheet).toHaveBeenCalledWith("scene", expect.objectContaining({ hasLive: { int: 1 } }));
+
+    vi.clearAllMocks();
+    engine.draw({ ...frame(3), still: true, time: 7 });
+    expect(path).not.toHaveBeenCalled();
+    expect(walk).not.toHaveBeenCalled();
+    expect(sheet).toHaveBeenCalledWith("scene", expect.objectContaining({ hasLive: { int: 0 }, t: 0 }));
+    expect(bendTo).not.toHaveBeenCalled();
+    expect(feel).toHaveBeenCalled();
+    for (const [looks] of feel.mock.calls) expect(looks).toEqual({});
+    engine.stop();
+  });
+
+  it("keeps the guide moving across the column and sunrise cuts", async () => {
+    const engine = start();
+    for (const picture of waiting) picture.arrive();
+    await vi.waitFor(() => expect(engine.ready(0)).toBe(true));
+    vi.stubGlobal("Image", class { naturalWidth = 100; async decode() {} });
+    await engine.loadRest(() => 2);
+    for (const [place, cut] of [[0, COLUMN[0]], [2, SUNRISE[0]]]) {
+      const guide = (p: number) => {
+        path.mockClear();
+        engine.draw(frame(p));
+        return path.mock.calls.find(([line]) => line === SCENES[place].path)![2];
+      };
+      const before = guide(cut - .001), after = guide(cut + .001);
+      expect(before).toBeGreaterThan(0);
+      expect(after).toBeGreaterThan(before);
+      expect(after - before).toBeLessThan(.01);
+    }
     engine.stop();
   });
 
