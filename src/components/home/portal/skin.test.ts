@@ -21,6 +21,16 @@ describe("bending a painted figure", () => {
     expect([out[2], out[3]]).toEqual([150, 150]);
   });
 
+  it("lifts the chest and its attachments without moving the waist or legs", () => {
+    const body = { ...head, pivot: [50, 60] as [number, number], soft: 5 };
+    const points = Float32Array.from([50, 40, 50, 60, 50, 70, 50, 54]);
+    const bend = bindSkin(points, [body, jaw]);
+    const out = bend(new Float32Array(points.length), [{ stretch: .1 }, { turn: 180 }]);
+    expect([...out.slice(0, 6)]).toEqual([50, 38, 50, 60, 50, 70]);
+    // The second pivot went up by one pixel with the chest.
+    expect(out[7]).toBeCloseTo(44.6);
+  });
+
   it("carries a later part along with the part it sits on", () => {
     const points = Float32Array.from([50, 54]);
     const bend = bindSkin(points, [head, jaw]);

@@ -9,7 +9,8 @@ export type Part = {
   area: Point[]; // the outline where the motion begins
   soft: number; // how far inside it the motion is full, px
 };
-export type Pose = { turn?: number; x?: number; y?: number };
+// Stretch is a fraction of the height above the pivot, independent of picture size.
+export type Pose = { turn?: number; x?: number; y?: number; stretch?: number };
 
 // Distance from a point to an outline: negative inside. It runs millions of
 // times while the page opens, so it makes no small arrays on the way.
@@ -52,12 +53,12 @@ export function bindSkin(points: Float32Array, parts: Part[]) {
     out.set(points);
     const pivots = parts.map(part => [...part.pivot] as Point);
     parts.forEach((_, i) => {
-      const { turn = 0, x = 0, y = 0 } = poses[i] ?? {};
-      if (!turn && !x && !y) return;
+      const { turn = 0, x = 0, y = 0, stretch = 0 } = poses[i] ?? {};
+      if (!turn && !x && !y && !stretch) return;
       const angle = turn * Math.PI / 180, cos = Math.cos(angle), sin = Math.sin(angle);
       const [px, py] = pivots[i];
       const move = (vx: number, vy: number, w: number): Point => {
-        const dx = vx - px, dy = vy - py;
+        const dx = vx - px, dy = vy - py + Math.min(0, vy - py) * stretch;
         return [vx + (px + x + dx * cos - dy * sin - vx) * w, vy + (py + y + dx * sin + dy * cos - vy) * w];
       };
       const { index, amount } = pulls[i];
