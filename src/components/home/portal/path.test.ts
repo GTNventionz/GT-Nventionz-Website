@@ -1,4 +1,4 @@
-import { makePathLights, TRAIL, walkAlong } from "./lights";
+import { makePathLights, poolSprite, TRAIL, walkAlong } from "./lights";
 import { SCENES, type PathPoint } from "./scenes";
 
 // Every scene sampled at 40 even intervals from truth-units.json, before the run to the sun.
@@ -59,7 +59,18 @@ const measured: Record<string, PathPoint[]> = {
 
 const distance = (a: PathPoint, b: PathPoint) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
-for (const { name, path, sun } of SCENES) describe(name + " path", () => {
+it("draws the pool three times as wide as it is tall", () => {
+  let width = 1, height = 1;
+  const paint = {
+    translate() {}, fillRect() {}, createRadialGradient: () => ({ addColorStop() {} }),
+    scale(x: number, y: number) { width *= x; height *= y; },
+  };
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(paint as unknown as CanvasRenderingContext2D);
+  const pool = poolSprite();
+  expect(pool.width * width / (pool.height * height)).toBeCloseTo(3);
+});
+
+for (const { name, path, sun, focus } of SCENES) describe(name + " path", () => {
   it("follows the painted centre and its depth from the near end to the sun", () => {
     const route = walkAlong(path), truth = measured[name];
     expect(distance(route.at(0), truth[0])).toBeLessThan(2);
@@ -98,55 +109,94 @@ for (const { name, path, sun } of SCENES) describe(name + " path", () => {
           const foot = feet[c * TRAIL + j];
           const last = s;
           do { s -= .1; } while (s > 0 && distance(route.at(s / route.length), foot) > .06);
-          expect(last - s).toBeGreaterThan(1);
+          expect(last - s).toBeGreaterThan(.1);
           expect(distance(route.at(s / route.length), foot)).toBeLessThan(.06);
         }
       }
     }
   });
 
-  it("lifts straight up within the glow, less in the distance", () => {
-    const draw = makePathLights(), feet: PathPoint[] = [];
-    let near = 0, far = 0, least = Infinity, most = 0, sideways = 0;
-    for (let i = 0; i <= 100; i++) {
-      feet.length = 0;
-      const lights = draw(path, 0, i / 100, 1, point => feet.push([...point]));
-      for (let j = 3 * TRAIL; j < feet.length; j++) {
-        const [x, y, , width] = feet[j], lift = y - lights[j * 4 + 1];
-        sideways = Math.max(sideways, Math.abs(x - lights[j * 4]));
-        least = Math.min(least, lift);
-        most = Math.max(most, lift / width);
-        if (j === 3 * TRAIL && i === 0) near = lift;
-        if (j === 3 * TRAIL && i === 100) far = lift;
+  function project(p: PathPoint, scale: number) {
+    const [x, y, d] = p;
+    p[0] = (x - 56 * (d - .35) + (x - focus[0]) * .1 * d) * scale;
+    p[1] = (y + 33 * (d - .35) + (y - focus[1]) * .1 * d) * scale;
+  }
+
+  it("floats a round light just above its pool, even at phone scale", () => {
+    const draw = makePathLights(), route = walkAlong(path);
+    for (const scale of [.5, 1.6]) for (const lead of [.12, .5, .82, .97]) {
+      const { orbs, pools, trails } = draw(path, 3, lead, scale, p => project(p, scale));
+      expect(orbs).toHaveLength(4 * 4);
+      expect(orbs.length + pools.length + trails.length).toBeLessThanOrEqual(4 * 60 * 4);
+      for (let c = 0; c < 4; c++) {
+        const foot = route.at(c === 3 ? lead : (3 * .085 + c / 3) % 1);
+        project(foot, scale);
+        const k = c * 4, body = orbs[k + 2], lift = foot[1] - orbs[k + 1];
+        expect(orbs[k]).toBeCloseTo(foot[0], 3);
+        const width = foot[3] * scale;
+        expect(body).toBeGreaterThanOrEqual(Math.max(2, width * .33));
+        expect(body).toBeLessThanOrEqual(Math.max(2, width * (foot[3] >= 40 ? .38 : .61)));
+        expect(lift / body).toBeGreaterThanOrEqual(1);
+        expect(lift / body).toBeLessThanOrEqual(1.5);
+        expect(trails[k * TRAIL]).toBe(orbs[k]);
+        expect(trails[k * TRAIL + 1]).toBe(orbs[k + 1]);
+        expect(trails[k * TRAIL + 2] / body).toBeCloseTo(2.5);
+
+        expect(pools[k]).toBe(orbs[k]);
+        expect(pools[k + 1]).toBeCloseTo(foot[1], 3);
+        expect(pools[k + 2]).toBeGreaterThan(body);
+        expect(pools[k + 3]).toBeGreaterThan(0);
       }
     }
-    expect(sideways).toBeLessThan(.001);
-    expect(least).toBeGreaterThan(0);
-    expect(most).toBeLessThanOrEqual(1);
-    expect(far).toBeLessThan(near);
   });
 
-  it("keeps a faint pool on the moving painting beneath the guide", () => {
-    const draw = makePathLights(), route = walkAlong(path);
-    const project = (p: PathPoint) => {
-      p[0] += 56 * (p[2] - .35);
-      p[1] += 26 * (p[2] - .35);
-    };
-    const foot = route.at(.5);
-    project(foot);
-    const lights = draw(path, 0, .5, 1, project), guide = 3 * TRAIL * 4;
-    const pool = (lights.length - 4 * TRAIL * 4) / 4;
-    let left = Infinity, right = -Infinity;
-    for (let i = lights.length - pool; i < lights.length; i += 4) {
-      left = Math.min(left, lights[i]);
-      right = Math.max(right, lights[i]);
-      expect(lights[i + 1]).toBeCloseTo(foot[1], 3);
-      expect(lights[i + 3]).toBeGreaterThan(0);
-      expect(lights[i + 3]).toBeLessThan(lights[guide + 3] * .2);
+  it("lights the ground more strongly nearby than on the bright far path", () => {
+    const draw = makePathLights();
+    const poolAt = (lead: number) => draw(path, 0, lead, 1, p => project(p, 1)).pools[15];
+    expect(poolAt(.16)).toBeGreaterThan(.4);
+    expect(poolAt(.8)).toBeLessThan(poolAt(.16));
+  });
+
+  it("lowers the tail smoothly and leaves its second half on the painted centre", () => {
+    const draw = makePathLights();
+    for (const lead of [.18, .46, .71, .94]) {
+      const feet: PathPoint[] = [];
+      const { trails, orbs } = draw(path, 3, lead, 1, p => {
+        project(p, 1);
+        feet.push([...p]);
+      });
+      const start = 3 * TRAIL, body = orbs[14];
+      let height = feet[start][1] - orbs[13], length = 0, above = 0;
+      expect(trails[start * 4 + 6] * .55 / body).toBeCloseTo(.6, 1);
+      for (let j = 1; j < TRAIL; j++) {
+        const k = (start + j) * 4, foot = feet[start + j], next = foot[1] - trails[k + 1];
+        length += Math.hypot(trails[k] - trails[k - 4], trails[k + 1] - trails[k - 3]);
+        if (next > .001) above = length;
+        expect(trails[k]).toBeCloseTo(foot[0], 3);
+        expect(next).toBeGreaterThanOrEqual(-.001);
+        expect(next).toBeLessThanOrEqual(height + .001);
+        expect(height - next).toBeLessThan(body * .15);
+        if (j >= TRAIL / 2) expect(next).toBeCloseTo(0, 3);
+        expect(trails[k + 2]).toBeLessThan(trails[k - 2]);
+        expect(trails[k + 3]).toBeLessThanOrEqual(trails[k - 1]);
+        height = next;
+      }
+      expect(above).toBeLessThan(length / 2);
+      expect(trails[trails.length - 1]).toBe(0);
     }
-    expect(left).toBeLessThan(foot[0]);
-    expect(right).toBeGreaterThan(foot[0]);
-    expect((left + right) / 2).toBeCloseTo(lights[guide], 3);
-    expect(lights[guide + 1]).toBeLessThan(foot[1]);
+  });
+
+  it("overlaps even the thinnest sparks near, midway and far away", () => {
+    const draw = makePathLights();
+    for (const scale of [.5, 1, 1.6]) for (const lead of [.12, .198, .5, .82, .97]) {
+      const { trails } = draw(path, 3, lead, scale, p => project(p, scale));
+      let worst = 0;
+      for (let j = 1; j < TRAIL; j++) {
+        const k = (3 * TRAIL + j) * 4;
+        const gap = Math.hypot(trails[k] - trails[k - 4], trails[k + 1] - trails[k - 3]);
+        worst = Math.max(worst, gap / Math.min(trails[k - 2], trails[k + 2]));
+      }
+      expect(worst).toBeLessThan(1 / 3);
+    }
   });
 });
