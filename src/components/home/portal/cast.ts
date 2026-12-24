@@ -14,9 +14,7 @@ const limits: Record<string, number> = { body: 1.6, head: 4.5, hair: 2.5, earrin
 const wrap = (t: number) => ((t % LOOP) + LOOP) % LOOP;
 type Voice = { talks?: Span[]; laughs?: Span; blinks: number[]; chuckle?: number; volume?: number };
 type Look = { x: number; y: number };
-// What a face is doing: lips together (closed) or parted to speak (open), how far
-// the jaw has dropped, and how far the lids are down. With neither closed nor open
-// you see the painting's own smile. All 0 to 1.
+// Phrase and smile envelopes, jaw travel and eyelid closure, all 0 to 1.
 export type Mouth = { closed: number; open: number; jaw: number; lid: number };
 
 // A shared tangent through each passing key. The harmonic mean keeps the
@@ -67,9 +65,7 @@ const joined = (spans: Span[]) => [...spans].sort((a, b) => a[0] - b[0]).reduce<
   return all;
 }, []);
 
-// Lips part to speak and meet again after the last word. The painting changes
-// only while the jaw is shut, when the two mouths look alike, so no second chin
-// shows. In between they rest together, and after a laugh the smile lingers.
+// Prepare the phrase before its first syllable. Let the smile linger after a laugh.
 export function mouthAt(t: number, voice: Voice, seed: number): Omit<Mouth, "lid"> {
   const talks = voice.talks ?? [], spans = joined(voice.laughs ? [...talks, voice.laughs] : talks);
   const open = around(t, t => Math.max(0, ...spans.map(([a, b]) => smooth((t - a + .16) / .16) * smooth((b + .16 - t) / .16))));
@@ -231,7 +227,6 @@ function stage(picture: Point, data: PartData[], heads: Record<string, Head>, ro
     };
     const shake = (t: number) => during(t, [from, to], .36) * Math.sin((t - from) * Math.abs(role.chuckle) * TAU);
     const chin = who === "maker" || who === "elder";
-    // The writer's brow and the maker's ear share a grid square.
     const glance = chin ? 0 : who === "writer" ? .4 : 1;
     const business = roles === BUSINESS;
     const turnHead = (t: number) => {
@@ -269,12 +264,12 @@ function stage(picture: Point, data: PartData[], heads: Record<string, Head>, ro
     };
     const hair = data.some(d => d.who === who && d.part === "hair") ? spring(turnHead, who === "dreamer" ? 9 : 12) : null;
     const earring = who === "owner" ? spring(turnHead, 16) : null;
-    const rise = 3.7 / (body.pivot[1] - head.pivot[1]);
+    const rise = 3.7 / (head.height ?? body.pivot[1] - head.pivot[1]);
     // Cancel the part of the chest's travel that arrived too early at this joint.
     function lag(t: number, delay: number, d: PartData) {
       if (!business) return 0;
       const degrees = turnAt(keys, t - delay, false) - turnAt(keys, t, false);
-      return (body.pivot[1] - d.pivot[1]) * degrees * Math.PI / 180;
+      return (d.height ?? body.pivot[1] - d.pivot[1]) * degrees * Math.PI / 180;
     }
 
     function pose(d: PartData, t: number, look: Look): Pose {

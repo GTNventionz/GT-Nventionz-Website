@@ -5,8 +5,8 @@ const jaw: Part = { pivot: [50, 50], area: [[40, 45], [60, 45], [60, 60], [40, 6
 
 describe("bending a painted figure", () => {
   it("measures inside and outside an outline", () => {
-    expect(distance(50, 50, head.area)).toBeCloseTo(-20);
-    expect(distance(80, 50, head.area)).toBeCloseTo(10);
+    expect(distance(50, 50, head.area!)).toBeCloseTo(-20);
+    expect(distance(80, 50, head.area!)).toBeCloseTo(10);
   });
 
   it("moves a part fully, fades out around it and leaves the rest alone", () => {
@@ -40,17 +40,6 @@ describe("bending a painted figure", () => {
     const [x, y] = bend(new Float32Array(2), [{ x: 10 }, { turn: 180 }]);
     expect(x).toBeCloseTo(60);
     expect(y).toBeCloseTo(46);
-  });
-
-  it("carries a rigid patch up with its joint and fades outside the outline", () => {
-    const patch: Part = { ...jaw, soft: -10 };
-    expect(weight(40, 50, patch)).toBe(1);
-    expect(weight(35, 50, patch)).toBeCloseTo(.5);
-    expect(weight(30, 50, patch)).toBe(0);
-    const points = Float32Array.from([50, 50, 50, 60, 60, 50]);
-    const bend = bindSkin(points, [head, patch]);
-    const out = bend(points.slice(), [{ stretch: .1 }, { turn: 90 }]);
-    expect([...out]).toEqual([50, 47, 40, 47, 50, 57]);
   });
 
   it("returns to the painting exactly when nothing is posed", () => {

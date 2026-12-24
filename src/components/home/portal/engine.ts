@@ -26,7 +26,7 @@ const EXTRAS = [ // pictures that go with each place
 // Everyone and everything that the bulb's own painting shows in front of the plaza.
 const COMPANY = [
   ...SCENES[0].layers.flatMap(({ picture, cast }) => cast ? [picture, `${cast}-heads`] : [picture]),
-  CREW.rail, ...CREW.groups.map(({ picture }) => picture),
+  CREW.rail, ...CREW.groups.flatMap(({ cast, picture }) => [picture, `${cast}-heads`]),
 ];
 const FINE_CREW = 2.4; // the sharpest the people on the balconies are ever drawn, px per unit
 const soft = (t: number) => t < .5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
@@ -347,13 +347,12 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
   const arriving = ({ born }: Picture) => now.dt && born > opened ? smooth((performance.now() - born) / 500) : 1;
   // A group in conversation. `watch`: how much they notice the pointer, 0..1.
   function drawPeople(name: CastName, full: Full | undefined, time: number, watch: number, strength: number, values: Uniforms) {
-    const { body, face, feel } = figures.troupe(name, full), large = picture(`${name}-heads`);
-    const on: Uniforms = large ? { ...values, ...face, face: large } : values;
-    if (now.still) { feel({}); figures.show(body, false, on); return; }
-    const { poses, looks } = CASTS[name].act(time, { x: pointer.lookX * watch, y: pointer.lookY * watch }, strength);
-    feel(looks);
-    figures.bendTo(body, poses);
-    figures.show(body, true, on);
+    const people = figures.troupe(name, full);
+    if (!now.still) {
+      const { poses, looks } = CASTS[name].act(time, { x: pointer.lookX * watch, y: pointer.lookY * watch }, strength);
+      people.bendTo(poses, looks);
+    }
+    people.draw(!now.still, values, picture(`${name}-heads`));
   }
   // Leaves that hang from the window's own corner.
   const corners = new Map<Layer, Sheet>();
@@ -361,7 +360,7 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
     const tex = picture(layer.picture);
     if (!tex) return;
     const sway = now.still ? 0 : Math.sin(now.time * .5) * 3, unit = Math.max(width / 1672, height / 941) * dpr;
-    const piece = corners.get(layer) ?? figures.make(null, [0, 0, 1, 1], cell, 1, 1);
+    const piece = corners.get(layer) ?? figures.corner(cell);
     corners.set(layer, piece);
     blend.over();
     figures.show(piece, false, {

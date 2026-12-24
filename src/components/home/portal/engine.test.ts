@@ -5,8 +5,8 @@ import { COLUMN, SUNRISE } from "./timeline";
 // jsdom has no WebGL, so the drawing itself is stubbed: these are about what is
 // there to be drawn, and when. Each picture arrives only when the test says so.
 const shown = vi.hoisted(() => [] as { tex?: unknown; alpha?: number; shadow?: number }[]);
-const { sheet, path, walk, feel, bendTo } = vi.hoisted(() => ({
-  sheet: vi.fn(), path: vi.fn(), walk: vi.fn(), feel: vi.fn(), bendTo: vi.fn(),
+const { sheet, path, walk, drawPeople, bendTo } = vi.hoisted(() => ({
+  sheet: vi.fn(), path: vi.fn(), walk: vi.fn(), drawPeople: vi.fn(), bendTo: vi.fn(),
 }));
 vi.mock("./gl", () => ({
   createGl: () => ({
@@ -19,11 +19,18 @@ vi.mock("./outlines", () => ({ measureOutlines: () => ({ texture: {}, fromGlass:
 vi.mock("./screens", () => ({ drawScreens: () => ({ sketch: {}, app: {} }) }));
 vi.mock("./lights", () => ({ createLights: () => new Proxy({ path }, { get: (target, key) => Reflect.get(target, key) ?? (() => {}) }) }));
 vi.mock("./figures", () => ({
-  createFigures: () => ({ flat: {}, make: () => ({}), troupe: () => ({ body: {}, face: {}, feel }), bendTo, show(_: unknown, __: boolean, values: { tex?: unknown; alpha?: number; shadow?: number }) { shown.push(values); } }),
+  createFigures: () => ({
+    flat: {}, corner: () => ({}),
+    troupe: () => ({ bendTo, draw(moved: boolean, values: object, atlas: unknown) {
+      drawPeople(moved, atlas);
+      shown.push(values);
+    } }),
+    show(_: unknown, __: boolean, values: object) { shown.push(values); },
+  }),
 }));
 vi.mock("../creators/scene.mjs", () => ({ createStairs: () => walk }));
 
-const PEOPLE = [...SCENES[0].layers.map(layer => layer.picture), "table-heads", CREW.rail, ...CREW.groups.map(group => group.picture)];
+const PEOPLE = [...SCENES[0].layers.map(layer => layer.picture), "table-heads", CREW.rail, ...CREW.groups.flatMap(group => [group.picture, `${group.cast}-heads`])];
 const frame = (p: number): Frame => ({
   walkers: { time: 1, world: 1 },
   p, time: 1, dt: 1 / 60, hover: { y: 0, tilt: 0, poolX: 1, poolY: 1, poolLight: 1 }, motes: { time: 0, edge: 0 },
@@ -63,7 +70,7 @@ describe("opening the glass", () => {
     await vi.waitFor(() => expect(engine.ready(0)).toBe(true));
     engine.draw(frame(.3));
     const seen = (name: string) => shown.filter(({ tex, shadow }) => !shadow && (tex as { of?: string })?.of?.includes(`/${name}.webp`));
-    for (const name of PEOPLE.filter(name => name !== "table-heads")) {
+    for (const name of PEOPLE.filter(name => !name.endsWith("-heads"))) {
       expect(seen(name).length, name).toBeGreaterThan(0);
       for (const { alpha } of seen(name)) expect(alpha, name).toBeGreaterThan(.85); // the hologram itself flickers a little
     }
@@ -100,8 +107,11 @@ describe("opening the glass", () => {
     expect(walk).not.toHaveBeenCalled();
     expect(sheet).toHaveBeenCalledWith("scene", expect.objectContaining({ hasLive: { int: 0 }, t: 0 }));
     expect(bendTo).not.toHaveBeenCalled();
-    expect(feel).toHaveBeenCalled();
-    for (const [looks] of feel.mock.calls) expect(looks).toEqual({});
+    expect(drawPeople).toHaveBeenCalled();
+    for (const [moved, atlas] of drawPeople.mock.calls) {
+      expect(moved).toBe(false);
+      expect(atlas).toBeDefined();
+    }
     engine.stop();
   });
 

@@ -11,6 +11,17 @@ in vec2 p; out vec2 q;
 void main() { q = p; gl_Position = vec4(p * 2. - 1., 0., 1.); }`;
 const CLIP = "vec4 clip(vec2 px) { return vec4(px / res * vec2(2., -2.) + vec2(-1., 1.), 0., 1.); }";
 
+const FIGURE = `#version 300 es
+in vec2 p; in vec2 uv; out vec2 q; out vec2 rest;
+uniform vec2 res, c, at, box, cam, f; uniform float s, dolly, d;
+${CLIP}
+void main() {
+  q = uv; rest = p;
+  vec2 w = at + (p - .5) * box;
+  w += cam * (d - .35) + (w - f) * dolly * d;
+  gl_Position = clip(c + w * s);
+}`;
+
 export const SHADERS: Record<string, [vertex: string, fragment: string]> = {
   // A painted scene with depth: leaves sway, clouds drift, light turns around
   // the sun, and the people on the balconies are laid over it.
@@ -59,7 +70,10 @@ void main() {
     }
   }
   if (hasCrew == 1) {
-    vec2 l = (w - crewBox.xy) / crewBox.zw;
+    // A single depth for the crew and rail, measured at the balcony fronts.
+    const float balcony = .46;
+    vec2 group = (at - cam * (balcony - .35) + f * dolly * balcony) / (1. + dolly * balcony);
+    vec2 l = (group - crewBox.xy) / crewBox.zw;
     if (l.x > 0. && l.y > 0. && l.x < 1. && l.y < 1.) { vec4 v = texture(crew, vec2(l.x, 1. - l.y) * crewPart); col = v.rgb + col * (1. - v.a); }
   }
   // A lit balcony. The left one stands behind the words, so it glows less.
@@ -72,71 +86,109 @@ void main() {
   o = vec4(col * mix(vec3(1.), mix(vec3(.17, .145, .155), vec3(.40, .33, .24), lit), dim) + glow, 1.);
 }`],
 
-  // A cut-out figure or object. `p` is a point of its bent grid, 0..1 of its picture.
-  figure: [`#version 300 es
-in vec2 p; in vec2 uv; out vec2 q; out vec2 rest;
-uniform vec2 res, c, at, box, cam, f; uniform float s, dolly, d;
-${CLIP}
-void main() {
-  q = uv; rest = p;
-  vec2 w = at + (p - .5) * box;
-  w += cam * (d - .35) + (w - f) * dolly * d;
-  gl_Position = clip(c + w * s);
-}`, `${HEAD}
+  figure: [FIGURE, `${HEAD}
 in vec2 q; in vec2 rest;
-uniform sampler2D tex, face; uniform vec3 tint; uniform float alpha, soften, shadow;
-// Up to three heads, painted large on a sheet of their own (\`face\`). A rectangle is
-// x, y, width, height: \`At\` on the figure's picture, \`Cell\` on the sheet, both 0..1.
-uniform int heads;
-uniform vec4 headAt[3], headCell[3], lipsAt[3], closedCell[3], openCell[3], eyesAt[3], shutCell[3];
-uniform vec4 bite[3]; // the line the upper lip rests on, from the back of the mouth to the front, 0..1 of lipsAt
-uniform vec4 gape[3]; // how far the painted mouth is open, where along that line, how far below it the chin is (in heights of lipsAt), its width over its height
-uniform vec4 mood[3]; // closed, open, jaw, lid
-uniform vec3 swing[3]; // how far the painted chin has moved from where it rests, 0..1 of lipsAt; how much thinner its lower lip is at rest
-uniform vec2 rim[3]; // how softly a head blends in at its left and right edges
-float edge(vec2 l, vec4 soft) { vec2 a = smoothstep(vec2(0.), soft.xy, l), b = smoothstep(vec2(0.), soft.zw, 1. - l); return a.x * a.y * b.x * b.y; }
-// The sharpness to read a cell at comes from the figure's own size on the screen, never from the bent mouth.
-vec4 take(vec4 cell, vec4 at, vec2 l, vec2 dx, vec2 dy) { vec2 k = cell.zw / at.zw; return textureGrad(face, cell.xy + clamp(l, .004, .996) * cell.zw, dx * k, dy * k); }
-// Close the painted open mouth down to \`jaw\`. The lower lip comes up to the upper one,
-// and the chin swings back up and forward with it, to where it rests. The hinge at the
-// back of the jaw and the collar below stay where they are.
-vec2 chew(vec2 l, vec4 line, vec4 g, vec3 swing, float back, float jaw) {
-  vec2 k = vec2(g.w, 1.), a = line.xy * k, u = line.zw * k - a, p = l * k - a; float size = length(u); u /= size;
-  vec2 down = vec2(-u.y, u.x) * sign(u.x); float along = clamp(dot(p, u) / size, 0., 1.), deep = dot(p, down);
-  if (deep <= 0.) return l;
-  float open = smoothstep(0., g.y, along), tall = g.x * open, now = tall * jaw;
-  float shut = 1. - jaw * smoothstep(0., back, u.x > 0. ? l.x : 1. - l.x), chin = g.z - shut * swing.y;
-  float held = 1. - smoothstep(chin, chin + 2.2 * swing.y + .02, deep); // it lets go below the chin
-  vec2 turn = shut * swing.xy * k * held;
-  float lip = deep < now ? deep / max(jaw, .04) - deep : tall - now;
-  const float LIP = .2;
-  lip += (1. - jaw) * swing.z * LIP * open * smoothstep(now, now + LIP * (1. - swing.z), deep) * (1. - smoothstep(now + LIP, now + 3.5 * LIP, deep));
-  float side = min(1., deep / max(now, mix(.2, .04, open)));
-  return l + (down * mix(lip, turn.y, smoothstep(now, now + max(.1, (chin - now) * .7), deep)) + vec2(turn.x * side, 0.)) / k;
-}
+uniform sampler2D tex; uniform vec3 tint; uniform float alpha, soften, shadow;
 void main() {
   if (shadow > 0.) { float r = length((rest - .5) * 2.); o = vec4(vec3(.227, .102, .031), 1.) * pow(max(0., 1. - r), 1.4) * shadow * alpha; return; }
-  vec4 v = texture(tex, q, soften); vec2 dx = dFdx(q), dy = dFdy(q);
-  for (int i = 0; i < heads; i++) {
-    vec2 l = (q - headAt[i].xy) / headAt[i].zw;
-    if (l.x > 0. && l.y > 0. && l.x < 1. && l.y < 1.) v = mix(v, take(headCell[i], headAt[i], l, dx, dy), edge(l, vec4(rim[i].x, .06, rim[i].y, .1)));
-  }
-  // Every head first: one person's can lie over the edge of another's face.
-  for (int i = 0; i < heads; i++) {
-    vec2 l = (q - lipsAt[i].xy) / lipsAt[i].zw;
-    if (l.x > 0. && l.y > 0. && l.x < 1. && l.y < 1.) {
-      // It melts into the cheek as far as the corner of the mouth; in front there is only air.
-      bool right = bite[i].z > bite[i].x; float back = right ? bite[i].x : 1. - bite[i].x;
-      float m = edge(l, right ? vec4(back, .035, .04, .12) : vec4(.04, .035, back, .12));
-      if (mood[i].y < .999) v = mix(v, take(closedCell[i], lipsAt[i], l, dx, dy), m * mood[i].x / max(.001, 1. - mood[i].y));
-      if (mood[i].y > .001) v = mix(v, take(openCell[i], lipsAt[i], chew(l, bite[i], gape[i], swing[i], back, mood[i].z), dx, dy), m * mood[i].y);
-    }
-    l = (q - eyesAt[i].xy) / eyesAt[i].zw;
-    // The lid comes down over the eye from above.
-    if (mood[i].w > .001 && l.x > 0. && l.y > 0. && l.x < 1. && l.y < 1.) v = mix(v, take(shutCell[i], eyesAt[i], l, dx, dy), edge(l, vec4(.14)) * smoothstep(l.y - .1, l.y + .1, mood[i].w * 1.24 - .12));
-  }
+  vec4 v = texture(tex, q, soften);
   o = vec4(v.rgb * tint, v.a) * alpha;
 }`],
+
+  head: [FIGURE, `${HEAD}
+in vec2 q;
+uniform sampler2D tex;
+uniform float alpha, lid, drop, profile;
+uniform vec2 sheetSize, lips, depth;
+uniform vec4 base, eyes, jaw, baseCell, shutCell, talkCell, openCell, jawMaskCell;
+uniform int count;
+uniform vec4 ellipse[2];
+uniform vec2 span[2];
+uniform vec3 edge[2], lash[2], seam, calm, wide;
+
+// Keep the footprint independent of the moving lip and lash. The sheet has
+// two repeated texels around each cell, then a clear gutter.
+vec4 readCell(vec4 cell, vec4 box, vec2 p, float level) {
+  vec2 uv = clamp((p - box.xy) / box.zw * cell.zw, vec2(.5), cell.zw - .5);
+  return textureLod(tex, (cell.xy + uv) / sheetSize, level);
+}
+float curve(vec3 h, float t) {
+  return mix(h.x, h.z, t) + 4. * t * (1. - t) * (h.y - .5 * (h.x + h.z));
+}
+float lidCoverage(float radius2, float t, float below, float size, float lid) {
+  if (radius2 >= 1. || t <= 0. || t >= 1.) return 0.;
+  float cover = 1. - smoothstep(.08 * size, .24 * size, below);
+  cover *= smoothstep(0., .24, lid) * (1. - smoothstep(.74, 1., radius2));
+  return cover * smoothstep(0., .08, min(t, 1. - t));
+}
+vec4 blink(vec4 rest, float level) {
+  for (int i = 0; i < count; i++) {
+    vec2 d = (q - ellipse[i].xy) / ellipse[i].zw;
+    float r = dot(d, d);
+    float t = (q.x - eyes.x - span[i].x) / (span[i].y - span[i].x);
+    float y = curve(edge[i], t), shut = curve(lash[i], t);
+    float below = q.y - eyes.y - y, size = ellipse[i].w;
+    float cover = lidCoverage(r, t, below, size, lid);
+    if (cover == 0.) continue;
+    // Carry the lash itself. Let the skin above it meet the fixed brow.
+    float travel = (shut - y) * smoothstep(-.55 * size, -.08 * size, below);
+    vec4 skin = readCell(shutCell, eyes, q + vec2(0., travel), min(level, 1.));
+    if (skin.a > rest.a) skin *= rest.a / skin.a;
+    return mix(rest, skin, cover);
+  }
+  return rest;
+}
+
+// The tooth row comes from the calm plate. Below it reveal the deeper
+// interior from the wide plate. Neither is scaled as the jaw travels.
+vec4 insideMouth(float t, float down, float level) {
+  float teeth = depth.x * .46;
+  vec2 p = vec2(q.x, jaw.y + curve(calm, t) + down);
+  vec4 top = readCell(talkCell, jaw, p, min(level, 1.));
+  // Stay inside the painted lower lip, even at the curved ends.
+  p.y = jaw.y + curve(wide, t) + min(down + teeth * .45, depth.y * .78);
+  vec4 inside = readCell(openCell, jaw, p, min(level, 1.));
+  return mix(top, inside, smoothstep(teeth - .55, teeth + .55, down));
+}
+float aperture(float t, float drop, float profile) {
+  float front = mix(1. - smoothstep(.78, 1.08, t), 1., profile);
+  return drop * smoothstep(0., .62, t) * front;
+}
+float jawOffset(float t, float down, float gap, float drop, float height) {
+  float lower = smoothstep(0., height * 1.95, down - gap);
+  return mix(gap, drop * smoothstep(-1.55, -.16, t), lower);
+}
+vec4 speak(vec4 rest, float level) {
+  vec2 p = q - jaw.xy;
+  float t = (p.x - lips.x) / (lips.y - lips.x);
+  float u = clamp(t, 0., 1.), down = p.y - curve(seam, u);
+  if (down <= 0.) return rest;
+  float mask = readCell(jawMaskCell, jaw, q, 0.).r;
+  if (mask <= .05) return rest;
+  float gap = aperture(t, drop, profile);
+  // Behind the corner the cheek gives gradually. At the chin the entire
+  // underside moves by the same amount, including the point on the hand.
+  float offset = jawOffset(t, down, gap, drop, depth.y);
+  vec4 skin = readCell(baseCell, base, q - vec2(0., offset), level);
+  float feather = .28 * exp2(level);
+  if (gap > 0. && down < gap + feather) {
+    float cover = smoothstep(-feather, feather, gap - down) * smoothstep(0., feather, gap);
+    skin = mix(skin, insideMouth(u, min(down, gap), level), cover);
+  }
+  return mix(rest, skin, smoothstep(.05, .72, mask));
+}
+bool within(vec4 box) {
+  vec2 p = q - box.xy;
+  return all(greaterThanEqual(p, vec2(0.))) && all(lessThan(p, box.zw));
+}
+void main() {
+  float level = clamp(log2(2. * length(dFdx(q))), 0., 2.);
+  vec4 v = readCell(baseCell, base, q, level);
+  if (lid > 0. && within(eyes)) v = blink(v, level);
+  if (drop > 0. && within(jaw)) v = speak(v, level);
+  o = v * alpha;
+}
+`],
 
   // The dark stage and the warm halo behind the bulb, exactly as the page draws them.
   halo: [FULL, `${HEAD}
