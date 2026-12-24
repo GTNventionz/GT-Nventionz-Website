@@ -15,14 +15,16 @@ const joints = (p: Pose) => [
 ];
 
 const ids = [0, 1, 2, 3, 4, 5, 6];
-const paces = [1.93, 1.61, 1.47, 1.29, 1.56, 1.74, 1.24];
+const paces = [2, 1.61, 1.47, 1.29, 1.94, 1.64, 1.28];
 type Joint = Pose["hip"] | Pose["feet"][number]["knee"];
 const length = (a: Joint, b: Joint) => Math.hypot(a.X - b.X, .17 * (a.s - b.s), a.z - b.z);
 
 // Stay clear of the arch, the planter and the group obscuring the lower flight.
 function fullyVisible(p: Pose, world: number) {
   if (p.crest !== null || p.door) return false;
-  if (!p.far) return p.hip.x > 560 && p.hip.x < 670 && p.feet.every(f => f.y < 511);
+  // The glass slopes below the landing at x 670. Include the shoe shadows.
+  if (!p.far) return p.hip.x > 560 && p.feet.every(f =>
+    f.x + f.scale * (13 + 5 * f.lift) < 670 && f.floor + f.scale * (2.5 + 2 * f.lift) < 529);
   return p.feet.every(f => {
     if (f.x < 833) return f.y < 338;
     if (f.x < 848) return f.y < 338 + (f.x - 833) * .55;
@@ -32,6 +34,7 @@ function fullyVisible(p: Pose, world: number) {
 
 describe.each([0, 1])("stair contacts in painting %i", world => {
   it.each(ids)("plants the shoes and bends both legs forward for walker %i", id => {
+    const bottom = id === 0 || id === 4 ? 9 : 13; // left turn above the rail
     const touched = new Set<number>();
     const planted = new Map<number, Point>();
     const landings: number[] = [];
@@ -51,7 +54,7 @@ describe.each([0, 1])("stair contacts in painting %i", world => {
           (p.s - hip.s) * .17 * (pose.up ? -1 : 1) * Math.cos(foot.turn);
         backward = Math.max(backward, forward(ankle) * (hip.z - knee.z) - forward(knee) * (hip.z - ankle.z));
         // At the ends they turn across the landing and the bend is visible in profile.
-        if (hip.s > 0 && hip.s < (pose.far ? 15 : 13)) {
+        if (hip.s > 0 && hip.s < (pose.far ? 15 : bottom)) {
           const t = (knee.y - hip.y) / (ankle.y - hip.y);
           sideways = Math.max(sideways, Math.abs(knee.x - hip.x - (ankle.x - hip.x) * t) / pose.height);
           steps++;
@@ -72,13 +75,13 @@ describe.each([0, 1])("stair contacts in painting %i", world => {
       }
       support = Math.min(support, planted.size);
     }
-    expect(touched.size).toBe(id === 2 || id === 3 || id === 6 ? far[world].length : 14);
+    expect(touched.size).toBe(id === 2 || id === 3 || id === 6 ? far[world].length : bottom + 1);
     expect(slip).toBe(0);
     expect(miss).toBeLessThan(.75);
     expect(support).toBeGreaterThanOrEqual(1);
     expect(boneError).toBeLessThan(1e-8);
     expect(backward).toBeLessThan(1e-8);
-    expect(steps).toBeGreaterThan(2400);
+    expect(steps).toBeGreaterThan(bottom === 9 ? 2100 : 2400);
     expect(minHip).toBeGreaterThanOrEqual(.46);
     expect(maxHip).toBeLessThanOrEqual(.54);
     expect(sideways).toBeLessThan(.06);
@@ -86,6 +89,70 @@ describe.each([0, 1])("stair contacts in painting %i", world => {
     expect(intervals.length).toBeGreaterThan(12);
     const cadence = intervals.length / intervals.reduce((sum, dt) => sum + dt, 0);
     expect(cadence).toBeCloseTo(paces[id], 2);
+  });
+
+  it.each([0, 1, 4, 5])("balances walker %i over the landing feet", id => {
+    let passes = 0, strikes = 0, drift = 0, bend = 0;
+    for (let i = 0; i < STAIR_LOOP * 240; i++) {
+      const p = stairPose(id, i / 240, world);
+      if (!p) continue;
+      const [a, b] = p.feet;
+      if (a.floor !== b.floor) continue;
+      if (a.planted && b.planted) {
+        drift = Math.max(drift, Math.abs(p.hip.x - (a.x + b.x) / 2) / p.height);
+        if (Math.min(a.pitch, b.pitch) < -.1) strikes++;
+      } else if (Math.abs(a.x - b.x) < p.height * .06) {
+        const { hip, knee, ankle } = a.planted ? a : b;
+        drift = Math.max(drift, Math.abs(p.hip.x - ankle.x) / p.height);
+        bend = Math.max(bend, Math.abs(knee.x - (hip.x + ankle.x) / 2) / p.height);
+        passes++;
+      }
+    }
+    expect(passes).toBeGreaterThan(30);
+    expect(strikes).toBeGreaterThan(20);
+    expect(drift).toBeLessThanOrEqual(.05);
+    expect(bend).toBeLessThan(.04);
+  });
+
+  it.each(ids)("keeps walker %i moving between footfalls", id => {
+    let still = 0, longest = 0;
+    let last = stairPose(id, -1 / 120, world);
+    for (let i = 0; i < STAIR_LOOP * 120; i++) {
+      const p = stairPose(id, i / 120, world);
+      const slow = p && last && Math.abs(p.head.y - last.head.y) * 120 < .06 * p.height;
+      const level = p && p.feet.every(f => f.planted && f.y === p.feet[0].y);
+      still = p && !p.door && p.crest === null && !level && slow ? still + 1 : 0;
+      longest = Math.max(longest, still);
+      last = p;
+    }
+    expect(longest / 120).toBeLessThanOrEqual(.1);
+  });
+
+  it("switches the pillar and crest clips only clear of the whole walker", () => {
+    for (const id of ids) {
+      let changes = 0, last = stairPose(id, -1 / 120, world);
+      for (let i = 0; i < STAIR_LOOP * 120; i++) {
+        const p = stairPose(id, i / 120, world);
+        if (p && last && p.door !== last.door) {
+          for (const q of [last, p]) {
+            expect(joints(q).every(j => j.x - q.height * .085 > 585)).toBe(true);
+            expect(q.feet.every(f => f.x - f.scale * (13 + 5 * f.lift) > 585)).toBe(true);
+            expect(q.feet.every(f => f.floor + f.scale * 5 < 415)).toBe(true);
+          }
+          changes++;
+        }
+        if (p && last && (p.crest === null) !== (last.crest === null)) {
+          const hedge = (p.crest ?? last.crest)! - 2;
+          for (const q of [last, p]) {
+            expect(joints(q).every(j => j.y + .05 * q.height < hedge)).toBe(true);
+            expect(q.feet.every(f => f.floor + f.scale * (2.5 + 2 * f.lift) < hedge)).toBe(true);
+          }
+          changes++;
+        }
+        last = p;
+      }
+      expect(changes).toBe(1);
+    }
   });
 
   it.each([false, true])("keeps a whole walker in view and separates every pair (far %s)", far => {
@@ -178,6 +245,32 @@ describe.each([0, 1])("stair contacts in painting %i", world => {
   });
 });
 
+it.each([1, 5])("keeps climber %i beside the painted man in the opening", id => {
+  let samples = 0, right = 0;
+  for (let i = 0; i < STAIR_LOOP * 240; i++) {
+    const p = stairPose(id, i / 240, 0);
+    if (!p || p.head.y < 360 || p.head.y > 400) continue;
+    right = Math.max(right, p.head.x);
+    samples++;
+  }
+  expect(samples).toBeGreaterThan(240);
+  expect(right).toBeLessThanOrEqual(628 - 8);
+});
+
+it.each([[0, 1], [4, 5]])("offsets walkers %i and %i by half a step as they pass", (down, up) => {
+  let gap = Infinity, offset = 0;
+  for (let i = 0; i < STAIR_LOOP * 120; i++) {
+    const a = stairPose(down, i / 120), b = stairPose(up, i / 120);
+    if (!a || !b || a.door || b.door) continue;
+    const d = Math.abs(a.ground - b.ground);
+    if (d >= gap) continue;
+    gap = d;
+    offset = Math.abs(a.beat - b.beat) % 1;
+  }
+  expect(gap).toBeLessThan(.5);
+  expect(offset).toBeCloseTo(.5, 1);
+});
+
 it.each(ids)("clears the next edge and transfers weight for walker %i", id => {
   for (const world of [0, 1]) {
     const time = Array.from({ length: STAIR_LOOP }, (_, t) => t).find(t => {
@@ -232,7 +325,7 @@ it("draws the open far flight without the opening’s garden wall", () => {
   const context = new Proxy({
     createLinearGradient: gradient, createRadialGradient: gradient,
     clearRect(x: number) {
-      farPatch = x > 760;
+      farPatch = x > 780;
       if (farPatch) patches++;
     },
     clip() { if (farPatch) clips++; },

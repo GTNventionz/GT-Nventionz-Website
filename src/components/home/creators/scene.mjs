@@ -392,7 +392,8 @@ const nearEdges=[399,405.5,412.5,421,429.5,439,448.5,458.5,469,479.5,490.5,501.5
 const highEdges=[313,316,319,322,324.5,327.5,331,334,337.5,341,345,350,356.5,363.8,370.8,378.5,385.5]
 const worldEdges=[311,315.5,319.3,322.3,325.5,328.8,332,335.8,339.8,344,349.5,356.5,363.8,370.8,378.5,385.5]
 const lerp=(a,b,u)=>a+(b-a)*u
-const stairHeight=(far,y)=>far?16+(y-313)*.268:42+(y-399)*.201
+const farScale=s=>1+.25*clamp(s/3)
+const stairHeight=(far,y,s)=>far?(16+(y-313)*.268)*farScale(s):42+(y-399)*.201
 
 // The far flight curves to the right as it comes out from under the tree.
 const farMiddle=[821,822,823.5,825.5,828,831,834.5,838.5,842.5,846.5,850,853,856,859,862,864]
@@ -407,48 +408,54 @@ function through(values,s){
 
 // X is measured in body heights, s in treads. Only the landings run across the picture.
 function flight(far,up,first,last,origin,drift,entry,exit=0){
-  const path=[]
-  for(let j=first;j<=last;j++){
-    const s=far?j:Math.max(0,Math.min(13,j))
-    const across=entry*Math.min(0,j)+exit*Math.max(0,j-13)
-    const X=origin+drift*s+across
-    const dx=drift+(j<0?entry:j>13?exit:0)
+  // Keep the previous footprint even on the first frame of the approach.
+  const path=[], bottom=up?13:9
+  for(let j=first-(up?0:1);j<=last+(up?1:0);j++){
+    const s=far?j:Math.max(0,Math.min(bottom,j))
+    const across=entry*Math.min(0,j)+exit*Math.max(0,j-bottom)
+    // Give the turn its own space between the pillar and the first riser.
+    const landing=far?0:up?-.28*ramp(s,7,1):(.24-origin)*ramp(s,2.4,0)
+    let X=origin+drift*s+across+landing
+    const dx=drift+(j<0?entry:j>bottom?exit:0)
     const ds=far||j===s?depth:0
-    path.push({s,X,turn:Math.atan2(up?-dx:dx,ds)})
+    // Plant the outside foot first so the legs don't cross in the turn.
+    if(!far&&!up&&j<=0)X=j<0?.50+across:.185
+    const turn=!far&&!up&&j===-1?.52:Math.atan2(up?-dx:dx,ds)
+    path.push({s,X,turn})
   }
   if(up)path.reverse()
-  return {far,up,path,axis:far?origin:0}
+  return {far,up,path,bottom,axis:far?origin:0}
 }
-const descent=flight(false,false,-3,16,-.04,-.035,.29,-.31)
-const climb=flight(false,true,-6,20,.73,-.023,.29,.34)
-const left=flight(false,false,-3,16,-.19,-.031,.29,-.31)
-const inside=flight(false,true,-6,20,.56,-.021,.29,.35)
-const plaza=flight(true,false,-5,19,1.06,-.027,-.105)
-const highRight=flight(true,true,-5,19,.23,-.022,.15)
-const highLeft=flight(true,true,-5,19,.17,-.017,.14)
+const descent=flight(false,false,-4,14,-.17,-.021,.29,-.285)
+const climb=flight(false,true,-5,20,.73,-.023,.29,.315)
+const left=flight(false,false,-4,14,-.25,-.016,.29,-.285)
+const inside=flight(false,true,-4,21,.65,-.022,.29,.315)
+const plaza=flight(true,false,-5,20,1.06,-.027,-.105)
+const highRight=flight(true,true,-5,20,.26,-.022,.15)
+const highLeft=flight(true,true,-5,20,.10,-.017,.14)
 
 // Stagger the crossings so a whole figure stays above the foreground group.
 const walkers=[
-  {route:descent,pace:1.93,start:0,lean:-1.6,swing:23,stride:.051},
-  {route:climb,pace:1.61,start:10.8,lean:10.4,swing:14,stride:.056},
+  {route:descent,pace:2,start:0,lean:-1.6,swing:23,stride:.051},
+  {route:climb,pace:1.61,start:12.6,lean:10.4,swing:14,stride:.056},
   {route:plaza,pace:1.47,start:0,lean:-.7,swing:20,stride:.047},
-  {route:highRight,pace:1.29,start:9,lean:9.2,swing:16,stride:.053},
-  {route:left,pace:1.56,start:7.2,lean:-1,swing:20,stride:.048},
-  {route:inside,pace:1.74,start:.2,lean:9.6,swing:16,stride:.052},
-  {route:highLeft,pace:1.24,start:.65,lean:10.1,swing:15,stride:.051}
+  {route:highRight,pace:1.29,start:8.12,lean:9.2,swing:16,stride:.053},
+  {route:left,pace:1.94,start:10.8,lean:-1,swing:20,stride:.048},
+  {route:inside,pace:1.64,start:3.1,lean:9.6,swing:16,stride:.052},
+  {route:highLeft,pace:1.28,start:.42,lean:10.1,swing:15,stride:.051}
 ]
 
 export const STAIR_LOOP=20
 
 export function stairPose(id,seconds,world=0){
   const {route,pace,start,lean,swing,stride}=walkers[id]
-  const {path,up,far,axis}=route, direction=up?-1:1
+  const {path,up,far,axis,bottom}=route, direction=up?-1:1
   const phase=((seconds%STAIR_LOOP-start+2*STAIR_LOOP)%STAIR_LOOP)*pace
-  if(phase>=path.length-1)return null
+  if(phase>=path.length-2)return null
   // Measure both gaits from mid-swing, with contact at .42 of each step.
   const beat=phase+.42
   const i=Math.floor(phase), u=phase-i, pi=Math.PI
-  const step=k=>path[Math.max(0,Math.min(path.length-1,k))]
+  const step=k=>path[Math.max(0,Math.min(path.length-1,k+1))]
   const a=step(i-1), b=step(i), next=step(i+1)
   const heading=k=>{
     const j=Math.floor(k)
@@ -457,21 +464,24 @@ export function stairPose(id,seconds,world=0){
   const edge=s=>{
     if(!far)return through(nearEdges,Math.max(0,Math.min(13,s)))
     if(s<0)return lerp(313,311,world)-4.25*s
-    if(s>15)return lerp(highEdges[15],worldEdges[15],world)+(s-15)*11.5
+    if(s>15)return lerp(highEdges[15],worldEdges[15],world)+(s-15)*12
     return lerp(through(highEdges,s),through(worldEdges,s),world)
   }
   const level=s=>-rise*(far?Math.abs(s):Math.max(0,Math.min(13,s)))
   // The outside lane bends back behind the balcony at the foot of the flight.
   function middle(s){
     if(!far)return 593
-    const lane=up?7*ramp(s,15,19):10*(1-ramp(s,8,15))+7*(1-ramp(s,0,6))
-    return through(farMiddle,Math.max(0,Math.min(15,s)))+axis*stairHeight(far,edge(s))+lane
+    const lane=up?21*ramp(s,15,20):10*(1-ramp(s,5,12))+3*ramp(s,7,9)+7*(1-ramp(s,0,6))
+    return through(farMiddle,Math.max(0,Math.min(15,s)))+axis*stairHeight(far,edge(s),up?s:0)+lane
   }
   // z is absolute elevation. Solve y = edge(s) - h * stairHeight(y) once.
   function project(X,s,z,center=middle(s)){
     const floor=edge(s), h=z-level(s)
-    const y=floor-h*stairHeight(far,floor)/(1+h*(far?.268:.201))
-    return {x:center+(X-axis)*stairHeight(far,y),y,X,s,z}
+    const slope=far?.268*farScale(s):.201
+    const y=floor-h*stairHeight(far,floor,s)/(1+h*slope)
+    // On the landings a vertical leg projects straight above its shoe.
+    const flat=far?0:ramp(s,1,0)+ramp(s,bottom-1,bottom)
+    return {x:center+(X-axis)*stairHeight(far,lerp(y,floor,flat),s),y,X,s,z}
   }
   function move(p,angle,forward,across,vertical){
     const sin=Math.sin(angle), cos=Math.cos(angle)
@@ -501,24 +511,33 @@ export function stairPose(id,seconds,world=0){
     const clearance=climbing?.043*Math.sin(pi*clamp((v-.5)*2))**2:0
     const floor=edge(s), z=level(s)+.043*lift+clearance
     const foot=project(X,s,z)
-    // Raise the back heel while the toe still bears weight.
-    const pitch=stance?pushOff:climbing?.36*(1-ramp(v,.58,.87)):.27*ramp(v,0,.075)*(1-ramp(v,.08,.42))
-    const ankle=project(X,s,z+.04+.045*Math.sin(pitch))
-    shoes.push({...foot,side,turn,pitch,scale:stairHeight(far,foot.y)/100,ankle,planted:stance||u<=delay,lift,floor})
+    // On the flat the heel lands first and the sole rolls down over it.
+    const heel=!far&&(stance?a.s===b.s:b.s===next.s)
+    const strike=heel?.15*(stance?1-ramp(u,0,.13):ramp(v,.72,1)):0
+    const pitch=(stance?pushOff:climbing?.36*(1-ramp(v,.58,.87)):.27*ramp(v,0,.075)*(1-ramp(v,.08,.42)))-strike
+    const ankle=project(X,s,z+.04+.045*Math.sin(Math.max(0,pitch)))
+    shoes.push({...foot,side,turn,pitch,scale:stairHeight(far,foot.y,s)/100,ankle,planted:stance||u<=delay,lift,floor})
   }
 
-  // Keep the pelvis over the lower shoe until the other foot has taken weight.
-  const travel=u-.035*Math.sin(tau*u)
+  // The pelvis passes over the standing ankle between heel strikes.
+  const travel=u-.035*Math.sin(tau*u)-.015*shift*shift
   const X=lerp(a.X+b.X,b.X+next.X,travel)*.5-shift*.011*Math.cos(hips)
   const low=(a,b)=>Math.abs(a.s)>Math.abs(b.s)?a.s:b.s
   const from=low(a,b), to=low(b,next)
-  const transfer=rising=>rising?ramp(u,.05,climbing?.59:.63):ramp(u,.42,1)
-  const lower=far&&b.s===0?from*(1-transfer(true))+to*transfer(false):
-    lerp(from,to,transfer(Math.abs(from)>Math.abs(to)))
-  const s=lower-.07*Math.max(-1,Math.min(1,lower,far?1:13-lower))
+  const steep=far&&(from<0||to<0||Math.max(from,to)>15)
+  // Rise early on the new foot. Going down, bend before taking the drop.
+  const rising=Math.abs(from)>Math.abs(to)
+  let transfer=rising?lerp(u,ramp(u,.012,.48),.61):lerp(u,ramp(u,.57,1),.66)
+  if(steep)transfer=rising?lerp(u,ramp(u,.04,.52),.71):lerp(u,ramp(u,.54,1),.75)
+  if(b.s===0&&far)transfer=ramp(u,.055,1)
+  if(b.s===0&&!far&&up)transfer=ramp(u,.02,.575)
+  const lower=lerp(from,to,transfer)
+  const s=lower-.07*Math.max(-1,Math.min(1,lower,far?1:bottom-lower))
   const ground=edge(s)
   const hike=climbing?.012*shift:0
-  let z=level(s)+.494+(climbing?.006:.017)*Math.sin(pi*u)**2
+  const flat=far?0:lerp(+(a.s===b.s),+(b.s===next.s),ramp(u,0,1))
+  const bob=from===to?.031:!far?.003:b.s===0?.016:0
+  let z=level(s)+(far?.498:lerp(.494,.498,flat))+bob*shift*shift+flat*.006*cycle**6
   const thigh=.245, shin=.246
   for(const f of shoes){
     const dx=f.ankle.X-X-f.side*.052*Math.cos(hips), ds=(f.ankle.s-s)*depth
@@ -527,7 +546,7 @@ export function stairPose(id,seconds,world=0){
   // Centre the torso between contacts as the distant flight curves.
   const center=middle(lerp(a.s+b.s,b.s+next.s,travel)*.5)
   const hip={...project(X,s,z,center),turn:hips}
-  const height=stairHeight(far,hip.y)
+  const height=stairHeight(far,hip.y,s)
   const feet=shoes.map(f=>{
     const root=project(X+f.side*.052*Math.cos(hips),s,z+f.side*hike,center)
     const dx=f.ankle.X-root.X, ds=(f.ankle.s-s)*depth, dz=f.ankle.z-root.z
@@ -547,7 +566,10 @@ export function stairPose(id,seconds,world=0){
   const tilt=(lean+(up?1.1:.7)*Math.sin(tau*u))*pi/180*(up?effort:1)
   const roll=up?-.020*shift*effort+.012*Math.sin(bearing)*(1-effort):.008*shift*Math.cos(bearing)
   const reach=.326*Math.sin(tilt)
-  const shoulder={...move(hip,up?0:chest,reach,roll,.326*Math.cos(tilt)-.015*effort),turn:chest,lean:tilt}
+  // On the short distant steps the shoulders follow the rise more evenly than the hips.
+  const dip=far&&b.s!==0?.055*(rising?transfer-u:u-transfer):
+    from===to&&up&&next.s<b.s?-.007*shift*shift:0
+  const shoulder={...move(hip,up?0:chest,reach,roll,.326*Math.cos(tilt)-.015*effort-dip),turn:chest,lean:tilt}
   const arms=[]
   for(const side of [-1,1]){
     const push=side*Math.cos(pi*(phase-.08))
@@ -559,7 +581,8 @@ export function stairPose(id,seconds,world=0){
     arms.push({side,shoulder:joint,elbow,wrist})
   }
   const head={...move(shoulder,up?0:facing,up?.028*effort:.014,.4*roll,.135-.014*effort),turn:facing,pitch:up?.1:.26}
-  const crest=far&&s<0?edge(0):null
+  // Let the shadow clear the hedge before releasing its clip.
+  const crest=far&&s<0?edge(0)+4*ramp(s,-.6,0):null
   const door=!far&&a.s===0&&b.s===0
   return {id,beat,up,far,pace,ground,height,hip,feet,chest:shoulder,arms,head,crest,door}
 }
@@ -588,11 +611,21 @@ export function createStairs({art,backdrop},detail=1){
     c.restore()
   })
 
-  // Match the inside edge of the arch, the planter and the two balcony rails.
-  const door=new Path2D('M585 415 V365 Q586 349 605 349 H665 V415Z')
-  const steps=new Path2D(`M510 320 H740 V456 Q736 461 737 474 V500
-    Q736 505 745 513 Q681 522 652 532 L550 542 V491
-    Q538 487 522 486 L524 458 L514 458 Q516 440 530 437 L516 437 L526 424 L510 429Z`)
+  // The left turn is above the handrail, behind the leaves and pot.
+  let door,steps,painting
+  function edges(world){
+    if(painting===world)return
+    painting=world
+    const at=(a,b)=>lerp(a,b,world), pillar=at(584.5,582.5)
+    door=new Path2D(`M${pillar} 415 V380 Q${pillar} 355 ${pillar-14} 340 H665 V415Z`)
+    // The glass across the opening gives way to the upright balcony edge.
+    steps=new Path2D(`M510 320 H739 V455 Q737 460 738 483 V501
+      Q749 507 749 ${at(514,544)} Q681 ${at(524,544)} 652 ${at(534,544)} L550 545
+      L${at(523,514)} 483 Q${at(525,521)} 466 ${at(524,520)} ${at(458,456)}
+      L515 ${at(458,456)} Q519 446 528 449 Q522 441 516 447 Q523 435 533 445
+      Q527 431 516 438 Q523 424 542 434 Q541 429 544 427
+      Q535 412 515 421 L510 412Z`)
+  }
   // In the world the balcony group is drawn over the stairs by the engine.
   const skyline=detail>1?null:new Path2D(
     'M790 270 H934 V388 L916 379 Q898 371 901 347 Q898 319 870 337 L869 350 L866 360 Q857 346 841 351 Q833 342 790 339Z')
@@ -626,32 +659,28 @@ export function createStairs({art,backdrop},detail=1){
         p.lineTo(790,top);p.clip()
       }
       paint(p,pose)
-      p.globalCompositeOperation='source-atop'
-      p.fillStyle=pose.far?'#ffba803a':'#ff9f3c12'
-      p.fillRect(x,y,w,h)
-      // Only the part of the filament nearer than both shoes is in front.
-      const edge=Math.max(pose.feet[0].y,pose.feet[1].y)
-      if(!pose.far&&x+w>560&&edge<540){
-        p.beginPath();p.rect(x,edge,w,h);p.clip()
-        p.drawImage(ribbon,560,380)
+      if(!pose.far){
+        p.globalCompositeOperation='source-atop'
+        p.fillStyle='#ff9f3c12'
+        p.fillRect(x,y,w,h)
+        // The path lights the shins from below without covering the shoes.
+        const edge=Math.max(pose.feet[0].y,pose.feet[1].y)
+        if(pose.up&&edge>505){
+          const amber=p.createLinearGradient(0,edge,0,edge-pose.height*.27)
+          amber.addColorStop(0,'#ffb13799');amber.addColorStop(1,'#ff8e1500')
+          p.globalAlpha=ramp(edge,505,525)*pulse(pose.hip.x,670,45)
+          p.fillStyle=amber;p.fillRect(x,y,w,h)
+        }
       }
       p.restore()
       c.drawImage(canvas,x,y,w,h)
     }
   }
   const people=[3,6,2,1,5,0,4].map(id=>walkers[id].route.far?
-    plane(id,44,58,detail):plane(id,64,92,1.5*detail))
-  const path=new Path2D('M526 553 C621 536 728 526 724 489 C721 459 629 461 634 430 C638 394 799 387 801 358')
-  const ribbon=document.createElement('canvas')
-  ribbon.width=182;ribbon.height=160
-  const r=ribbon.getContext('2d')
-  r.translate(-560,-380)
-  for(const [w,a] of [[32,.08],[20,.17],[13,.32],[9,.65],[6,1]]){
-    r.globalAlpha=a;r.lineWidth=w;r.stroke(path)
-  }
-  r.globalCompositeOperation='source-in';r.globalAlpha=1;r.drawImage(art,0,0)
+    plane(id,48,76,detail):plane(id,64,92,1.5*detail))
 
   // Local shapes use a standing height of 100.
+  const r=document.createElement('canvas').getContext('2d')
   const thigh=new Path2D('M-5 -1 Q0 -5 5 -1 Q6 6 3.8 15 L3.7 24 Q0 28 -3.8 24 Q-6 10 -5 -1Z')
   const calf=new Path2D('M-3.8 0 Q0 -4 3.8 0 Q4.5 6 3.2 13 L3 25 Q0 26 -3.2 25 L-3 20 Q-5 7 -3.8 0Z')
   const sleeve=new Path2D('M-3.6 0 Q-3.3 -4 1 -3 Q4 -2 3.6 4 L3 15 Q0 18 -3 15 Q-4.5 6 -3.6 0Z')
@@ -676,6 +705,11 @@ export function createStairs({art,backdrop},detail=1){
     sleeve:wool(sun,cloth,dark,3.8)
   }))
   const satchel=wool('#e7aa65','#684333','#40261c',7)
+  const brown='#543318'
+  const crowd={
+    dark:'#71421d',pants:brown,skin:'#a86935',hair:brown,hairTone:brown,cheek:'#af713e',
+    coat:wool('#d49a58','#906030','#68401e'),sleeve:wool('#c58846','#875529','#66391b',3.8)
+  }
   function oval(c,x,y,rx,ry,tone){
     c.fillStyle=tone;c.beginPath();c.ellipse(x,y,rx,ry,0,0,tau);c.fill()
   }
@@ -688,7 +722,7 @@ export function createStairs({art,backdrop},detail=1){
   }
 
   function paint(c,{id,up,far,height,hip,feet,chest,arms,head}){
-    const {dark,pants,skin,hair,coat,cheek,hairTone,sleeve:weave}=dyes[id%dyes.length]
+    const {dark,pants,skin,hair,coat,cheek,hairTone,sleeve:weave}=far?crowd:dyes[id%dyes.length]
     const s=height/100, yaw=Math.sin(chest.turn), front=Math.abs(Math.cos(chest.turn))
     const near=(up?yaw:-yaw)>0?1:0
     for(const f of feet){
@@ -696,18 +730,19 @@ export function createStairs({art,backdrop},detail=1){
       c.globalAlpha=1-.92*f.lift;oval(c,0,0,1,1,shade);c.restore()
     }
     function leg(f,behind){
-      const tone=behind?'#34231f':pants
+      const shade=far?brown:'#34231f', tone=behind?shade:pants
       limb(c,f.hip,f.knee,s,25,thigh,tone)
-      oval(c,f.knee.x,f.knee.y,3.8*s,3.8*s,'#34231f')
+      oval(c,f.knee.x,f.knee.y,3.8*s,3.8*s,shade)
       limb(c,f.knee,f.ankle,s,25,calf,tone)
       const dx=Math.sin(f.turn)
       c.save();c.translate(f.x,f.y)
       c.scale((dx<0?-1:1)*f.scale,f.scale)
+      if(f.pitch<0)c.translate(0,5*Math.sin(f.pitch)*Math.abs(dx))
       c.rotate(f.pitch*Math.abs(dx));c.scale(.55+.45*Math.abs(dx),1)
       // Seen from behind, the raised heel exposes the sole above the planted toe.
-      const sole=up?8*f.pitch*(1-Math.abs(dx)):0
+      const sole=up?8*Math.max(0,f.pitch)*(1-Math.abs(dx)):0
       c.translate(0,-sole)
-      c.fillStyle='#241815';c.fill(shoe)
+      c.fillStyle=far?brown:'#241815';c.fill(shoe)
       if(sole>0)oval(c,0,0,5,sole,'#75472d')
       c.restore()
     }
@@ -728,7 +763,7 @@ export function createStairs({art,backdrop},detail=1){
     c.fillStyle=coat;c.fill(jacket)
     if(up){
       c.translate(-yaw*9,0);c.scale(.57+.3*front,1)
-      c.fillStyle=satchel;c.fill(bag)
+      c.fillStyle=far?dark:satchel;c.fill(bag)
       c.fillStyle='#21191675';c.fillRect(-6,18,12,6)
       c.fillStyle='#db9d5f';c.fillRect(-5,17,10,1)
     }else{
@@ -744,20 +779,24 @@ export function createStairs({art,backdrop},detail=1){
     oval(c,-look*2,6.6,3.1,4.6,skin)
     c.fillStyle=cheek;c.fill(face)
     if(!up||profile>.65){
-      oval(c,4.9*look,1.7,1.25,1.3,skin)
+      c.globalAlpha=1-.42*profile
+      oval(c,4.6*look,1.7,1.25,1.3,skin)
       for(const side of [-1,1])if(look*side>-.5)
         oval(c,3.7*look+side*2.15*(1-profile),.35,1,.62,hair)
       if(!far)oval(c,3*look,4.2,1.45,.55,dark)
+      c.globalAlpha=1
     }
     c.translate(-look*1.35,0)
     if(id===0||id===3)oval(c,-3.3*look,-6.8,4,3.8,hairTone)
     c.fillStyle=hairTone;c.fill(curls)
-    if(up)oval(c,-look*1.6,-1.2,5.75-2.2*profile**3,6.55,hairTone)
-    else for(const side of [-1,1])oval(c,side*4.6,-2.1,1.3*(1-side*look),4.4,hairTone)
-    if(!far&&profile>.55)oval(c,-1.8*look,1.1,1.1,1.6,skin)
+    const sideView=ramp(profile,.52,1)
+    if(up)oval(c,-look*1.6,-1.2-2*sideView,5.75-2.2*profile**3,6.55-3.8*sideView,hairTone)
+    else for(const side of [-1,1])oval(c,side*4.6,-2.1-sideView,1.3*(1-side*look),4.4-1.6*sideView,hairTone)
+    if(!far&&sideView)oval(c,-1.8*look,.8,1.2*sideView,1.6*sideView,cheek)
     c.restore()
   }
   return function streets(c,t,world=detail>1?1:0){
+    edges(world)
     for(const person of people)person(c,t,world)
   }
 }

@@ -77,7 +77,8 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
   const phoneFirst = () => width / height < .92;
   const res = () => [canvas.width, canvas.height];
   const pictures = createPictures(g, arrived), figures = createFigures(g), pace = createPace();
-  const lights = createLights(g, () => ({ res: res(), dpr }));
+  let pathScreen: number[] | null = null;
+  const lights = createLights(g, () => pathScreen ? { res: pathScreen, dpr: 1 } : { res: res(), dpr });
   const outlines = measureOutlines(g, ART);
   const picture = (name: string) => pictures.get(name)?.texture;
   const pointer: Pointer & { lookX: number; lookY: number; toX: number; toY: number; toNear: number } =
@@ -125,7 +126,7 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
 
   // ---- the people on the plaza's stairs: the bulb painting's own walkers -----
   const stairs = document.createElement("canvas"), walkers = g.texture(), FINE = 2.4;
-  const [sx, sy, sw, sh] = [480, 270, 455, 274], STAIRS = [...fromArt(sx, sy), sw / 1.1005, sh / 1.1005];
+  const [sx, sy, sw, sh] = [480, 270, 455, 274];
   let climb: ((walk: Walk) => void) | null = null, plain: WebGLTexture | null = null; // the bulb painting as it came
   let painted: Walk | undefined;
   async function loadStairs() {
@@ -147,6 +148,44 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
     };
   }
 
+  // Lay the walkers over the moving light before the scene adds the balcony.
+  // Framebuffer textures start at the bottom, so the live box runs upwards.
+  const pathBox = [-230, 120, 520, -465], pathSize = [pathBox[2] * FINE, -pathBox[3] * FINE];
+  const pathFrame = gl.createFramebuffer(), litStairs = g.texture();
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, pathSize[0], pathSize[1], 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, pathFrame);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, litStairs, 0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  function drawStairs() {
+    if (now.still || !climb) return;
+    if (painted !== now.walkers) {
+      climb(now.walkers);
+      g!.fill(walkers, stairs);
+      painted = now.walkers;
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, pathFrame);
+    gl.viewport(0, 0, pathSize[0], pathSize[1]);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    // Additive light contributes colour alone. Only people obscure the painting.
+    gl.colorMask(true, true, true, false);
+    pathScreen = pathSize;
+    const top = pathBox[1] + pathBox[3], lead = now.p < COLUMN[0] ? leading(0, now.p) : 0;
+    lights.path(SCENES[0].path, now.time, lead, FINE, point => {
+      point[0] = (point[0] - pathBox[0]) * FINE;
+      point[1] = (point[1] - top) * FINE;
+    });
+    pathScreen = null;
+    gl.colorMask(true, true, true, true);
+    blend.over();
+    figures.show(figures.flat, false, {
+      ...onGlass(walkers), res: pathSize, c: [-pathBox[0] * FINE, -top * FINE], s: FINE,
+      at: fromArt(sx + sw / 2, sy + sh / 2), box: [sw / 1.1005, sh / 1.1005],
+    });
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+  }
+
   // ---- the people on the plaza's balconies -----------------------------------
   const [crewX, crewY, crewW, crewH] = CREW.box, crewSize = [Math.ceil(crewW * FINE_CREW), Math.ceil(crewH * FINE_CREW)];
   const crewFrame = gl.createFramebuffer(), crewTexture = g.texture();
@@ -157,6 +196,7 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
   let crewPart: Point | null = null; // how much of that picture is in use, or nothing yet
   // Draw them at the size the plaza is on the screen (px per unit), so they are never jagged.
   function drawCrew(scale: number) {
+    drawStairs();
     const rail = pictures.get(CREW.rail);
     if (!rail) return;
     const s = clamp(scale * dpr, .4, FINE_CREW), size = [Math.ceil(crewW * s), Math.ceil(crewH * s)];
@@ -247,11 +287,6 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
     const cam = camera(drift, 56), dolly = clamp(move.walk * .62, -.08, .1);
     const depth = picture(`${scene.name}-mask`);
     const living = i === 0 && !now.still && climb;
-    if (living && painted !== now.walkers) {
-      living(now.walkers);
-      g!.fill(walkers, stairs);
-      painted = now.walkers;
-    }
     blend.off();
     sheet("scene", {
       res: res(), c: [(view.c[0] + shift[0]) * dpr, (view.c[1] + shift[1]) * dpr], s, dolly, cam, f,
@@ -261,9 +296,9 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
       lamp: i === 0 ? [now.lamp < 0 ? -250 : 290, now.lamp < 0 ? -80 : -120, Math.abs(now.lamp) * .75] : [0, 0, 0],
       crew: crewTexture, crewBox: CREW.box, crewPart: crewPart ?? [1, 1], hasCrew: { int: i === 0 && crewPart ? 1 : 0 },
       wide: around ?? plate.texture, hasWide: { int: around ? 1 : 0 },
-      live: walkers, liveBox: STAIRS, hasLive: { int: living ? 1 : 0 },
+      live: litStairs, liveBox: pathBox, hasLive: { int: living ? 1 : 0 },
     });
-    if (now.still) return;
+    if (now.still || living) return;
     lights.path(scene.path, t, move.lead ?? 0, view.s, point => {
       const [x, y] = point, d = depth ? point[2] : 0;
       point[0] = view.c[0] + shift[0] + (x + cam[0] * (d - .35) + (x - f[0]) * dolly * d) * view.s;
