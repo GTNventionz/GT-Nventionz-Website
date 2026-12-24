@@ -1,4 +1,8 @@
-import { createStairs, STAIR_LOOP, stairPose } from "./scene.mjs";
+import { createRequire } from "node:module";
+import {
+  bendWalker, createStairs, matchCoats, stairKeys, STAIR_LOOP, stairPose, traceWalkers, walkerLegs,
+} from "./scene.mjs";
+import { changes, cloth, frames, size } from "./walkers.mjs";
 import { startStudio, type Walk } from "./studio";
 
 type Pose = NonNullable<ReturnType<typeof stairPose>>;
@@ -392,6 +396,315 @@ it.each(ids)("clears the next edge and transfers weight for walker %i", id => {
   }
 });
 
+type KeyPair = { a: number; b: number; mix: number };
+const keysAt = (id: number, t: number): KeyPair => stairKeys(id, t, {});
+
+it("keeps the same paintings on seeks, with room for each blend across the loop", () => {
+  for (const id of ids) {
+    const table = changes[id];
+    expect(table[0][0]).toBe(0);
+    for (let i = 1; i < table.length; i++) {
+      const [time, key, fade] = table[i], [before, previous, tail] = table[i - 1];
+      expect(key).not.toBe(previous);
+      expect(time - before).toBeGreaterThanOrEqual(24);
+      expect(time - before).toBeGreaterThanOrEqual(tail + fade);
+      expect(fade).toBeGreaterThan(0);
+    }
+    const seen = new Set<number>();
+    let error = 0;
+    for (let i = 0; i < STAIR_LOOP * 120; i++) {
+      const t = i / 120, pair = keysAt(id, t);
+      keysAt(id, 17 - t);
+      const again = keysAt(id, t - STAIR_LOOP);
+      if (pair.a !== again.a || pair.b !== again.b) throw new Error(`Seek changed walker ${id} at ${t}`);
+      error = Math.max(error, Math.abs(pair.mix - again.mix), -pair.mix, pair.mix - 1);
+      if (stairPose(id, t, 1)) seen.add(pair.b);
+    }
+    expect(error).toBe(0);
+    expect(seen).toEqual(new Set(table.map(row => row[1])));
+  }
+});
+
+let sheet: Uint8Array;
+beforeAll(async () => {
+  // Use the WebP decoder already installed with Next.
+  const fromNext = createRequire(createRequire(import.meta.url).resolve("next"));
+  sheet = await fromNext("sharp")("public/world/walkers.webp").raw().toBuffer();
+  traceWalkers(sheet);
+});
+
+const upper = (p: Pose) => [p.hip, p.chest, p.head, ...p.arms.flatMap(a => [a.shoulder, a.elbow, a.wrist])];
+
+// Check the actual indexed vertices sent to WebGL, including their locations
+// in the sheet. Use scene pixels after perspective for both halves of a fade.
+it.each([0, .5, 1])("pins painted soles and joints throughout the walk in painting %f", world => {
+  let contact = 0, bend = 0, excess = 0, samples = 0, blends = 0;
+  for (const id of ids) {
+    const sources = frames[id].map((frame, n) => {
+      const key = stairPose(id, frame.t, 1)!;
+      const { first, vertices, indices } = bendWalker(key, n);
+      const used = new Set<number>(indices);
+      const { at, o, k } = frame;
+      const pins = upper(key).map((joint, i) => {
+        const index = first + i, offset = 4 * index;
+        expect(used.has(index)).toBe(true);
+        expect(vertices[offset + 2]).toBeCloseTo(at[0] + joint.x * k + o[0], 3);
+        expect(vertices[offset + 3]).toBeCloseTo(at[1] + joint.y * k + o[1], 3);
+        return offset;
+      });
+      return { key, pins };
+    });
+    let last: Point[] | undefined, previous: Point[] | undefined;
+    for (let i = -1; i <= STAIR_LOOP * 240; i++) {
+      const t = i / 240, pose = stairPose(id, t, world);
+      if (!pose) { last = previous = undefined; continue; }
+      const { a, b, mix } = keysAt(id, t);
+      const solved = joints(pose), painted = solved.map(() => ({ x: 0, y: 0 }));
+      const next = bendWalker(pose, b), prev = a === b ? next : bendWalker(pose, a);
+      if (a !== b) {
+        blends++;
+        matchCoats(prev, next, mix, pose);
+      }
+      for (const n of a === b ? [b] : [a, b]) {
+        const { key, pins } = sources[n], { vertices, points } = n === b ? next : prev;
+        const scale = pose.height / 60, weight = n === b ? mix : 1 - mix;
+        const turn = Math.abs(pose.chest.turn - key.chest.turn);
+        bend = Math.max(bend, turn * 24 / Math.PI * scale);
+        for (let v = 0; v < points.length; v += 2) {
+          const x = vertices[2 * v] - pose.hip.x - points[v] * scale;
+          const y = vertices[2 * v + 1] - pose.hip.y - points[v + 1] * scale;
+          bend = Math.max(bend, Math.sqrt(x * x + y * y));
+        }
+        for (let j = 0; j < pins.length; j++) {
+          const x = vertices[pins[j]], y = vertices[pins[j] + 1];
+          const index = j < 3 ? j : j + 8;
+          painted[index].x += weight * x;
+          painted[index].y += weight * y;
+        }
+      }
+      const { vertices, front } = walkerLegs(pose);
+      for (let side = 0; side < 2; side++) {
+        const foot = pose.feet[side], base = side === front ? 0 : vertices.length / 2;
+        for (const [j, pin] of [1, 7, 16, 25].entries()) {
+          const index = base + pin * 6;
+          const point = painted[3 + side * 4 + j];
+          point.x = vertices[index];
+          point.y = vertices[index + 1];
+          if (j === 3 && foot.planted) {
+            contact = Math.max(contact, Math.hypot(point.x - foot.x, point.y - foot.floor));
+            samples++;
+          }
+        }
+      }
+      if (last && previous) for (let j = 0; j < solved.length; j++) {
+        excess = Math.max(excess, distance(painted[j], last[j]) - distance(solved[j], previous[j]));
+      }
+      last = painted;
+      previous = solved;
+    }
+  }
+  expect(samples).toBeGreaterThan(20000);
+  expect(blends).toBeGreaterThan(5000);
+  expect(contact).toBeLessThan(.5);
+  expect(bend).toBeLessThan(6);
+  expect(excess).toBeLessThan(.0002);
+});
+
+it("keeps the painted width perpendicular to each straight thigh and shin", () => {
+  // Measure the actual opaque runs in the source, independently of the
+  // mesh widths. Each cell represents 150 texels per body height.
+  const widths = cloth.map(rows => rows.slice(0, 4).map(([x, y]) => {
+    const opaque = (u: number) => sheet[4 * (y * size[0] + u) + 3] >= 128;
+    let left = Math.floor(x), right = left;
+    while (opaque(left - 1)) left--;
+    while (opaque(right)) right++;
+    return (right - left) * 60 / 150;
+  }));
+  let error = 0, width = 0;
+  for (const id of ids) for (const world of [0, 1]) for (let frame = 0; frame < STAIR_LOOP * 60; frame++) {
+    const p = stairPose(id, frame / 60, world);
+    if (!p) continue;
+    const { vertices, front } = walkerLegs(p);
+    for (const side of [0, 1]) {
+      const base = side === front ? 0 : vertices.length / 2;
+      const { hip, knee, ankle } = p.feet[side];
+      // Each triangle interpolates linearly. Check every cross section,
+      // including both sides of the calf against the knee-to-cuff line.
+      for (const [a, b, row, sample] of [
+        [hip, knee, 3, 0], [hip, knee, 6, 1],
+        [knee, ankle, 9, 1], [knee, ankle, 12, 2], [knee, ankle, 15, 3],
+      ] as const) {
+        const i = base + row * 6, scale = 60 / p.height;
+        const dx = (b.x - a.x) / distance(a, b), dy = (b.y - a.y) / distance(a, b);
+        const offset = (j: number) => scale * ((vertices[j] - a.x) * dy - (vertices[j + 1] - a.y) * dx);
+        const painted = (offset(i + 12) - offset(i)) * (1 - .5 / 6);
+        error = Math.max(error, Math.abs(offset(i + 6)));
+        width = Math.max(width, Math.abs(painted / widths[id][sample] - 1));
+        if (sample === 2) for (const edge of [i, i + 12]) {
+          const line = .7 * offset(edge - 18) + .3 * offset(edge + 18);
+          error = Math.max(error, Math.abs(offset(edge) - line) * (1 - .5 / 6));
+        }
+      }
+    }
+  }
+  expect(error).toBeLessThan(.4);
+  expect(width).toBeLessThan(.12);
+});
+
+// Rasterise each coat separately at 4x from the indexed UVs and the real
+// sheet's alpha. Both paintings cover a single shared pair of legs.
+const stride = 160;
+function outline(p: Pose, mesh: ReturnType<typeof bendWalker> | ReturnType<typeof walkerLegs>, key = 0) {
+  const [leftEdge, top, w] = frames[p.id][key].at;
+  const { indices, vertices: v } = mesh;
+  const step = "bottom" in mesh ? 4 : 6;
+  const mask = new Uint8Array(stride * 320);
+  const x = (i: number) => (v[i] - p.hip.x) * 240 / p.height + 79.5;
+  const y = (i: number) => (v[i + 1] - p.hip.y) * 240 / p.height + 159.5;
+  for (let j = 0; j < indices.length; j += 3) {
+    const a = step * indices[j], b = step * indices[j + 1], c = step * indices[j + 2];
+    const ax = x(a), ay = y(a), bx = x(b), by = y(b), cx = x(c), cy = y(c);
+    const det = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+    if (!det) continue;
+    const left = Math.max(0, Math.ceil(Math.min(ax, bx, cx))), right = Math.min(stride - 1, Math.max(ax, bx, cx));
+    for (let r = Math.ceil(Math.min(ay, by, cy)); r <= Math.max(ay, by, cy); r++) {
+      for (let l = left; l <= right; l++) {
+        const s = ((l - ax) * (cy - ay) - (r - ay) * (cx - ax)) / det;
+        const t = ((bx - ax) * (r - ay) - (by - ay) * (l - ax)) / det;
+        if (s < 0 || t < 0 || s + t > 1) continue;
+        if (!("bottom" in mesh)) {
+          const edge = (1 - s - t) * v[a + 4] + s * v[b + 4] + t * v[c + 4];
+          if (Math.abs(edge) <= 1 - .5 / 6) mask[r * stride + l] = 1;
+          continue;
+        }
+        let u = (1 - s - t) * v[a + 2] + s * v[b + 2] + t * v[c + 2] - .5;
+        let h = (1 - s - t) * v[a + 3] + s * v[b + 3] + t * v[c + 3] - .5;
+        if (u + .5 < leftEdge || u + .5 > leftEdge + w || h + .5 < top || h + .5 > mesh.bottom) continue;
+        u = Math.max(leftEdge + .5, Math.min(leftEdge + w - 1.5, u));
+        h = Math.max(top + .5, Math.min(mesh.bottom - 1.5, h));
+        const k = 4 * (Math.floor(h) * size[0] + Math.floor(u)) + 3;
+        const du = u % 1, dv = h % 1, next = k + 4 * size[0];
+        const alpha = (1 - dv) * (sheet[k] * (1 - du) + sheet[k + 4] * du)
+          + dv * (sheet[next] * (1 - du) + sheet[next + 4] * du);
+        if (alpha >= 128) mask[r * stride + l] = 1;
+      }
+    }
+  }
+  return mask;
+}
+
+it("matches the two bent silhouettes within 1.5 px at every handover", () => {
+  const offsets = [];
+  for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) {
+    if (x * x + y * y <= 36) offsets.push(y * stride + x);
+  }
+  const starts = [0, 12.6, 0, 8.12, 10.8, 3.1, .42];
+  for (const id of ids) for (const world of [0, 1]) for (let j = 1; j < changes[id].length; j++) {
+    const [tick, n] = changes[id][j], time = starts[id] + tick / 240;
+    const pose = stairPose(id, time, world)!;
+    const previous = changes[id][j - 1][1];
+    const a = bendWalker(pose, previous), b = bendWalker(pose, n);
+    matchCoats(a, b, .5, pose);
+    const from = outline(pose, a, previous), to = outline(pose, b, n), legs = outline(pose, walkerLegs(pose));
+    for (let k = 0; k < from.length; k++) {
+      if (legs[k] || from[k] === to[k]) continue;
+      const other = from[k] ? to : from;
+      if (!offsets.some(d => other[k + d] || legs[k + d])) throw new Error(`Walker ${id} at ${time % 20}s, pixel ${k % stride},${Math.floor(k / stride)}`);
+    }
+  }
+});
+
+it("shares the late sheet, fades both views in and anchors the fallback during context loss", async () => {
+  vi.resetModules();
+  const scene = await vi.importActual<typeof import("./scene.mjs")>("./scene.mjs");
+  const images: HTMLImageElement[] = [], draw = vi.fn(), triangles = vi.fn();
+  const clock = vi.spyOn(performance, "now").mockReturnValue(0);
+  vi.stubGlobal("Path2D", class {});
+  vi.stubGlobal("Image", class {
+    naturalWidth = 2048;
+    naturalHeight = 1021;
+    set src(url: string) {
+      expect(url).toBe("/world/walkers.webp");
+      images.push(this as unknown as HTMLImageElement);
+    }
+  });
+  const gradient = () => ({ addColorStop() {} });
+  const context = new Proxy({
+    createLinearGradient: gradient, createRadialGradient: gradient, drawImage: draw, globalAlpha: 1,
+    getImageData: () => ({ data: sheet }),
+  }, { get: (target, key) => Reflect.get(target, key) ?? (() => {}) }) as unknown as CanvasRenderingContext2D;
+  const layers: number[][] = [], blend = vi.fn();
+  const surfaces: HTMLCanvasElement[] = [];
+  const canvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(function (this: HTMLCanvasElement, type) {
+    if (type !== "webgl2") return context;
+    surfaces.push(this);
+    return new Proxy({
+      canvas: this, drawElements: triangles, getProgramParameter: () => true,
+      ONE_MINUS_DST_ALPHA: 1, ONE: 2, blendFunc: blend,
+      viewport() { layers.push([]); },
+      uniform3f(_: unknown, opacity: number) { layers.at(-1)!.push(opacity); },
+    }, {
+      get: (target, key) => Reflect.get(target, key) ?? (() => {}),
+    }) as unknown as WebGL2RenderingContext;
+  });
+  try {
+    const rig = { art: new Image(), backdrop() {} };
+    const opening = scene.createStairs(rig), world = scene.createStairs(rig, 3);
+    const t = 3.75;
+    expect(images).toHaveLength(1);
+    opening(context, t, 0);
+    world(context, t, 1);
+    expect(draw).not.toHaveBeenCalled();
+    images[0].onload!(new Event("load"));
+    draw.mockClear();
+    clock.mockReturnValue(160);
+    opening(context, t, 0);
+    expect(context.globalAlpha).toBeCloseTo(.5);
+    clock.mockReturnValue(500);
+    world(context, t, 1);
+    expect(triangles).toHaveBeenCalled();
+    expect(surfaces).toHaveLength(1);
+    // Front-to-back coverage. At least one coat and the single pair of
+    // legs must be fully opaque at every point through a painting change.
+    expect(blend).toHaveBeenCalledWith(1, 2);
+    for (let frame = 0; frame < 60 * STAIR_LOOP; frame++) world(context, frame / 60, 1);
+    let transitions = 0;
+    for (const layer of layers) {
+      if (layer.pop() !== 1 || Math.max(...layer) !== 1) throw new Error("Uncovered body in a painting change");
+      if (layer.length === 2) transitions++;
+    }
+    expect(transitions).toBeGreaterThan(1000);
+    const [surface] = surfaces;
+    expect(draw.mock.calls.some(([image, , , , height]) => image === surface && height === 92 * 4.5)).toBe(true);
+    const lost = new Event("webglcontextlost", { cancelable: true });
+    surface.dispatchEvent(lost);
+    expect(lost.defaultPrevented).toBe(true);
+    triangles.mockClear();
+    draw.mockClear();
+    world(context, t, 1);
+    expect(triangles).not.toHaveBeenCalled();
+    const flat = draw.mock.calls.filter(([image]) => image === images[0]);
+    const poses = [3, 6, 2, 1, 5, 0, 4].map(id => stairPose(id, t, 1)).filter((p): p is Pose => !!p);
+    expect(flat).toHaveLength(poses.length);
+    poses.forEach((p, i) => {
+      const { a, b, mix } = stairKeys(p.id, t, {}, true);
+      const { at, o, k, t: time } = frames[p.id][mix < .5 ? a : b];
+      const side = p.feet[0].planted ? 0 : 1, anchor = stairPose(p.id, time, 1)!.feet[side];
+      const [, x, y, w, h, left, top, width, height] = flat[i];
+      expect([x, y, w, h]).toEqual(at);
+      expect(left + (anchor.x * k + o[0]) * width / w).toBeCloseTo(p.feet[side].x);
+      expect(top + (anchor.y * k + o[1]) * height / h).toBeCloseTo(p.feet[side].floor);
+    });
+    surface.dispatchEvent(new Event("webglcontextrestored"));
+    world(context, t, 1);
+    expect(triangles).toHaveBeenCalled();
+  } finally {
+    canvas.mockRestore();
+    clock.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});
+
 function withStairCanvas(
   world: number, patch: (x: number) => void, clip: (path?: string) => void,
   run: (paint: (time: number) => void) => void,
@@ -403,11 +716,23 @@ function withStairCanvas(
     clip(path?: { d: string }) { clip(path?.d); },
   }, { get: (target, key) => Reflect.get(target, key) ?? (() => {}) }) as unknown as CanvasRenderingContext2D;
   vi.stubGlobal("Path2D", class { constructor(readonly d: string) {} });
-  const canvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context);
+  vi.stubGlobal("Image", class {
+    naturalWidth = 2048;
+    naturalHeight = 1021;
+    onload?: () => void;
+    set src(value: string) {
+      expect(value).toBe("/world/walkers.webp");
+      this.onload?.();
+    }
+  });
+  const clock = vi.spyOn(performance, "now").mockReturnValue(0);
+  const canvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(type => type === "2d" ? context : null);
   try {
     const paint = createStairs({ art: new Image(), backdrop() {} }, 1 + world);
+    clock.mockReturnValue(500);
     run(t => paint(context, t, world));
   } finally {
+    clock.mockRestore();
     canvas.mockRestore();
     vi.unstubAllGlobals();
   }

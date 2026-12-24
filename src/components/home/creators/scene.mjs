@@ -1,5 +1,7 @@
+import {changes,cloth,flatChanges,frames,size} from './walkers.mjs'
+
 /**
- * GT Nventionz living bulb. Only the original artwork is required.
+ * GT Nventionz living bulb. The stair paintings load independently.
  * Call once per decoded 1254x1254 image and retain the returned renderer.
  * All coordinates below refer to the unscaled illustration. Rendering a frame
  * has no clock side effects, so the caller may pause or seek at any time.
@@ -632,13 +634,447 @@ export function stairPose(id,seconds,world=0){
   return {id,beat,up,far,pace,ground,height,hip,feet,chest:shoulder,arms,head,crest,door}
 }
 
+// A seek and a replay must show the same pair, even across the loop seam.
+export function stairKeys(id,t,out,flat=false){
+  const list=(flat?flatChanges:changes)[id]
+  const phase=(t%STAIR_LOOP-walkers[id].start+2*STAIR_LOOP)%STAIR_LOOP
+  // Snap round-off at the first and last tick of a fade.
+  const time=Math.round(phase*240*1e6)/1e6
+  let lo=0, hi=list.length
+  while(lo+1<hi){
+    const mid=(lo+hi)>>1, entry=list[mid]
+    if(time<entry[0]-entry[2])hi=mid
+    else lo=mid
+  }
+  const entry=list[lo]
+  out.mix=lo?ramp(time,entry[0]-entry[2],entry[0]+entry[2]):1
+  out.a=out.mix<1?list[lo-1][1]:entry[1]
+  out.b=entry[1]
+  return out
+}
+
+function joints(p,q){
+  q[0]=p.hip;q[1]=p.chest;q[2]=p.head
+  for(let i=0;i<2;i++){
+    const a=p.arms[i], k=3+3*i
+    q[k]=a.shoulder;q[k+1]=a.elbow;q[k+2]=a.wrist
+  }
+  return q
+}
+
+const bones=[[0,1],[1,2],[1,3],[3,4],[4,5],[1,6],[6,7],[7,8]]
+
+// Only the coat, hair and arms share weights. Stop at the hem.
+const hem=[3.4,2.4,2,5.6,2.5,3.2,3]
+const pull=new Float32Array(9)
+function skin(x,y,q,up,weights,i){
+  pull.fill(0)
+  for(let j=0;j<bones.length;j++){
+    const a=bones[j][0], b=bones[j][1], start=q[a], end=q[b]
+    const dx=end.x-start.x, dy=end.y-start.y
+    const px=x-start.x, py=y-start.y
+    let u=clamp((px*dx+py*dy)/(dx*dx+dy*dy||1))
+    let d=4+(px-u*dx)**2+(py-u*dy)**2
+    if(b===2){
+      u=ramp(u,0,.62)
+      d*=lerp(1,.08,u)
+    }else if(b===5||b===8){
+      u=ramp(u,0,.82)
+      d*=lerp(1,.52,u)
+    }else if(a===0&&up){
+      const bag=ramp(Math.abs(px-u*dx),6,2)*ramp(u,.08,.28)*ramp(u,1,.82)
+      u=lerp(u,.57,bag)
+      d*=1-.8*bag
+    }
+    const w=1/(d*d)
+    pull[a]+=w*(1-u)
+    pull[b]+=w*u
+  }
+  // Let the hem follow the hips when a hand crosses the coat.
+  const tuck=up?ramp(y,-2,3)*ramp(Math.abs(x),10,6):0
+  if(tuck)for(let j=3;j<9;j++){
+    pull[0]+=tuck*pull[j]
+    pull[j]*=1-tuck
+  }
+  const head=ramp(y-q[2].y,7,4)
+  if(head){
+    let total=0
+    for(let j=0;j<9;j++){
+      total+=pull[j]
+      pull[j]*=1-head
+    }
+    pull[2]+=total*head
+  }
+  let sum=0
+  for(let k=i;k<i+4;k++){
+    let best=0
+    for(let j=1;j<9;j++)if(pull[j]>pull[best])best=j
+    weights[k]=best;weights[k+4]=pull[best]
+    sum+=pull[best];pull[best]=0
+  }
+  for(let k=i+4;k<i+8;k++)weights[k]/=sum
+}
+
+// Split the containing triangle at each joint.
+function pin(points,indices,x,y){
+  const p=points.length/2
+  for(let i=0;i<indices.length;i+=3){
+    const a=indices[i], b=indices[i+1], c=indices[i+2]
+    const ax=points[2*a]-x, ay=points[2*a+1]-y
+    const bx=points[2*b]-x, by=points[2*b+1]-y
+    const cx=points[2*c]-x, cy=points[2*c+1]-y
+    if(ax*by+1e-8<ay*bx||bx*cy+1e-8<by*cx||cx*ay+1e-8<cy*ax)continue
+    indices[i+2]=p
+    indices.push(b,c,p,c,a,p)
+    break
+  }
+  points.push(x,y)
+}
+
+// Corresponding rows pass through the crown, collar and hem. Trace the
+// painted edges once, so a change can share an outline as well as a pose.
+const rows=56, cols=10
+export function traceWalkers(rgba){
+  for(const set of paintings)for(const key of set){
+    const {at:[left,top,w],o,k}=key.frame, p=source(key)
+    const bottom=p.hip.y*k+o[1]+hem[p.id]*p.height*k/60
+    const edges=key.edges=new Float32Array(2*(rows+1))
+    for(let r=0;r<=rows;r++){
+      const y=Math.max(2,Math.floor(bottom*r/rows))
+      const start=((top+y)*size[0]+left)*4+3
+      let l=0,h=w
+      while(l<w&&rgba[start+4*l]<128)l++
+      while(h>l&&rgba[start+4*(h-1)]<128)h--
+      if(l===h){l=w/2-3;h=w/2+3}
+      edges[2*r]=l;edges[2*r+1]=h
+    }
+    key.mesh=null
+  }
+}
+
+function mesh(p,frame,edges){
+  const {at:[left,top,w],k,o}=frame, s=p.height*k/60
+  const ox=p.hip.x*k+o[0], oy=p.hip.y*k+o[1]
+  const q=joints(p,[]).map(j=>({x:(j.x-p.hip.x)*60/p.height,y:(j.y-p.hip.y)*60/p.height}))
+  // A few hidden wrists sit just beyond the cropped paint.
+  const x0=Math.min(-ox/s,...q.map(j=>j.x)), x1=Math.max((w-ox)/s,...q.map(j=>j.x))
+  const y0=Math.min(-oy/s,...q.map(j=>j.y)), y1=Math.max(hem[p.id],...q.map(j=>j.y))
+  const points=[], indices=[]
+  for(let r=0;r<=rows;r++){
+    const l=edges?(edges[2*r]-ox)/s:x0, h=edges?(edges[2*r+1]-ox)/s:x1
+    for(let c=0;c<=cols;c++){
+      const i=points.length/2, j=i+cols+1
+      const x=c===0?x0-1:c===cols?x1+1:lerp(l,h,(c-1)/(cols-2))
+      points.push(x,lerp(y0,hem[p.id],r/rows))
+      if(c<cols&&r<rows)indices.push(i,i+1,j,j,i+1,j+1)
+    }
+  }
+  if(y1>hem[p.id]){
+    const i=points.length/2
+    points.push(x0-1,y1+1,x1+1,y1+1)
+    for(let c=0;c<cols;c++)indices.push(i-cols-1+c,i-cols+c,i)
+    indices.push(i-1,i+1,i)
+  }
+  const first=points.length/2
+  for(const j of q)pin(points,indices,j.x,j.y)
+  const count=points.length/2, weights=new Float32Array(first*8), vertices=new Float32Array(count*4)
+  for(let i=0;i<count;i++){
+    const x=points[i*2], y=points[i*2+1]
+    vertices[4*i+2]=left+ox+s*x
+    vertices[4*i+3]=top+oy+s*y
+    if(i<first)skin(x,y,q,p.up,weights,8*i)
+  }
+  return {bottom:top+oy+s*hem[p.id],points:Float32Array.from(points),indices:Uint16Array.from(indices),vertices,first,weights}
+}
+
+const paintings=frames.map((set,id)=>set.map(frame=>({frame,id,pose:null,mesh:null})))
+const target=[], dx=new Float32Array(9), dy=new Float32Array(9)
+function source(key){
+  return key.pose??=stairPose(key.id,key.frame.t,1)
+}
+
+function bind(key){
+  return key.mesh??=mesh(source(key),key.frame,key.edges)
+}
+
+// Use spare time after loading. A seek can still bind its own key immediately.
+function warmWalkers(){
+  if(typeof requestIdleCallback!=='function')return
+  const keys=[]
+  for(let id=0;id<changes.length;id++){
+    const used=new Set(changes[id].map(entry=>entry[1]))
+    for(const n of used)keys.push(paintings[id][n])
+  }
+  function prepare(deadline){
+    while(keys.length&&deadline.timeRemaining()>1)bind(keys.pop())
+    if(keys.length)requestIdleCallback(prepare)
+  }
+  requestIdleCallback(prepare)
+}
+
+export function bendWalker(p,n){
+  const m=bind(paintings[p.id][n])
+  const {vertices,points,weights,first}=m, scale=p.height/60
+  joints(p,target)
+  for(let i=0;i<target.length;i++){
+    const j=first+i
+    vertices[4*j]=target[i].x;vertices[4*j+1]=target[i].y
+    dx[i]=target[i].x-p.hip.x-scale*points[2*j]
+    dy[i]=target[i].y-p.hip.y-scale*points[2*j+1]
+  }
+  for(let i=0;i<first;i++){
+    let x=p.hip.x+scale*points[2*i], y=p.hip.y+scale*points[2*i+1]
+    for(let j=8*i;j<8*i+4;j++){
+      const bone=weights[j], w=weights[j+4]
+      x+=w*dx[bone];y+=w*dy[bone]
+    }
+    vertices[4*i]=x;vertices[4*i+1]=y
+  }
+  return m
+}
+
+// Keep the transparent guard columns in their own cells. Limit large
+// adjustments at an outstretched cuff to the same six-pixel bend budget.
+function align(m,i,x,y,p){
+  const u=p.hip.x+m.points[i/2]*p.height/60, v=p.hip.y+m.points[i/2+1]*p.height/60
+  const dx=x-u, dy=y-v, d=dx*dx+dy*dy
+  const limit=5.99, scale=d>limit*limit?limit/Math.sqrt(d):1
+  m.vertices[i]=u+dx*scale
+  m.vertices[i+1]=v+dy*scale
+}
+
+export function matchCoats(a,b,mix,p){
+  for(let r=0;r<=rows;r++)for(let c=1;c<cols;c++){
+    const i=4*(r*(cols+1)+c)
+    const x=lerp(a.vertices[i],b.vertices[i],mix)
+    const y=lerp(a.vertices[i+1],b.vertices[i+1],mix)
+    align(a,i,x,y,p)
+    align(b,i,x,y,p)
+  }
+}
+
+// Each strip has a centre pin and two edges. Stretch along the bone only.
+// A small round knee fills the outside corner, even in a folded projection.
+// Bands of three vertices, ordered hip, thigh, knee (both normals),
+// calf, ankle, shoe collar, instep, sole. The knee fan comes last.
+const legSize=3*9+13
+const legs=(()=>{
+  const triangles=[]
+  for(let base=0;base<2*legSize;base+=legSize){
+    for(const row of [0,3,9,12,15,18,21]){
+      for(let i=base+row;i<base+row+2;i++)triangles.push(i,i+1,i+3,i+3,i+1,i+4)
+    }
+    const k=base+27
+    for(let i=0;i<12;i++)triangles.push(k,k+1+i,k+1+(i+1)%12)
+  }
+  return {front:0,vertices:new Float32Array(2*legSize*6),indices:Uint16Array.from(triangles)}
+})()
+
+function clothVertex(i,x,y,u,v,side,shade){
+  const a=legs.vertices, j=i*6
+  a[j]=x;a[j+1]=y;a[j+2]=u;a[j+3]=v;a[j+4]=side;a[j+5]=shade
+}
+
+function band(i,x,y,nx,ny,row,shade){
+  const [u,v,w]=row
+  // Pad for the feather so half coverage falls on the painted edge.
+  for(let side=-1;side<=1;side++){
+    const d=w*side*12/11
+    clothVertex(i+side+1,x+d*nx,y+d*ny,u+side*w*.88,v,side,shade)
+  }
+}
+
+function trouser(p,f,base,shade){
+  const {hip,knee,ankle}=f, rows=cloth[p.id], scale=p.height/150
+  let dx=knee.x-hip.x, dy=knee.y-hip.y, k=scale/(Math.hypot(dx,dy)||1)
+  // Tuck the root under the hem. Reach full width within three pixels
+  // without shortening the outer edge of a foreshortened thigh.
+  const tuck=Math.min(.25,7*k)
+  band(base,hip.x,hip.y,dy*k*.54,-dx*k*.54,rows[0],shade)
+  band(base+3,hip.x+tuck*dx,hip.y+tuck*dy,dy*k,-dx*k,rows[0],shade)
+  band(base+6,knee.x,knee.y,dy*k,-dx*k,rows[1],shade)
+  dx=ankle.x-knee.x;dy=ankle.y-knee.y;k=scale/(Math.hypot(dx,dy)||1)
+  band(base+9,knee.x,knee.y,dy*k,-dx*k,rows[1],shade)
+  band(base+12,knee.x+.3*dx,knee.y+.3*dy,dy*k,-dx*k,rows[2],shade)
+  band(base+15,ankle.x,ankle.y,dy*k,-dx*k,rows[3],shade)
+  const [u,v,w]=rows[1]
+  clothVertex(base+27,knee.x,knee.y,u,v,0,shade)
+  for(let i=0;i<12;i++){
+    const x=w*Math.cos(i*tau/12), y=w*Math.sin(i*tau/12)
+    clothVertex(base+28+i,knee.x+scale*x*12/11,knee.y+scale*y*12/11,u+.75*x,v+.65*y,1,shade)
+  }
+  // Roll the shoe about its contact. Extend only the toe in profile.
+  const turn=Math.sin(f.turn), pitch=Math.sin(f.pitch)
+  for(let side=-1;side<=1;side++){
+    const toe=Math.max(0,side*turn)
+    const roll=scale*toe*8*pitch
+    const x=f.x+scale*side*(rows[4][2]+8*toe)
+    const y=lerp(ankle.y,f.y,.56)+roll
+    clothVertex(base+19+side,ankle.x+side*scale*rows[3][2],ankle.y-.4*scale,
+      rows[3][0]+side*rows[3][2]*.8,rows[3][1],side,shade)
+    clothVertex(base+22+side,x,y,rows[4][0]+side*rows[4][2]*.8,rows[4][1],side,shade)
+    clothVertex(base+25+side,f.x+scale*side*(rows[5][2]+7*toe),f.y+roll,
+      rows[5][0]+side*rows[5][2]*.8,rows[5][1],side,shade)
+  }
+}
+
+export function walkerLegs(p){
+  // On a landing both soles have the same tread. Use the turn to
+  // distinguish the nearer leg and ease out its contrast at crossings.
+  const depth=p.feet[0].s-p.feet[1].s+(p.up?-1:1)*.55*Math.sin(p.hip.turn)
+  const front=depth>0?0:1, shade=.06*ramp(Math.abs(depth),0,.5)
+  legs.front=front
+  trouser(p,p.feet[front],0,.94+shade)
+  trouser(p,p.feet[1-front],legSize,.94-shade)
+  return legs
+}
+
+function walkerProgram(gl,image){
+  const program=gl.createProgram()
+  function shader(type,code){
+    const part=gl.createShader(type)
+    gl.shaderSource(part,'#version 300 es\n'+code)
+    gl.compileShader(part)
+    gl.attachShader(program,part)
+    gl.deleteShader(part)
+  }
+  shader(gl.VERTEX_SHADER,`
+    layout(location=0) in vec4 vertex;
+    layout(location=1) in vec2 cloth;
+    out vec2 edge;
+    uniform vec4 box;
+    out vec2 uv;
+    out float sun;
+    void main(){
+      vec2 p=(vertex.xy-box.xy)/box.zw;
+      gl_Position=vec4(p.x*2.-1.,1.-p.y*2.,0.,1.);
+      uv=vertex.zw;
+      edge=cloth;
+      sun=clamp(1.25-p.x-.8*p.y,0.,1.);
+    }`)
+  shader(gl.FRAGMENT_SHADER,`
+    precision highp float;
+    uniform sampler2D sheet;
+    uniform vec4 cell;
+    uniform vec3 light;
+    in vec2 uv;
+    in vec2 edge;
+    in float sun;
+    out vec4 paint;
+    void main(){
+      bool leg=edge.y>0.;
+      vec2 texel=leg?uv:clamp(uv,cell.xy+1.,cell.zw-1.);
+      vec4 c=texture(sheet,texel/vec2(textureSize(sheet,0)));
+      if(leg){
+        float coverage=clamp((1.-abs(edge.x))*6.,0.,1.);
+        c=vec4(c.rgb*edge.y/max(c.a,.001),1.)*coverage;
+      }else if(c.a<.002||any(lessThan(uv,cell.xy))||any(greaterThan(uv,cell.zw)))discard;
+      // Keep the shadows warm, including the translucent hair and coat edges.
+      c.b=min(c.b,c.g*1.18+.035*c.a);
+      c.rgb*=vec3(1.,.98,.91)*light.z+vec3(.11,.075,.035)*sun;
+      float value=dot(c.rgb,vec3(.299,.587,.114));
+      c.rgb=mix(c.rgb,vec3(value),1.65*light.y);
+      c.rgb=mix(c.rgb,vec3(.91,.686,.408)*c.a,light.y);
+      paint=vec4(min(c.rgb,vec3(c.a)),c.a)*light.x;
+    }`)
+  gl.linkProgram(program)
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS))return null
+  gl.useProgram(program)
+  const box=gl.getUniformLocation(program,'box'), cell=gl.getUniformLocation(program,'cell')
+  const light=gl.getUniformLocation(program,'light')
+  gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true)
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image)
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAX_LEVEL,1)
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
+  gl.generateMipmap(gl.TEXTURE_2D)
+  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer())
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer())
+  gl.enableVertexAttribArray(0)
+  // Front to back. Keep one opaque coat through the handover and put
+  // both legs behind it once, even when two paintings are in use.
+  gl.enable(gl.BLEND)
+  gl.blendFunc(gl.ONE_MINUS_DST_ALPHA,gl.ONE)
+  function draw(mesh,weight,p,world){
+    gl.uniform3f(light,weight,p.far?.20+.18*ramp(p.height,40,15):0,.91+.045*world)
+    gl.bufferData(gl.ARRAY_BUFFER,mesh.vertices,gl.STREAM_DRAW)
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,mesh.indices,gl.STREAM_DRAW)
+    gl.drawElements(gl.TRIANGLES,mesh.indices.length,gl.UNSIGNED_SHORT,0)
+  }
+  function coat(m,p,n,weight,world){
+    const at=frames[p.id][n].at
+    gl.uniform4f(cell,at[0],at[1],at[0]+at[2],m.bottom)
+    draw(m,weight,p,world)
+  }
+  return function batch(people,world){
+    gl.clear(gl.COLOR_BUFFER_BIT)
+    for(let i=0;i<people.length;i++){
+      const {pose,x,y,w,h,sx,canvas,a,b,mix}=people[i]
+      if(!pose)continue
+      gl.viewport(sx,gl.canvas.height-canvas.height,canvas.width,canvas.height)
+      gl.uniform4f(box,x,y,w,h)
+      gl.disableVertexAttribArray(1)
+      gl.vertexAttribPointer(0,4,gl.FLOAT,false,16,0)
+      const next=bendWalker(pose,b)
+      if(mix<1){
+        const prev=bendWalker(pose,a)
+        matchCoats(prev,next,mix,pose)
+        coat(next,pose,b,Math.min(1,mix/.75),world)
+        coat(prev,pose,a,Math.min(1,(1-mix)*4),world)
+      }else coat(next,pose,b,1,world)
+      gl.enableVertexAttribArray(1)
+      gl.vertexAttribPointer(0,4,gl.FLOAT,false,24,0)
+      gl.vertexAttribPointer(1,2,gl.FLOAT,false,24,16)
+      draw(walkerLegs(pose),1,pose,world)
+    }
+  }
+}
+
+let sheet
+function walkerSheet(){
+  if(sheet)return sheet
+  const image=new Image(), canvas=document.createElement('canvas')
+  const state={image,canvas,batch:null,arrival:Infinity}
+  sheet=state
+  image.onload=()=>{
+    if(image.naturalWidth!==size[0]||image.naturalHeight!==size[1])return
+    const gl=canvas.getContext('webgl2',{alpha:true,antialias:false,depth:false,stencil:false})
+    if(gl){
+      const copy=document.createElement('canvas')
+      copy.width=size[0];copy.height=size[1]
+      const c=copy.getContext('2d',{willReadFrequently:true})
+      c.drawImage(image,0,0)
+      traceWalkers(c.getImageData(0,0,...size).data)
+      copy.width=0
+      canvas.addEventListener('webglcontextlost',event=>{
+        event.preventDefault()
+        state.batch=null
+      })
+      const restore=()=>{state.batch=walkerProgram(gl,image)}
+      canvas.addEventListener('webglcontextrestored',restore)
+      restore()
+      if(state.batch)warmWalkers()
+    }
+    state.arrival=performance.now()
+  }
+  image.decoding='async'
+  image.fetchPriority='low'
+  image.src='/world/walkers.webp'
+  return state
+}
+
+function flatWalker(c,p,n,image){
+  const key=paintings[p.id][n], {at,k,o}=key.frame, from=source(key)
+  const i=p.feet[0].planted?0:1, foot=p.feet[i], anchor=from.feet[i]
+  const scale=p.height/(k*from.height)
+  if(p.far)c.filter=p.height<28?'saturate(42%)':'saturate(64%)'
+  c.drawImage(image,at[0],at[1],at[2],at[3],
+    foot.x-(anchor.x*k+o[0])*scale,foot.y-(anchor.y*k+o[1])*scale,at[2]*scale,at[3]*scale)
+  if(p.far)c.filter='none'
+}
+
 // The world draws at twice the detail of the opening.
 export function createStairs({art,backdrop},detail=1){
-  const coats=[
-    // shadow, wool, sunlight, trousers, skin, hair
-    ['#733e20','#c57f42','#ffdf9a','#34241f','#b36232','#2a140b'],
-    ['#36281f','#804832','#e9a861','#352824','#ba6737','#2d1d14']
-  ]
   // A passer-by in the original doorway now leaves the landing. Reconstruct the
   // narrow strip of shopfront and the two step edges she reveals as she moves.
   backdrop(c=>{
@@ -659,7 +1095,6 @@ export function createStairs({art,backdrop},detail=1){
   function edges(world){
     if(painting===world)return
     painting=world
-    dyes=world===0?opening:world===1?worldDyes:dye(world)
     const at=(a,b)=>lerp(a,b,world), pillar=at(584.5,582.5)
     door=new Path2D(`M${pillar} 415 V380 Q${pillar} 355 ${pillar-14} 340 H665 V415Z`)
     // The opening shows the gap between the curved balcony and the glass.
@@ -672,211 +1107,90 @@ export function createStairs({art,backdrop},detail=1){
   // In the world the balcony group is drawn over the stairs by the engine.
   const skyline=detail>1?null:new Path2D(
     'M790 270 H934 V388 L916 379 Q898 371 901 347 Q898 319 870 337 L869 350 L866 360 Q857 346 841 351 Q833 342 790 339Z')
-  // Reuse a small patch around each figure. A fixed pixel grid keeps the
-  // soft focus steady as a shoulder passes from one pixel to the next.
-  function plane(id,w,h,scale){
-    const canvas=document.createElement('canvas')
+  const atlas=walkerSheet()
+  let width=0, height=0
+  function plane(id){
+    const far=walkers[id].route.far, w=far?48:64, h=far?76:92, scale=far?detail:1.5*detail
+    const canvas=document.createElement('canvas'), sx=width
     canvas.width=w*scale;canvas.height=h*scale
-    const p=canvas.getContext('2d')
-    let last,blend,x,y
-    return (c,t,world)=>{
-      // The studio often repaints the same stair frame twice.
-      if(t===last&&world===blend){
-        if(x!==null)c.drawImage(canvas,x,y,w,h)
-        return
-      }
-      last=t;blend=world
-      const pose=stairPose(id,t,world)
-      if(!pose){x=null;return}
-      x=2*Math.floor((pose.hip.x-w/2)/2);y=2*Math.floor((pose.hip.y-h/2)/2)
-      p.setTransform(scale,0,0,scale,-x*scale,-y*scale)
-      p.clearRect(x,y,w,h)
-      p.save()
-      const mask=pose.far?skyline:pose.door?door:steps
-      if(mask)p.clip(mask)
-      if(pose.crest!==null){
-        // Follow the top tread as it runs into the hedge on the right.
-        const top=pose.crest
-        p.beginPath();p.moveTo(790,270);p.lineTo(934,270);p.lineTo(934,top-2)
-        p.lineTo(872,top-2);p.quadraticCurveTo(861,top,845,top)
-        p.lineTo(790,top);p.clip()
-      }
-      paint(p,pose)
-      if(!pose.far){
-        p.globalCompositeOperation='source-atop'
-        p.fillStyle='#ff9f3c12'
-        p.fillRect(x,y,w,h)
-        // The path lights the shins from below without covering the shoes.
-        const edge=Math.max(pose.feet[0].y,pose.feet[1].y)
-        if(pose.up&&edge>505){
-          const amber=p.createLinearGradient(0,edge,0,edge-pose.height*.27)
-          amber.addColorStop(0,'#ffb13799');amber.addColorStop(1,'#ff8e1500')
-          p.globalAlpha=ramp(edge,505,525)*pulse(pose.hip.x,670,45)
-          p.fillStyle=amber;p.fillRect(x,y,w,h)
-        }
-      }
-      p.restore()
-      c.drawImage(canvas,x,y,w,h)
-    }
+    width+=canvas.width
+    height=Math.max(height,canvas.height)
+    return {id,sx,w,h,scale,canvas,p:canvas.getContext('2d'),pose:null,x:0,y:0,a:0,b:0,mix:0}
   }
-  const people=[3,6,2,1,5,0,4].map(id=>walkers[id].route.far?
-    plane(id,48,76,detail):plane(id,64,92,1.5*detail))
-
-  // Local shapes use a standing height of 100.
-  const r=document.createElement('canvas').getContext('2d')
-  const thigh=new Path2D('M-5 -1 Q0 -5 5 -1 Q6 6 3.8 15 L3.7 24 Q0 28 -3.8 24 Q-6 10 -5 -1Z')
-  const calf=new Path2D('M-3.8 0 Q0 -4 3.8 0 Q4.5 6 3.2 13 L3 25 Q0 26 -3.2 25 L-3 20 Q-5 7 -3.8 0Z')
-  const sleeve=new Path2D('M-3.6 0 Q-3.3 -4 1 -3 Q4 -2 3.6 4 L3 15 Q0 18 -3 15 Q-4.5 6 -3.6 0Z')
-  const cuff=new Path2D('M-3.1 0 Q0 -3 3.1 0 Q3.8 4 2.2 14 L-2.2 14 Q-3.6 6 -3.1 0Z')
-  const shoe=new Path2D('M-5 -5 L.2 -5 Q2 -2.6 5 -2.6 Q7 -2.5 7 -.5 Q6 .3 -5 0 Q-7 -.5 -5 -5Z')
-  const jacket=new Path2D('M-4 -4 Q-12 -3 -11 2 L-8 17 Q-8 25 -10 34 Q-2 37 10 34 Q8 25 8 18 L11 1 Q10 -3 4 -4Z')
-  const bag=new Path2D('M-7 9 Q-7 3 -2 3 H3 Q7 3 7 9 L7.6 24 Q6 28 -6 26 Q-8 26 -7 9Z')
-  const face=new Path2D('M-5 -2 Q-5 -7 0 -7 Q6 -7 5 1 Q4 7 1 7 Q-5 6 -5 -2Z')
-  const tapered=new Path2D('M-4.9 -2 Q-5 -7 0 -7 Q5.6 -7 4.7 1 Q4 5 1 6.5 Q0 7 -1.5 6 Q-5 3 -4.9 -2Z')
-  const shade=r.createRadialGradient(0,0,0,0,0,1)
+  const people=[3,6,2,1,5,0,4].map(plane)
+  const shade=people[0].p.createRadialGradient(0,0,0,0,0,1)
   shade.addColorStop(0,'#512409ae');shade.addColorStop(.55,'#61290952');shade.addColorStop(1,'#82360900')
-  function wool(light,cloth,dark,radius=10){
-    // Keep the sunlit edge all the way down the sleeve.
-    const g=r.createLinearGradient(-radius,0,radius,0)
-    g.addColorStop(0,light);g.addColorStop(.035,light)
-    g.addColorStop(.13,cloth);g.addColorStop(.62,cloth);g.addColorStop(1,dark)
-    return g
-  }
-  // Match the warmer shadows on the painted men beside the opening.
-  function dye(world){
-    const mix=(a,b)=>'#'+[1,3,5].map(i=>{
-      const channel=c=>parseInt(c.slice(i,i+2),16)
-      return Math.round(lerp(channel(a),channel(b),world)).toString(16).padStart(2,'0')
-    }).join('')
-    return coats.map(([shadow,woolTone,sun,pants,skin,hair],i)=>{
-      const dark=i===1?mix('#49260f',shadow):shadow
-      const cloth=i===1?mix('#935623',woolTone):woolTone
-      const thread=mix(i===1?'#291d14':'#281912',pants)
-      const curls=mix(i===1?'#21110b':'#1e0a06',hair)
-      return {
-        dark,pants:wool(mix('#5d3b20','#694633'),thread,mix('#1b0e0c','#261916'),5),
-        shade:mix('#281811','#34231f'),skin,hair:curls,coat:wool(sun,cloth,dark),
-        cheek:wool('#ffda90',skin,'#622e1b',5.7),hairTone:wool('#c3864c',curls,mix('#160909','#21130e'),6.5),
-        sleeve:wool(sun,cloth,dark,3.8)
+
+  function patch({pose,p,x,y,w,h,scale,canvas,sx,a,b,mix}){
+    p.setTransform(scale,0,0,scale,-x*scale,-y*scale)
+    p.clearRect(x,y,w,h)
+    p.save()
+    const mask=pose.far?skyline:pose.door?door:steps
+    if(mask)p.clip(mask)
+    if(pose.crest!==null){
+      // Follow the top tread as it runs into the hedge on the right.
+      const top=pose.crest
+      p.beginPath();p.moveTo(790,270);p.lineTo(934,270);p.lineTo(934,top-2)
+      p.lineTo(872,top-2);p.quadraticCurveTo(861,top,845,top)
+      p.lineTo(790,top);p.clip()
+    }
+    for(let i=0;i<2;i++){
+      const f=pose.feet[i]
+      p.save();p.translate(f.x,f.floor);p.scale(f.scale*(13+5*f.lift),Math.max(.9/scale,f.scale*(2.5+2*f.lift)))
+      p.globalAlpha=f.planted?1:1-.92*f.lift;p.fillStyle=shade
+      p.beginPath();p.ellipse(0,0,1,1,0,0,tau);p.fill();p.restore()
+    }
+    if(atlas.batch)p.drawImage(atlas.canvas,sx,0,canvas.width,canvas.height,x,y,w,h)
+    else flatWalker(p,pose,mix<.5?a:b,atlas.image)
+    p.globalCompositeOperation='source-atop'
+    if(!pose.far){
+      p.fillStyle='#ff9f3c12'
+      p.fillRect(x,y,w,h)
+      // The path lights the shins from below without covering the shoes.
+      const edge=Math.max(pose.feet[0].y,pose.feet[1].y)
+      if(pose.up&&edge>505){
+        const amber=p.createLinearGradient(0,edge,0,edge-pose.height*.27)
+        amber.addColorStop(0,'#ffb13799');amber.addColorStop(1,'#ff8e1500')
+        p.globalAlpha=ramp(edge,505,525)*pulse(pose.hip.x,670,45)
+        p.fillStyle=amber;p.fillRect(x,y,w,h)
       }
-    })
-  }
-  const opening=dye(0), worldDyes=dye(1)
-  let dyes
-  const satchel=wool('#e7aa65','#684333','#40261c',7)
-  const brown='#543318'
-  const crowd={
-    dark:'#71421d',pants:brown,skin:'#a86935',hair:brown,hairTone:brown,cheek:'#af713e',
-    coat:wool('#d49a58','#906030','#68401e'),sleeve:wool('#c58846','#875529','#66391b',3.8)
-  }
-  function oval(c,x,y,rx,ry,tone){
-    c.fillStyle=tone;c.beginPath();c.ellipse(x,y,rx,ry,0,0,tau);c.fill()
-  }
-  function limb(c,a,b,width,length,shape,tone){
-    const dx=b.x-a.x,dy=b.y-a.y, k=width/(Math.hypot(dx,dy)||1)
-    c.save()
-    c.transform(dy*k,-dx*k,dx/length,dy/length,a.x,a.y)
-    c.fillStyle=tone;c.fill(shape)
-    c.restore()
+    }else if(!atlas.batch){
+      p.globalAlpha=.22+.2*ramp(pose.height,40,15)
+      p.fillStyle='#ddae74';p.fillRect(x,y,w,h)
+    }
+    p.restore()
   }
 
-  function paint(c,{id,up,far,height,hip,feet,chest,arms,head}){
-    const {dark,pants,shade:shadow,skin,hair,coat,cheek,hairTone,sleeve:weave}=far?crowd:dyes[id%dyes.length]
-    const s=height/100, yaw=Math.sin(chest.turn), front=Math.abs(Math.cos(chest.turn))
-    const near=(up?yaw:-yaw)>0?1:0
-    const bun=id===0
-    for(const f of feet){
-      c.save();c.translate(f.x,f.floor);c.scale(f.scale*(13+5*f.lift),f.scale*(2.5+2*f.lift))
-      c.globalAlpha=1-.92*f.lift;oval(c,0,0,1,1,shade);c.restore()
-    }
-    function leg(f,behind){
-      const shade=far?brown:shadow, tone=behind?shade:pants
-      limb(c,f.hip,f.knee,s,25,thigh,tone)
-      oval(c,f.knee.x,f.knee.y,3.8*s,3.8*s,shade)
-      limb(c,f.knee,f.ankle,s,25,calf,tone)
-      const dx=Math.sin(f.turn)
-      c.save();c.translate(f.x,f.y)
-      c.scale((dx<0?-1:1)*f.scale,f.scale)
-      if(f.pitch<0)c.translate(0,5*Math.sin(f.pitch)*Math.abs(dx))
-      c.rotate(f.pitch*Math.abs(dx));c.scale(.55+.45*Math.abs(dx),1)
-      // Seen from behind, the raised heel exposes the sole above the planted toe.
-      const sole=up?8*Math.max(0,f.pitch)*(1-Math.abs(dx)):0
-      c.translate(0,-sole)
-      c.fillStyle=far?brown:'#241815';c.fill(shoe)
-      if(sole>0)oval(c,0,0,5,sole,'#75472d')
-      c.restore()
-    }
-    function arm({shoulder,elbow,wrist,side},behind){
-      const tone=behind&&front<.7?dark:weave
-      // Bring the sleeve in at the seam without changing her stride.
-      if(bun)shoulder={x:shoulder.x-side*1.6*s*front,y:shoulder.y+.6*s}
-      limb(c,shoulder,elbow,bun?.9*s:s,15,sleeve,tone)
-      limb(c,elbow,wrist,s,14,cuff,tone)
-      oval(c,wrist.x+yaw*s,wrist.y+2*s,1.9*s,3.3*s,skin)
-    }
-    // Higher s is nearer the viewer, whichever way the walker is going.
-    const frontLeg=feet[0].s===feet[1].s?near:feet[0].s>feet[1].s?0:1
-    leg(feet[1-frontLeg],true);leg(feet[frontLeg],false)
-    arm(arms[1-near],true)
-    c.save()
-    c.translate(chest.x,chest.y)
-    c.rotate(Math.atan2(chest.x-hip.x,hip.y-chest.y))
-    c.scale(s*(.69+(bun?.21:.31)*front),(Math.hypot(hip.x-chest.x,hip.y-chest.y)+5*s)/35)
-    c.fillStyle=coat;c.fill(jacket)
-    if(up){
-      c.translate(-yaw*9,0);c.scale(.57+.3*front,1)
-      c.fillStyle=far?dark:satchel;c.fill(bag)
-      c.fillStyle='#21191675';c.fillRect(-6,18,12,6)
-      c.fillStyle='#db9d5f';c.fillRect(-5,17,10,1)
-    }else{
-      c.translate(5*yaw,0)
-      c.fillStyle='#ffe2ad';c.beginPath();c.moveTo(-5,-3);c.lineTo(1,11);c.lineTo(4,-3);c.fill()
-      c.fillStyle=dark;c.fillRect(0,11,1.2,23)
-    }
-    c.restore()
-    arm(arms[near],false)
-    const look=Math.sin(head.turn), profile=Math.abs(look)
-    c.save();c.translate(head.x,head.y);c.scale(s,s)
-    c.rotate(head.pitch*look)
-    oval(c,-look*2,6.6,bun?2.45:3.1,4.6,skin)
-    if(bun){
-      c.save();c.translate(-4*look,-10.5);c.scale(.72,1)
-      oval(c,0,0,6.4,4.5,hairTone);c.restore()
-    }
-    c.fillStyle=cheek;c.fill(bun?tapered:face)
-    if(!up||profile>.65){
-      c.globalAlpha=1-.42*profile
-      oval(c,4.6*look,1.7,1.25,1.3,skin)
-      for(const side of [-1,1])if(look*side>-.5)
-        oval(c,3.7*look+side*2.15*(1-profile),.35,1,.62,hair)
-      if(!far)oval(c,3*look,4.2,1.45,.55,dark)
-      c.globalAlpha=1
-    }
-    // Keep the crown over the skull as the temple turns away from the brow.
-    const sideView=ramp(profile,.2,1)
-    const left=look<0?sideView:0, right=look>0?sideView:0
-    const top=bun||id===3?-10:-8.7
-    // The nape narrows to the back edge of the head in profile.
-    if(id===3||bun&&up)oval(c,-4*look,1.3,5.6-3.1*profile,id===3?8:6.5,hairTone)
-    const temple=up?3:1.6, fringe=lerp(up?5.5:-2.5,-3.8,sideView)
-    c.beginPath();c.moveTo(-5.4+1.6*left,lerp(temple,-4.3,left))
-    c.bezierCurveTo(-7+1.8*left,-4,-5.7,top,-look,top)
-    c.bezierCurveTo(5.7,top,7-1.8*right,-4,5.4-1.6*right,lerp(temple,-4.3,right))
-    c.quadraticCurveTo(4.2-2*right,lerp(fringe,2.4,left),3.3-3.8*right-1.6*left,lerp(fringe,.6,left))
-    c.quadraticCurveTo(-look,fringe+1,-3.3+3.8*left+1.6*right,lerp(fringe,.6,right))
-    c.quadraticCurveTo(-4.2+2*left,lerp(fringe,2.4,right),-5.4+1.6*left,lerp(temple,-4.3,left))
-    c.closePath();c.fillStyle=hairTone;c.fill()
-    if(bun){
-      // The loose lock slips behind the cheek on the far side.
-      const away=ramp(up?-look:look,0,.7)
-      oval(c,(up?-1:1)*(5.2-away),-.4-5*away,2.1*(1-away),6.3*(1-away),hairTone)
-      if(sideView)oval(c,-4.6*Math.sign(look),-4.5+4*sideView,2.3*sideView,6.3*sideView,hairTone)
-    }else if(!far&&sideView)oval(c,-1.7*look,.8,1.2*sideView,1.6*sideView,cheek)
-    c.restore()
-  }
-  return function streets(c,t,world=detail>1?1:0){
+  let last,blend,renderer
+  function prepare(t,world){
     edges(world)
-    for(const person of people)person(c,t,world)
+    for(let i=0;i<people.length;i++){
+      const person=people[i], pose=person.pose=stairPose(person.id,t,world)
+      if(!pose)continue
+      person.x=2*Math.floor((pose.hip.x-person.w/2)/2)
+      person.y=2*Math.floor((pose.hip.y-person.h/2)/2)
+      stairKeys(person.id,t,person,!atlas.batch)
+    }
+    if(atlas.batch){
+      if(atlas.canvas.width<width)atlas.canvas.width=width
+      if(atlas.canvas.height<height)atlas.canvas.height=height
+      atlas.batch(people,world)
+    }
+    for(let i=0;i<people.length;i++)if(people[i].pose)patch(people[i])
+    last=t;blend=world;renderer=atlas.batch
+  }
+
+  return function streets(c,t,world=detail>1?1:0){
+    const fade=ramp(performance.now()-atlas.arrival,0,320)
+    if(!fade)return
+    if(t!==last||world!==blend||renderer!==atlas.batch)prepare(t,world)
+    c.save()
+    c.globalAlpha*=fade
+    for(let i=0;i<people.length;i++){
+      const person=people[i]
+      if(person.pose)c.drawImage(person.canvas,person.x,person.y,person.w,person.h)
+    }
+    c.restore()
   }
 }
 
