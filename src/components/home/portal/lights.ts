@@ -3,10 +3,11 @@
 import { makeMotes, moteAt } from "../creators/column";
 import { makeFlecks, place, stir, type Pointer, type Setting } from "./glitter";
 import type { Gl, Uniforms } from "./gl";
+import type { PathPoint } from "./scenes";
 import type { Point } from "./skin";
 import { clamp, mix, smooth } from "./timeline";
 
-const TRAIL = 26; // points in one pulse of light on the path
+export const TRAIL = 26; // points in one pulse of light on the path
 const PULSES = 4;
 const PETALS = 22;
 
@@ -15,7 +16,7 @@ export function createLights({ gl, pick, bind, buffer, blend, texture, fill }: G
   let flecks = makeFlecks(0, 0), fleckData = new Float32Array(0);
   let dust = makeFlecks(0, 0), dustData = new Float32Array(0);
   const fleckBuffer = buffer(), dustBuffer = buffer();
-  const sparkData = new Float32Array(PULSES * TRAIL * 4), sparkBuffer = buffer();
+  const sparks = makePathLights(), sparkBuffer = buffer();
   const petalData = new Float32Array(PETALS * 4), petalBuffer = buffer();
   const sprite = texture();
   fill(sprite, brightPoint());
@@ -60,20 +61,8 @@ export function createLights({ gl, pick, bind, buffer, blend, texture, fill }: G
 
     // Light runs up the golden path towards the sun. Three pulses wander up it;
     // a fourth, brighter one runs ahead of you to the way out (`lead`, 0..1).
-    // `onto` takes a point of the path to the screen, `near` 1 at your feet.
-    path(line: Point[], time: number, lead: number, scale: number, onto: (at: Point, near: number) => Point) {
-      const along = walkAlong(line);
-      for (let c = 0, n = 0; c < PULSES; c++) {
-        const guide = c === PULSES - 1, head = guide ? lead : (time * .085 + c / 3) % 1;
-        const strength = (guide ? 1.9 : 1) * .5 * smooth(head * 9) * smooth((1 - head) * 6);
-        for (let j = 0; j < TRAIL; j++, n += 4) {
-          const u = head - j * .005, near = 1 - clamp(u), [x, y] = onto(along(u), near);
-          sparkData[n] = x;
-          sparkData[n + 1] = y;
-          sparkData[n + 2] = (4 + near * 12) * scale * (1 - j / 40) * (guide ? 1.35 : 1);
-          sparkData[n + 3] = u > 0 && u < 1 ? (1 - j / TRAIL) ** 2 * strength : 0;
-        }
-      }
+    path(line: PathPoint[], time: number, lead: number, scale: number, onto: Project) {
+      const sparkData = sparks(line, time, lead, scale, onto);
       blend.add();
       points("lights", sparkBuffer, sparkData, { sprite, amount: 1, behind: 0, star: 0 });
     },
@@ -104,16 +93,107 @@ export function createLights({ gl, pick, bind, buffer, blend, texture, fill }: G
   };
 }
 
-// The point a share of the way (0..1) along a line.
-function walkAlong(line: Point[]) {
-  const lengths = line.map((q, i) => i ? Math.hypot(q[0] - line[i - 1][0], q[1] - line[i - 1][1]) : 0);
-  const total = lengths.reduce((a, b) => a + b, 0);
-  return (u: number): Point => {
-    let left = clamp(u) * total, i = 1;
-    while (i < line.length - 1 && left > lengths[i]) left -= lengths[i++];
-    const k = clamp(left / lengths[i]);
-    return [mix(line[i - 1][0], line[i][0], k), mix(line[i - 1][1], line[i][1], k)];
+// Move x and y to screen pixels in place so every spark can reuse the same point.
+type Project = (point: PathPoint) => void;
+
+// Overlap a short row of dim sparks to spread the reflection across the ground.
+const POOL = 7;
+
+export function makePathLights() {
+  const data = new Float32Array(PULSES * (TRAIL + POOL) * 4);
+  const point: PathPoint = [0, 0, 0, 0];
+
+  function pool(c: number, radius: number, strength: number) {
+    let k = (PULSES * TRAIL + c * POOL) * 4;
+    for (let i = 0; i < POOL; i++, k += 4) {
+      const x = i - (POOL - 1) / 2;
+      data[k] = point[0] + x * radius * .24;
+      data[k + 1] = point[1];
+      data[k + 2] = radius * .38;
+      data[k + 3] = strength * .14 * (1 - x * x / 12);
+    }
+  }
+
+  return (line: PathPoint[], time: number, lead: number, scale: number, onto: Project) => {
+    const route = walkAlong(line);
+    for (let c = 0, n = 0; c < PULSES; c++) {
+      const guide = c === PULSES - 1, head = guide ? lead : (time * .085 + c / 3) % 1;
+      const strength = (guide ? 1.9 : 1) * .5 * smooth(head * 9) * smooth((1 - head) * 6);
+      let u = head;
+      for (let j = 0; j < TRAIL; j++, n += 4) {
+        route.at(u, point);
+        onto(point);
+        // The glow fills the road at our feet. Keep the orb smaller than that.
+        const width = point[3], size = 32 * width / (26 + width);
+        const taper = j ? .85 * (1 - j / 40) : 1;
+        const radius = Math.max(2, size * scale * (guide ? 1.35 : 1) * taper);
+        data[n] = point[0];
+        data[n + 1] = point[1] - size * .8 * scale;
+        data[n + 2] = radius;
+        data[n + 3] = u > 0 && u < 1 ? (1 - j / TRAIL) ** 2 * strength : 0;
+        if (!j) pool(c, radius, strength);
+        // Shorter gaps in the distance keep the tail together around tight turns.
+        u -= size * .4 / route.length;
+      }
+    }
+    return data;
   };
+}
+
+const routes = new WeakMap<PathPoint[], ReturnType<typeof trace>>();
+
+export function walkAlong(line: PathPoint[]) {
+  let route = routes.get(line);
+  if (!route) {
+    route = trace(line);
+    routes.set(line, route);
+  }
+  return route;
+}
+
+const distance = (a: PathPoint, b: PathPoint) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+// Centripetal Catmull-Rom keeps the long straights from pulling a tight bend wide.
+function trace(line: PathPoint[]) {
+  const span = line.map((p, i) => i ? Math.sqrt(distance(line[i - 1], p)) : 0);
+  const slopes = line.map((p, i) => {
+    const a = line[i - 1], b = line[i + 1], left = span[i], right = span[i + 1];
+    function slope(k: number) {
+      if (!a) return (b[k] - p[k]) / right;
+      if (!b) return (p[k] - a[k]) / left;
+      return ((p[k] - a[k]) * right / left + (b[k] - p[k]) * left / right) / (left + right);
+    }
+    return [slope(0), slope(1)];
+  });
+
+  // Measure the curve once in subpixel steps so speed depends only on distance.
+  const samples = [line[0]], lengths = [0];
+  let length = 0;
+  for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1], b = line[i], steps = Math.ceil(distance(a, b) * 4);
+    for (let j = 1; j <= steps; j++) {
+      const t = j / steps, s = 1 - t;
+      const bend = (k: number) => mix(a[k], b[k], smooth(t)) + span[i] * s * t * (s * slopes[i - 1][k] - t * slopes[i][k]);
+      const next: PathPoint = [bend(0), bend(1), mix(a[2], b[2], t), mix(a[3], b[3], t)];
+      length += distance(samples[samples.length - 1], next);
+      samples.push(next);
+      lengths.push(length);
+    }
+  }
+
+  function at(u: number, out: PathPoint = [0, 0, 0, 0]) {
+    const d = clamp(u) * length;
+    let low = 0, high = lengths.length - 1;
+    while (high - low > 1) {
+      const mid = (low + high) >> 1;
+      if (lengths[mid] < d) low = mid;
+      else high = mid;
+    }
+    const t = (d - lengths[low]) / (lengths[high] - lengths[low]);
+    for (let k = 0; k < 4; k++) out[k] = mix(samples[low][k], samples[high][k], t);
+    return out;
+  }
+  return { length, at };
 }
 
 // The same bright point the page's own light column uses.

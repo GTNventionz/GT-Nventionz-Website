@@ -243,12 +243,13 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
     const { plate, box, around } = found, t = now.time, s = view.s * dpr, f = scene.focus;
     // Buildings bend if a painting is pushed too far, so the place itself holds back.
     const cam = camera(drift, 56), dolly = clamp(move.walk * .62, -.08, .1);
+    const depth = picture(`${scene.name}-mask`);
     const living = i === 0 && !now.still && climb;
     if (living && turn % 2 === 0) { living(t); g!.fill(walkers, stairs); } // 30 a second is plenty at their size
     blend.off();
     sheet("scene", {
       res: res(), c: [(view.c[0] + shift[0]) * dpr, (view.c[1] + shift[1]) * dpr], s, dolly, cam, f,
-      tex: plate.texture, mask: picture(`${scene.name}-mask`) ?? blank, box, size: WIDE, sun: scene.sun, t: now.still ? 0 : t,
+      tex: plate.texture, mask: depth ?? blank, box, size: WIDE, sun: scene.sun, t: now.still ? 0 : t,
       lod: Math.max(0, Math.log2(plate.width / box[2] / s)),
       dusk: [now.dusk.amount * scene.dusk, now.dusk.side === "right" ? 1 : -1, now.dusk.edge, 0],
       lamp: i === 0 ? [now.lamp < 0 ? -250 : 290, now.lamp < 0 ? -80 : -120, Math.abs(now.lamp) * .75] : [0, 0, 0],
@@ -257,12 +258,10 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
       live: walkers, liveBox: STAIRS, hasLive: { int: living ? 1 : 0 },
     });
     if (now.still) return;
-    lights.path(scene.path, t, move.lead ?? 0, view.s, ([x, y], near) => {
-      const d = .15 + near * .35;
-      return [
-        view.c[0] + shift[0] + (x + cam[0] * (d - .35) + (x - f[0]) * dolly * d) * view.s,
-        view.c[1] + shift[1] + (y + cam[1] * (d - .35) + (y - f[1]) * dolly * d) * view.s,
-      ];
+    lights.path(scene.path, t, move.lead ?? 0, view.s, point => {
+      const [x, y] = point, d = depth ? point[2] : 0;
+      point[0] = view.c[0] + shift[0] + (x + cam[0] * (d - .35) + (x - f[0]) * dolly * d) * view.s;
+      point[1] = view.c[1] + shift[1] + (y + cam[1] * (d - .35) + (y - f[1]) * dolly * d) * view.s;
     });
   }
 
