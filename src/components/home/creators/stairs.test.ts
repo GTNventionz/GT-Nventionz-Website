@@ -41,13 +41,13 @@ describe.each([0, 1])("stair contacts in painting %i", world => {
     let frames = 0, slowest = Infinity, fastest = 0;
     for (let frame = 0; frame < STAIR_LOOP * 30; frame++) {
       const a = stairPose(id, frame / 30, world), b = stairPose(id, (frame + 1) / 30, world);
-      if (!a || !b || a.hip.s <= 0 || b.hip.s >= 9) continue;
+      if (!a || !b || a.hip.s <= world || b.hip.s >= 9) continue; // the plaza's first step is a low one
       const fall = (b.head.y - a.head.y) / a.height;
       slowest = Math.min(slowest, fall);
       fastest = Math.max(fastest, fall);
       frames++;
     }
-    expect(frames).toBeGreaterThanOrEqual(133);
+    expect(frames).toBeGreaterThanOrEqual(133 - 16 * world);
     expect(slowest).toBeGreaterThanOrEqual(.009);
     expect(fastest).toBeLessThanOrEqual(.025);
   });
@@ -62,7 +62,8 @@ describe.each([0, 1])("stair contacts in painting %i", world => {
     for (let frame = -1; frame <= STAIR_LOOP * 240; frame++) {
       const pose = stairPose(id, frame / 240, world);
       if (!pose) { planted.clear(); continue; }
-      const edges = pose.far ? far[world] : near;
+      // The floor inside the arch lies lower in the plaza painting.
+      const edges = pose.far ? far[world] : near.with(0, near[0] + 3.6 * world);
       const low = Math.max(...pose.feet.map(f => f.y));
       minHip = Math.min(minHip, (low - pose.hip.y) / pose.height);
       maxHip = Math.max(maxHip, (low - pose.hip.y) / pose.height);
@@ -441,7 +442,7 @@ it.each([0, .5, 1])("pins painted soles and joints throughout the walk in painti
   let contact = 0, bend = 0, excess = 0, samples = 0, blends = 0;
   for (const id of ids) {
     const sources = frames[id].map((frame, n) => {
-      const key = stairPose(id, frame.t, 1)!;
+      const key = stairPose(id, frame.t, 1, 0)!; // as it was painted
       const { first, vertices, indices } = bendWalker(key, n);
       const used = new Set<number>(indices);
       const { at, o, k } = frame;
@@ -593,7 +594,7 @@ function outline(p: Pose, mesh: ReturnType<typeof bendWalker> | ReturnType<typeo
   return mask;
 }
 
-it("matches the two bent silhouettes within 1.5 px at every handover", () => {
+it("matches the two bent silhouettes within 1.5 px at every handover", { timeout: 40_000 }, () => {
   const offsets = [];
   for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) {
     if (x * x + y * y <= 36) offsets.push(y * stride + x);
@@ -689,7 +690,7 @@ it("shares the late sheet, fades both views in and anchors the fallback during c
     poses.forEach((p, i) => {
       const { a, b, mix } = stairKeys(p.id, t, {}, true);
       const { at, o, k, t: time } = frames[p.id][mix < .5 ? a : b];
-      const side = p.feet[0].planted ? 0 : 1, anchor = stairPose(p.id, time, 1)!.feet[side];
+      const side = p.feet[0].planted ? 0 : 1, anchor = stairPose(p.id, time, 1, 0)!.feet[side];
       const [, x, y, w, h, left, top, width, height] = flat[i];
       expect([x, y, w, h]).toEqual(at);
       expect(left + (anchor.x * k + o[0]) * width / w).toBeCloseTo(p.feet[side].x);

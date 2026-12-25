@@ -426,7 +426,8 @@ const walkers=[
 
 export const STAIR_LOOP=20
 
-export function stairPose(id,seconds,world=0){
+// In the plaza painting the floor inside the arch lies a little lower.
+export function stairPose(id,seconds,world=0,arch=3.6*world){
   const {route,pace,start,lean,swing,stride}=walkers[id]
   const {path,up,far,axis,bottom}=route, direction=up?-1:1
   const phase=((seconds%STAIR_LOOP-start+2*STAIR_LOOP)%STAIR_LOOP)*pace
@@ -441,7 +442,7 @@ export function stairPose(id,seconds,world=0){
     return lerp(step(j).turn,step(j+1).turn,ramp(k,j,j+1))
   }
   const edge=s=>{
-    if(!far)return through(nearEdges,Math.max(0,Math.min(13,s)))
+    if(!far)return through(nearEdges,Math.max(0,Math.min(13,s)))+arch*ramp(s,1,0)
     if(s<0)return lerp(313,311,world)-4.25*s
     if(s>15)return lerp(highEdges[15],worldEdges[15],world)+(s-15)*12
     return lerp(through(highEdges,s),through(worldEdges,s),world)
@@ -755,7 +756,7 @@ function mesh(p,frame,edges){
 const paintings=frames.map((set,id)=>set.map(frame=>({frame,id,pose:null,mesh:null})))
 const target=[], dx=new Float32Array(9), dy=new Float32Array(9)
 function source(key){
-  return key.pose??=stairPose(key.id,key.frame.t,1)
+  return key.pose??=stairPose(key.id,key.frame.t,1,0) // as it was painted
 }
 
 function bind(key){
