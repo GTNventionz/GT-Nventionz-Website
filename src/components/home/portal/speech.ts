@@ -83,7 +83,7 @@ export function speak(line: string, [start, end]: Span, beats: number[]): Phonem
 export function lipsAt(sounds: Phoneme[], t: number) {
   let open = 0, round = 0, opening = 0, rounding = 0;
   for (const s of sounds) {
-    const reach = .032 + .52 * s.length, d = (t - s.at) / reach;
+    const reach = .034 + .54 * s.length, d = (t - s.at) / reach;
     if (d < -6 || d > 6) continue;
     const pull = s.hold * Math.exp(-d * d), wide = s.hold * Math.exp(-d * d * .4);
     open += s.open * pull;

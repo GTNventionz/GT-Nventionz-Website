@@ -15,9 +15,11 @@ export function opening(head: Head, jaw: number) {
 
 // How much of each painted mouth to show: resting, closed, on "eh", on "oo".
 // A closed lip in the middle of a sentence is the relaxed one, not the smile.
-export function mouths(amount: number, talking: number, round: number) {
-  const oo = talking * smooth((round - .3) / .25) * smooth(amount / .22);
-  const eh = (1 - oo) * smooth(amount / .32), shut = 1 - oo - eh;
+// The lips set out for the next shape early and arrive gently (`slow`); the
+// paint changes over while they pass, so no two mouths show for long.
+export function mouths(amount: number, talking: number, round: number, slow = false) {
+  const oo = talking * smooth(slow ? round / .8 : (round - .25) / .25) * smooth(amount / (slow ? .45 : .22));
+  const eh = (1 - oo) * smooth(amount / (slow ? .6 : .32)), shut = 1 - oo - eh;
   return [shut * (1 - talking), shut * talking, eh, oo];
 }
 
@@ -45,15 +47,16 @@ export function expression(head: Head) {
   };
   function set(jaw: number, lid: number, talking = 0, purse = 0) {
     const drop = opening(head, jaw), amount = drop / depth, weight = mouths(amount, talking, purse);
+    const place = mouths(amount, talking, purse, true);
     const blend = (pick: (p: typeof rest | typeof talk) => readonly number[], i: number) =>
-      paintings.reduce((sum, p, k) => sum + weight[k] * pick(p)[i], 0);
+      paintings.reduce((sum, p, k) => sum + place[k] * pick(p)[i], 0);
     values.drop = drop;
     values.speaking = drop > 0 || talking > 0 ? 1 : 0;
     values.weight = weight;
     for (let i = 0; i < 2; i++) values.corner[i] = blend(p => p.lips, i);
     values.corner[0] += (values.corner[1] - values.corner[0]) * .07 * Math.min(purse, 0) * talking;
     for (let i = 0; i < 3; i++) values.sill[i] = blend(p => p.upper, i);
-    for (let i = 0; i < 4; i++) values.gap[i] = amount * mix(talk.gap[i], round.gap[i] * loud, weight[3]);
+    for (let i = 0; i < 4; i++) values.gap[i] = amount * mix(talk.gap[i], round.gap[i] * loud, place[3]);
     values.chin = [talk.chin[0] * Math.min(1, amount), .48 * drop];
     values.lid = lid;
     for (let i = 0; i < head.lids.length; i++) {

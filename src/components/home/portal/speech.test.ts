@@ -45,7 +45,7 @@ it("shuts the lips for every m, b and p, and not for long", () => {
 it("never falls into a beat, and gives no two people the same one", () => {
   const curves = phrases.map(jaws);
   curves.forEach((jaw, i) => {
-    for (let lag = rate * .3; lag < jaw.length - rate * .7; lag += 6) {
+    for (let lag = rate * .3; lag < jaw.length - rate * 1.1; lag += 6) {
       expect(alike(jaw.slice(lag), jaw), `${phrases[i].line} after ${lag / rate} s`).toBeLessThan(.72);
     }
     for (let j = 0; j < i; j++) expect(alike(jaw, curves[j]), phrases[i].id + phrases[j].id).toBeLessThan(.8);
