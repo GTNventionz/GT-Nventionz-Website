@@ -61,13 +61,13 @@ export function jawAt(t: number, seed: number) {
   return .1 + .82 * syllable ** 1.3 * stress;
 }
 
-// Short bursts that die away, on the smile. The eyes narrow with them: a mouth
-// that only opens looks like a word without its sound.
+// One smile that opens, shakes a little and closes again. Anything livelier
+// looks like words without their sound. The eyes narrow, but stay open.
 function laughAt(t: number, { laughs, chuckle }: Voice, seed: number) {
   if (!laughs) return { jaw: 0, squint: 0 };
-  const [from, to] = laughs, glee = smooth((t - from) / .3) * smooth((to + .1 - t) / .6);
-  const ha = .5 + .5 * Math.sin(TAU * (3.6 + .25 * Math.abs(chuckle ?? 2)) * (t - from) + seed);
-  return { jaw: glee * (.2 + .24 * ha * (1 - .5 * (t - from) / (to - from))), squint: .42 * glee };
+  const [from, to] = laughs, glee = smooth((t - from) / .42) * smooth((to + .25 - t) / .75);
+  const shake = Math.sin(TAU * (3.6 + .25 * Math.abs(chuckle ?? 2)) * (t - from) + seed);
+  return { jaw: glee * (.33 + .035 * shake), squint: .17 * glee };
 }
 
 export function mouthAt(t: number, voice: Voice, seed: number): Omit<Mouth, "lid"> {

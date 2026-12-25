@@ -110,13 +110,15 @@ it("blinks on its own time: in mid-sentence too, and seldom right after a line",
   expect(phrases.filter(p => shut({ ...p, start: p.end }, .1, .8)).length).toBeLessThan(phrases.length / 3);
 });
 
-it("laughs with the eyes, and in bursts that no word has", () => {
+it("laughs with one open smile, not with silent words", () => {
   for (const [scene, roles] of Object.entries(scenes)) for (const [who, { laughs: [from, to] }] of Object.entries(roles)) {
     const look = (t: number) => CASTS[scene as keyof typeof scenes].draw(t, calm).looks[who];
-    const row = Array.from({ length: Math.round((to - from) * rate) }, (_, i) => look(from + i / rate));
-    expect(Math.max(...row.map(m => m.lid)), who).toBeGreaterThan(.35);
-    expect(Math.max(...row.map(m => m.jaw)), who).toBeLessThan(.48);
-    expect(row.filter((m, i) => i && i < row.length - 1 && m.jaw > row[i - 1].jaw && m.jaw >= row[i + 1].jaw).length, who).toBeGreaterThanOrEqual(3);
-    expect(row.every(m => m.talking < 1), who).toBe(true);
+    const row = Array.from({ length: Math.round((to - from - .8) * rate) }, (_, i) => look(from + .42 + i / rate));
+    const jaw = row.map(m => m.jaw);
+    expect(Math.max(...jaw) - Math.min(...jaw), who).toBeLessThan(.15);
+    expect(Math.max(...jaw), who).toBeLessThan(.48);
+    // Narrowed eyes, not closed ones.
+    expect(Math.max(...row.map(m => m.lid)), who).toBeGreaterThan(.12);
+    expect(Math.max(...row.map(m => m.lid)), who).toBeLessThan(.25);
   }
 });

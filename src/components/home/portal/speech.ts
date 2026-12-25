@@ -21,13 +21,13 @@ export const LINES: Record<string, string[]> = {
     "sou wi put evri Order in da wan plEis, and nau bouq av as kan sI da houl dei",
   ],
   "founders-elder": ["ai rimEmber", "wi wer lAki"],
-  "founders-listener": ["and sou hau lOng did it teik bifOr it woz peing", "did yu ever wont tu kwIt, or did dat help yu"],
+  "founders-listener": ["bat did it wErk, or did yu hav tu xEinj it leita", "did yu ever wont tu kwIt, or did dat help yu"],
   "business-host": [
-    "dis iz da peij dei sI, wen dei skan da koud bai da tIl, sou noubadi wEits",
+    "sou wot yor kastoma sIz, iz jast wan veri smol bAtan, and dats Ol",
     "and wen yu ran aut av brEd, jast pres dis, its gOn of da peij in a sEkand or tu",
   ],
   "business-owner": ["and dAts ol ai hav tu du", "mai rEgulaz wil lav it"],
-  "business-elder": ["ai never qot aid lAik moubail founz", "kan yu xOu mai doter hau tu dU dis"],
+  "business-elder": ["mai sista wud neva bilIv it, bat ai du", "kan yu xOu mai doter hau tu dU dis"],
 };
 
 // How far the lips part, how round they are (below zero is spread), how long
