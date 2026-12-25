@@ -92,6 +92,7 @@ export function startStudio(
         fill(level, water, now);
       }
       if (water === 1) {
+        if (!draw) paint();
         prepared = true;
         show();
         if (!draw || reduced.matches) slide();
@@ -110,6 +111,10 @@ export function startStudio(
     last = 0;
     schedule();
   }
+  function motion() {
+    paint();
+    resume();
+  }
   const visibility = new IntersectionObserver(([entry]) => {
     active = entry.isIntersecting;
     resume();
@@ -118,14 +123,21 @@ export function startStudio(
   dimensions.observe(canvas);
   visibility.observe(canvas);
   document.addEventListener("visibilitychange", resume);
-  reduced.addEventListener("change", resume);
+  reduced.addEventListener("change", motion);
+
+  async function animate() {
+    const sheet = new Image();
+    sheet.decoding = "async";
+    sheet.src = "/hero/creators/heads.webp";
+    const [scene] = await Promise.all([import("./scene.mjs"), sheet.decode()]);
+    return (painting: HTMLImageElement) => scene.createScene(painting, sheet);
+  }
 
   async function load() {
     const {signal} = cancel;
-    const [blob, scene] = await Promise.all([
-      getArtwork(signal, v => { desired = v; }),
-      reduced.matches ? null : import("./scene.mjs").catch(() => null),
-    ]);
+    const artwork = getArtwork(signal, v => { desired = v; });
+    const cast = reduced.matches ? null : animate().catch(() => null);
+    const blob = await artwork;
     if (signal.aborted) return;
     const source = URL.createObjectURL(blob);
     const decoded = new Image();
@@ -140,15 +152,20 @@ export function startStudio(
     if (!context) throw new Error("Canvas unavailable");
     resize();
     image = decoded;
+    desired = 1;
+    schedule();
+
+    const create = await cast;
+    if (!create || signal.aborted) return;
     try {
-      draw = scene?.createScene(image);
+      draw = create(decoded);
+      if (prepared) skipped = true;
       paint();
+      resume();
     } catch {
       draw = undefined;
       paint();
     }
-    desired = 1;
-    schedule();
   }
 
   load().catch(() => {
@@ -191,7 +208,7 @@ export function startStudio(
       dimensions.disconnect();
       visibility.disconnect();
       document.removeEventListener("visibilitychange", resume);
-      reduced.removeEventListener("change", resume);
+      reduced.removeEventListener("change", motion);
     },
   };
 }

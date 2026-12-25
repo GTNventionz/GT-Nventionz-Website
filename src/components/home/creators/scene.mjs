@@ -1,3 +1,4 @@
+import {createHeads,phrase} from './heads.mjs'
 import {changes,cloth,flatChanges,frames,size} from './walkers.mjs'
 
 /**
@@ -6,19 +7,16 @@ import {changes,cloth,flatChanges,frames,size} from './walkers.mjs'
  * All coordinates below refer to the unscaled illustration. Rendering a frame
  * has no clock side effects, so the caller may pause or seek at any time.
  */
-export function createScene(image) {
+export function createScene(image,sheet) {
   const width = image.naturalWidth ?? image.width;
   const height = image.naturalHeight ?? image.height;
   if (width !== 1254 || height !== 1254) {
     throw new Error('The living bulb requires its original 1254 by 1254 artwork.');
   }
 
-  const rig = createRig(image);
+  const rig = createRig(image,sheet);
   const stairs = createStairs(rig);
-  const actors = [
-    createLead(rig), createDesk(rig),
-    createWest(rig), createEast(rig)
-  ];
+  const actors = createActors(rig);
   rig.backdrop(terraces);
   const background = rig.finish();
 
@@ -277,47 +275,17 @@ function createIgnition() {
 }
 
 // One set of pivots and masks in the coordinates of the original 1254 px illustration.
-function createRig(art) {
+function createRig(art,sheet) {
   const N=1254, entries=[], backgrounds=[]
-  const ramp=x=>x<=0?0:x>=1?1:x*x*(3-2*x)
-  const beat=(t,at,d)=>ramp(1-Math.abs(t-at)/d)
-  // The downstroke is faster than the relaxed opening. A closed eyelid
-  // holds for two frames, even if a slower display skips the exact cue.
-  function blink(t,at){
-    for(const a of at){
-      const d=t-a
-      if(d>-.08&&d<.136)return d<0?ramp((d+.08)/.068):1-ramp((d-.025)/.111)
-    }
-    return 0
-  }
-  // Keep the strongest jaw accent while blending overlapping lip shapes.
-  // A pause between words always returns to the character's resting mouth.
-  function phrase(t,accents){
-    let open=0,total=0,weighted=0
-    for(const [at,width,strength,shape=0] of accents){
-      const size=beat(t,at,width)*strength
-      open=Math.max(open,size)
-      total+=size
-      weighted+=size*shape
-    }
-    return {open,round:total?weighted/total:0}
-  }
-  function key(t,frames){
-    for(let i=1;i<frames.length;i++){
-      const [to,b]=frames[i]
-      if(t<=to){
-        const [from,a]=frames[i-1]
-        return a+(b-a)*ramp((t-from)/(to-from))
-      }
-    }
-    return frames[frames.length-1][1]
-  }
   function layer(){
     const el=document.createElement('canvas')
     el.width=el.height=N
     return el.getContext('2d',{willReadFrequently:true})
   }
-  const mask=layer()
+  const mask=layer(),plate=layer()
+  plate.drawImage(art,0,0,N,N)
+  const data=plate.getImageData(0,0,N,N),rgba=data.data
+  const heads=createHeads(sheet,rgba)
   // Blend static details back into the painted joint repairs just once, before
   // playback. Restrict the soft mask to the small piece of scenery in question.
   function restore(c,x,y,width,height,edge,feather){
@@ -337,7 +305,7 @@ function createRig(art) {
     mask.fill(path)
     mask.lineJoin='round';mask.lineWidth=2.2;mask.stroke(path)
     entries.push({path,fill})
-    return function pose(c,degrees=0,dx=0,dy=0,detail=null){
+    return function pose(c,degrees=0,dx=0,dy=0,detail=null,t=0){
       c.save()
       c.translate(x+dx,y+dy)
       c.rotate(degrees*Math.PI/180)
@@ -345,16 +313,13 @@ function createRig(art) {
       c.save();c.clip(path)
       c.drawImage(art,0,0,N,N)
       c.restore()
-      if(detail)detail(c)
+      if(detail)detail(c,t)
       c.restore()
     }
   }
   function finish(){
     // Reconstruct the narrow strips revealed by the joints once at startup.
     // Skip every other joint when sampling edges, so a moving hand leaves no double.
-    const plate=layer()
-    plate.drawImage(art,0,0,N,N)
-    const data=plate.getImageData(0,0,N,N),rgba=data.data
     const m=mask.getImageData(0,0,N,N).data
     const inside=i=>m[4*i+3]>35
     const dirs=[-1,1,-N,N],pos=[],weights=[]
@@ -385,7 +350,7 @@ function createRig(art) {
     mask.canvas.width=1
     return plate.canvas
   }
-  return {art,part,beat,blink,key,phrase,restore,finish,backdrop:paint=>backgrounds.push(paint)}
+  return {art,part,heads,restore,finish,backdrop:paint=>backgrounds.push(paint)}
 }
 
 // The lower treads are behind the group in the opening. Keep the
@@ -1194,23 +1159,40 @@ export function createStairs({art,backdrop},detail=1){
   }
 }
 
-function createLead({art,part,beat,blink,key,phrase,restore,backdrop}){
+export function createActors(rig){
+  const ramp=x=>x<=0?0:x>=1?1:x*x*(3-2*x)
+  const beat=(t,at,d)=>ramp(1-Math.abs(t-at)/d)
+  // The downstroke is faster than the relaxed opening. A closed eyelid
+  // holds for two frames, even if a slower display skips the exact cue.
+  function blink(t,at){
+    for(const a of at){
+      const d=t-a
+      if(d>-.08&&d<.136)return d<0?ramp((d+.08)/.068):1-ramp((d-.025)/.111)
+    }
+    return 0
+  }
+  function key(t,frames){
+    for(let i=1;i<frames.length;i++){
+      const [to,b]=frames[i]
+      if(t<=to){
+        const [from,a]=frames[i-1]
+        return a+(b-a)*ramp((t-from)/(to-from))
+      }
+    }
+    return frames[frames.length-1][1]
+  }
+  const tools={...rig,beat,blink,key}
+  return [createWest(tools),createEast(tools),createLead(tools),createDesk(tools)]
+}
+
+function createLead({art,part,beat,blink,key,heads,restore,backdrop}){
+  const leanCues=[[0,0],[.5,0],[1.26,1.4],[2.2,1.4],[3.04,2.2],[3.64,0],
+    [5,0],[5.66,2.6],[6.28,1.9],[7.34,.4],[8.5,.4],[9.74,0],[10,0]]
+  const smileCues=[[0,.44],[.5,.03],[2.24,.15],[2.87,.42],[3.31,.04],[4.24,.67],[4.93,.11],
+    [5.33,0],[6.7,.26],[7.05,.05],[7.85,.1],[8.31,.75],[8.8,.26],[9.57,.82],[10,.44]]
+  const leadBlinks=[.49,2.29,5.065,6.81,8.55]
   // The host speaks first and then invites a reply. Her forearm turns at the elbow,
   // the wrist follows its arc and the palm holds the pose a few frames longer.
-  const head=part(`M383 680 L373 687 Q344 690 329 713 L317 733 Q312 736 310 727
-    Q301 720 296 696 Q287 693 295 677 Q287 671 293 664 Q299 662 298 658
-    Q296 651 303 645 Q299 637 311 628 L313 623 Q306 615 319 610
-    Q320 603 335 604 Q336 598 354 599 Q357 594 366 595 Q372 588 384 590
-    Q394 586 402 593 Q409 588 415 597 Q426 594 426 609
-    Q435 615 436.2 627 Q437 632 436.8 637 L437.6 639
-    C439 643 447 646 446.4 650 Q446 653 441.3 655 Q440.7 657 443 657
-    Q442.8 659 441.1 661 L440.7 664.7 L430 663 L424 675 L416 678
-    Q413 681 412 686 Q410 690 406 694 L389 691 Z`,395,674)
-  // Keep the entire jaw, including the reflected light under her chin, attached
-  // to the hinge. This also lets the teeth disappear when she stops talking.
-  const jaw=part(`M428.7 661.6 Q434.9 665.7 441.25 665.25 Q444 668 439.3 673
-    C442 681 438 683 435.1 683 L420 682.3 Q414 682 411 685.3
-    Q409 686 407 678 L407 662 Q417 666 428.7 661.6Z`,406,661)
   const arm=part(`M376 789 Q394 777 398 770 L433 740 Q444 727 457 704
     L464 697 Q471 696 475 709 L469 721 L450 760 L456 775
     Q433 788 407 814 Q380 825 374 798Z`,392,794,c=>{
@@ -1239,110 +1221,23 @@ function createLead({art,part,beat,blink,key,phrase,restore,backdrop}){
     [8.88,.5],[9.17,-1.7],[9.66,0],[10,0]]
   const dialogue=[
     // Introduce the first location. Pause to let the pin land, then ask for feedback.
-    [.84,.113,.39,.18],[1.06,.16,.76,.76],[1.36,.174,.51,0],[1.78,.23,.91,.12],
-    [2.06,.117,.37,.62],[2.38,.175,.42,0],[2.69,.176,.75,.19],[2.94,.186,.52,.78],
+    [.84,.113,.39],[1.06,.16,.76],[1.36,.174,.51],[1.78,.23,.91],
+    [2.06,.117,.37],[2.38,.175,.42],[2.69,.176,.75],[2.94,.186,.52],
     // Select the second location and turn the discussion over to the sketcher.
-    [5.45,.17,.63,.24],[5.7,.115,.39,.76],[5.94,.155,.48,0],
-    [6.32,.19,.86,.06],[6.66,.15,.65,.79],[6.88,.127,.35,0],
+    [5.45,.17,.63],[5.7,.115,.39],[5.94,.155,.48],
+    [6.32,.19,.86],[6.66,.15,.65],[6.88,.127,.35],
     // Acknowledge the proposed change.
-    [8.9,.16,.49,.59],[9.16,.19,.79,.05],[9.43,.144,.49,0]
+    [8.9,.16,.49],[9.16,.19,.79],[9.43,.144,.49]
   ]
-  const browMask=new Path2D('M419.6 634.5 Q424.4 624.6 434.4 627.5 L434.3 633.6 Q425.7 630.9 420 636.1Z')
-  // Composite near the resolution of the original brushwork. Drawing the iris
-  // and mouth edges directly on the enlarged view made them look like ink.
-  const features=document.createElement('canvas')
-  features.width=64;features.height=102
-  const detail=features.getContext('2d')
-  detail.scale(1.25,1.25);detail.translate(-403,-613)
-  function expression(c,t){
-    const gaze=key(t,focus),shut=blink(t,[.49,2.29,5.065,6.81,8.55])
-    const question=beat(t,3.06,.69),answer=beat(t,8.99,.53)
-    const smile=key(t,[[0,.44],[.5,.03],[2.24,.15],[2.87,.42],[3.31,.04],[4.24,.67],[4.93,.11],
-      [5.33,0],[6.7,.26],[7.05,.05],[7.85,.1],[8.31,.75],[8.8,.26],[9.57,.82],[10,.44]])
-    const {open,round}=phrase(t,dialogue)
-    const lift=question*1.64+answer*.77+.5*beat(t,6.39,.38)
-    const chin=7.1*open+5.25*smile-6.49
-    // Soft gradient in the oral cavity. The top lip holds while the jaw travels.
-    const inside=c.createLinearGradient(429,660.5,441,666)
-    inside.addColorStop(0,'#642504');inside.addColorStop(.59,'#4e1709');inside.addColorStop(1,'#a64424')
-    c.fillStyle=inside
-    c.beginPath();c.moveTo(428.7,661.2)
-    c.quadraticCurveTo(432.3,664.3-round*open,440.95,663.1-round*open)
-    c.lineTo(440.65,668.2);c.lineTo(432.6,669.2);c.quadraticCurveTo(429,665,428.7,661.2);c.fill()
-    // The corner of the smile closes toward the lips on round vowels.
-    const purse=open*round
-    if(purse>0){
-      c.save();c.globalAlpha=purse
-      c.fillStyle='#853707';c.beginPath()
-      c.moveTo(427.7,660.2);c.quadraticCurveTo(431,661.2,437,660.5)
-      c.quadraticCurveTo(432,663.5,437,666.8);c.lineTo(427.4,665.2);c.fill()
-      c.restore()
-    }
-    jaw(c,chin,.39*purse,0)
-    const rest=Math.min(1,Math.max(0,(-chin-2.85)/2.58))
-    if(rest>0){
-      c.save();c.globalAlpha=rest
-      const shade=c.createLinearGradient(429,661,442,663)
-      shade.addColorStop(0,'#521505');shade.addColorStop(.7,'#762205');shade.addColorStop(1,'#ba5329')
-      c.fillStyle=shade
-      c.beginPath();c.moveTo(428.5,661.2);c.quadraticCurveTo(435,661.8,441.6,660.5)
-      c.lineTo(441.6,661.9);c.quadraticCurveTo(436,664.3,428.5,661.2);c.fill()
-      c.restore()
-    }
-    // Lift the actual painted brow for the question, keeping its fine tapered ends.
-    if(lift>.01){
-      c.save();c.translate(0,-lift)
-      c.clip(browMask);c.drawImage(art,0,0);c.restore()
-      c.save();c.clip(browMask);c.drawImage(art,0,-lift);c.restore()
-    }
-    // Rebuild the eye in profile. The lit crescent, iris and catchlight are
-    // occluded together as the upper lid meets the lower one.
-    const bottom=639.25+.76*gaze
-    const aperture=(1-shut)*(4.44-.74*smile+.35*lift-1.6*Math.max(gaze,0))
-    const socket=c.createRadialGradient(428.6,638.2,2.86,428.6,638.2,6.25)
-    socket.addColorStop(0,'#a95012');socket.addColorStop(.7,'#aa5416cb');socket.addColorStop(1,'#ac591800')
-    c.fillStyle=socket;c.fillRect(421,631,15,14)
-    if(shut<.9){
-    c.beginPath();c.moveTo(423.3,bottom+.14)
-    c.bezierCurveTo(426,bottom+.35-aperture*.25,430.5,bottom+1.6-aperture*1.65,432.8,bottom-.68-aperture*.83)
-    c.quadraticCurveTo(433.4,bottom-1.2,432.1,bottom-.38)
-    c.quadraticCurveTo(427.2,bottom+1.11,423.3,bottom+.14)
-    c.save();c.clip()
-    const ivory=c.createLinearGradient(426,635,430,639)
-    ivory.addColorStop(0,'#74310d');ivory.addColorStop(1,'#f9d494')
-    c.fillStyle=ivory;c.fillRect(422,632,13,10)
-    const ix=430.09-1.10*gaze,iy=637.25+1.68*gaze
-    c.fillStyle='#401907';c.beginPath();c.ellipse(ix,iy,2.17,2.68,-.13,0,Math.PI*2);c.fill()
-    c.fillStyle='#1c0c05';c.beginPath();c.ellipse(ix+.26,iy,1.15,1.9,0,0,Math.PI*2);c.fill()
-    c.fillStyle='#fff9d6';c.beginPath();c.arc(ix+.72,iy-.52,.81,0,Math.PI*2);c.fill()
-    c.restore()
-    }
-    c.beginPath();c.moveTo(422.25,bottom-.34)
-    c.bezierCurveTo(425,bottom+1-aperture*.16,430.5,bottom+1.6-aperture*1.65,432.96,bottom-.65-aperture*.83)
-    c.quadraticCurveTo(431,bottom+2.77-aperture*1.18,424,bottom+.94)
-    c.fillStyle='#371505';c.fill()
-    c.beginPath();c.moveTo(436.5,bottom-1.5)
-    c.quadraticCurveTo(438.2,bottom-1.45,439.1,bottom-1.69-aperture*.42)
-    c.quadraticCurveTo(438.45,bottom,436.7,bottom-.5);c.fill()
-  }
   const tablet=new Path2D('M477 726 L542 718 Q544 718 546 722 L571 777 Q573 781 568 781 L506 790 Q503 790 502 786Z')
-  // The host can uncover the architecture behind her. Continue the vault, jacket
-  // and illuminated edge of the projection behind those silhouettes.
+  // The hand uncovers the wall and the luminous rim of the projection.
   function underpaint(c){
     function wash(d,x,y,w,h,stops){
       const g=c.createLinearGradient(x,y,x+w,y+h)
       stops.forEach(([at,col])=>g.addColorStop(at,col))
       c.fillStyle=g;c.fill(new Path2D(d))
     }
-    wash('M290 677 L311 640 L317 606 L384 584 L426 593 L442 641 L450 649 L440 684 L416 691 L390 674 L318 730Z',
-      297,635,142,0,[[0,'#f7b864'],[.24,'#f9b960'],[.6,'#ab5e25'],[1,'#bf7940']])
-    // Keep architectural highlights intact above the hair.
-    c.save()
-    c.clip(new Path2D('M284 674 L304 617 L355 582 L419 562 L450 583 L450 625 L428 606 L421 594 Q392 582 353 596 L333 599 L321 606 L309 611 L302 624 L296 636Z'))
-    c.drawImage(art,0,0);c.restore()
-    wash('M297 675 L313 652 L368 607 L390 625 L389 682 Q338 695 319 730Z',
-      320,660,51,27,[[0,'#31180c'],[1,'#130d0a']])
-    wash('M433 687 Q457 663 493 669 L507 666 L533 682 L535 695 L531 703 L472 718 L450 753 L438 738Z',
+    wash('M449 687 Q457 663 493 669 L507 666 L533 682 L535 695 L531 703 L472 718 L450 753 L438 738Z',
       445,708,83,-24,[[0,'#cb8648'],[.62,'#ce8952'],[.7,'#c7844b'],[1,'#de935b']])
     wash('M429 743 L439 733 Q445 744 454 765 L462 776 L457 791 L413 796 L412 773Z',
       447,743,-18,41,[[0,'#56586a'],[.48,'#292f39'],[1,'#0e1114']])
@@ -1357,7 +1252,7 @@ function createLead({art,part,beat,blink,key,phrase,restore,backdrop}){
     const v=vault.getContext('2d')
     v.drawImage(c.canvas,277,569,277,201,0,0,277,201)
     c.save()
-    c.clip(new Path2D('M301 665 L303 612 Q357 570 414 580 L440 626 L453 669 Q515 635 539 692 L531 704 L481 714 L448 746 L441 727 L424 697 L406 684 L330 664Z'))
+    c.clip(new Path2D('M453 669 Q515 635 539 692 L531 704 L481 714 L448 746 L441 727Z'))
     c.filter='blur(3.2px)';c.drawImage(vault,277,569);c.restore()
     // Continue the map's luminous rim beneath the original fingertip. Feather
     // the join into the source pixels both above and below the occlusion.
@@ -1370,40 +1265,15 @@ function createLead({art,part,beat,blink,key,phrase,restore,backdrop}){
       fall.addColorStop(.69,col);fall.addColorStop(1,'#ffdb9700')
       c.lineWidth=w;c.strokeStyle=fall;c.stroke(rim)
     }
-    // The tight curls and collar overlap behind the ear when she inclines her head.
-    c.save()
-    c.clip(new Path2D('M309 699 L352 634 L382 634 L370 691 Q339 701 319 729Z'))
-    c.drawImage(art,1,6);c.restore()
     c.save()
     c.clip(new Path2D('M441 735 Q449 758 461 769 L463 783 L439 792 L411 781 L426 755Z'))
     c.filter='blur(1.7px)';c.drawImage(vault,277,569);c.restore()
     c.save()
     c.clip(new Path2D('M408 694 Q432 698 437 724 L442 732 L429 748 L403 718Z'))
     c.drawImage(art,0,0);c.restore()
-    // Keep the neck attached to the chest. Only the jaw and the shadow
-    // immediately under it should turn with the head.
-    c.save()
-    c.clip(new Path2D('M362 665 L402 665 L414 678 Q411 688 410 691 L415 718 L366 710Z'))
-    c.drawImage(art,0,0);c.restore()
-    // The small dark curl in the source ends behind her jaw. Continue the
-    // illuminated wall in the space uncovered as she looks up.
-    c.save()
-    c.clip(new Path2D('M414 679 L423 679 L425 692.6 Q414 691 410.5 691Z'))
-    c.drawImage(c.canvas,425,679,3,14,410,679,16,14);c.restore()
   }
-  // Hold the lower curls, collar and throat in the shoulder's space. Blend
-  // into the moving neck above the collar and below the hoop earring.
-  const collar=document.createElement('canvas')
-  collar.width=165;collar.height=117
-  {
-    const c=collar.getContext('2d')
-    c.translate(-280,-640)
-    const fade=c.createLinearGradient(398,675,394,691)
-    fade.addColorStop(0,'#0000');fade.addColorStop(1,'#000')
-    c.fillStyle=fade
-    c.fill(new Path2D('M280 640 H400 Q416 660 410.2 690.8 Q430 694 432 740 H280Z'))
-    c.globalCompositeOperation='source-in';c.drawImage(art,0,0)
-  }
+  const glass=new Path2D('M255 568 H470 V765 H329.5 L255 624Z')
+  const tabletEdge=new Path2D('M468 726 Q469 720 476 719 L538 713 L549 716 L555 743 L482 758Z')
   function accent(c,x,y,r,u,color){
     if(u<=0||u>=1)return
     c.save();c.globalAlpha=Math.sin(Math.PI*u)**.6;c.strokeStyle=color
@@ -1411,9 +1281,10 @@ function createLead({art,part,beat,blink,key,phrase,restore,backdrop}){
     c.arc(x,y,r*(.25+.75*u),0,2*Math.PI);c.stroke()
     c.restore()
   }
+  const pins=[[1.05,632,'#dda2ff',553,612],[5.92,654,'#ebff69',654,591]]
   function demo(c,t){
     // Two changes of selection on the tablet propagate to the matching projected cards.
-    for(const [at,y,color,px,py] of [[1.05,632,'#dda2ff',553,612],[5.92,654,'#ebff69',654,591]]){
+    for(const [at,y,color,px,py] of pins){
       const dt=t-at
       if(dt<0||dt>1.85)continue
       const f=beat(dt,.47,.45)
@@ -1440,15 +1311,13 @@ function createLead({art,part,beat,blink,key,phrase,restore,backdrop}){
   backdrop(underpaint)
   return function(c,t){
     demo(c,t)
-    const lean=key(t,[[0,0],[.5,0],[1.26,1.4],[2.2,1.4],[3.04,2.2],[3.64,0],
-      [5,0],[5.66,2.6],[6.28,1.9],[7.34,.4],[8.5,.4],[9.74,0],[10,0]])
-    detail.clearRect(403,613,52,82)
-    expression(detail,t)
-    head(c,key(t,nods),lean,.72*beat(t,4.12,.33)+.55*beat(t,8.15,.33),
-      p=>p.drawImage(features,403,613,51.2,81.6))
-    // Hold the near shoulder, glass and the top edge of the tablet in front of the joints.
-    c.drawImage(collar,280,640)
-    c.save();c.clip(new Path2D('M468 726 Q469 720 476 719 L538 713 L549 716 L555 743 L482 758Z'))
+    const lean=key(t,leanCues)
+    const smile=key(t,smileCues)
+    c.save();c.clip(glass)
+    heads.lead(c,key(t,nods),lean,.72*beat(t,4.12,.33)+.55*beat(t,8.15,.33),
+      blink(t,leadBlinks),key(t,focus),phrase(t,dialogue,ramp(smile,.15,.65)))
+    c.restore()
+    c.save();c.clip(tabletEdge)
     c.drawImage(art,0,0);c.restore()
     const a=key(t,elbowBeats),b=key(t,palmBeats),r=a*Math.PI/180
     const dx=70*(Math.cos(r)-1)+80*Math.sin(r),dy=70*Math.sin(r)-80*(Math.cos(r)-1)
@@ -1458,7 +1327,18 @@ function createLead({art,part,beat,blink,key,phrase,restore,backdrop}){
 }
 
 // Foreground design review. Coordinates are in the 1254 px illustration.
-function createDesk({part,key,beat,phrase,blink,art,backdrop}){
+function createDesk({part,key,heads,blink,backdrop}){
+  const downCues=[[0,0],[1.82,0],[1.98,1],[3,1],[3.15,0],[5.47,0],[5.65,1],[6.83,1],[7.04,0],[10,0]]
+  const tiltCues=[[0,0],[.8,.4],[1.39,3.1],[1.96,2.6],[2.38,-5.7],[3.12,-4.8],
+    [3.58,6.4],[3.87,4.9],[4.2,5.2],[4.45,1.6],[4.85,3.5],[5.67,1.8],
+    [6.19,-5.4],[6.75,-5.1],[7.21,2.7],[7.87,2.6],[8.17,-2.8],[8.61,1.8],[9.6,.4],[10,0]]
+  const makerBlinks=[1.88,3.075,6.92]
+  const pageCues=[[0,1],[2.85,1],[3.03,0],[4.53,0],[4.73,1],[6.46,1],[6.65,0],[8.33,0],[8.51,1],[10,1]]
+  const lookCues=[[0,0],[1.2,-2.1],[1.8,-1.6],[2.63,-3.1],[3,-2.5],[3.54,8.2],
+    [3.96,7.7],[4.22,4.8],[4.52,6.6],[4.68,6.1],[5.15,-3],[5.67,-2.1],
+    [6.33,-3.4],[6.64,-2.1],[7.09,9.9],[7.56,7.7],[7.84,8.9],[8.09,5.2],[8.39,7.3],
+    [8.52,7.1],[9.04,-2.1],[9.53,-1.5],[10,0]]
+  const writerBlinks=[2.94,4.63,6.55,8.41]
   const rad=Math.PI/180
   const paint=(c,color,d)=>{
     c.fillStyle=color
@@ -1468,87 +1348,6 @@ function createDesk({part,key,beat,phrase,blink,art,backdrop}){
     const g=c.createLinearGradient(x1,y1,x2,y2)
     colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v))
     return g
-  }
-  // The head rests on the first knuckle. Leave the collar and ribbed cuff on
-  // the body so the neck can pivot inside them.
-  const listener=part(`M787.8 664.3 Q787 659.4 792 654 Q791 652 793.4 645
-    L792 643 Q791.3 642 794.8 629.4 Q789.8 629 789.3 614 L799.4 612.3
-    Q805 605 806.2 599.4 Q804.4 596.2 807 592 C806 583 815 575 825 578
-    Q830 574.5 836 579 C853 579 865 582 869 592 C878 595 880 606 880 616.5
-    Q860 622 859.4 635 C860 641 854 651.6 844.8 652.5 Q841.8 653 839.8 651
-    Q833 667.5 811 670 L806 672 Q801 661.7 798 663.3 Z`,799,663)
-  const fist=part(`M787.8 663.3 L795 663.3 Q798.8 659.5 805.4 666.4 Q812.8 674 810 684
-    Q808.2 691 814.7 704 L795.7 712 Q794.4 701 788 699 Q784 697 780 686
-    C773 680 774.9 671.9 781.1 670.9 L782 668.8 Q783 667 785.1 667.3 Z`,806,709,'#56280b')
-  const designer=part(`M858 658 Q858.7 641 863.5 636 Q866 625.6 880 617
-    C893 609 918 609 932.5 624.6 C943 612 962 615 961 629
-    C977.8 638 970 666 950.9 661.6 C954.9 672.4 949.9 683 934.1 685.3
-    Q925 684 914 676 Q915 698 891.4 706.6 C880 710.5 866.9 714.3 869.4 702.8
-    Q869.6 700.4 866 698.5 L865 697 Q867.2 695.9 863 691.5 L862.7 685.8
-    Q853 686.9 856.4 680 Q863 668 858 658Z`,913,704)
-  const collar=new Path2D('M894 718 C906 714 918 706 925 706 Q940 708 947 707 L954 702 L946 722 H894Z')
-  // Feather the painterly skin and cast shadows across the joint. These tiles
-  // stay attached to their own landmarks rather than to the background.
-  function skin(x,y,w,h,edge,radius){
-    const tile=document.createElement('canvas')
-    tile.width=w;tile.height=h
-    const b=tile.getContext('2d')
-    b.translate(-x,-y)
-    b.filter='blur('+radius+'px)'
-    b.fill(new Path2D(edge))
-    b.filter='none'
-    b.globalCompositeOperation='source-in'
-    b.drawImage(art,0,0)
-    return c=>c.drawImage(tile,x,y)
-  }
-  const nape=skin(884,654,58,58,'M887 670 H932 L933 691 Q919 690 898 703 L891 704Z',2.2)
-  const neckline=skin(800,642,64,52,'M813 675 Q836 669 845 653 L848 654 L860 659 L835 689 L810 692Z',2.5)
-  // The neckline stays with the sweater. Continue the stone courses and
-  // reflected light behind the bun where her raised chin reveals the wall.
-  backdrop(c=>{
-    paint(c,wash(c,953,655,949,697,['#eaa561','#d38b4e','#db935c','#ce8b59']),
-      'M920 646 L962 654 L960 665 L954 674 L949 682 L944 698 L950 705 L918 711Z')
-    paint(c,wash(c,948,677,948,681,['#e4ac73','#ffe3aa','#dc965c']),'M929 677 H951 V681 H929Z')
-    paint(c,wash(c,949,701,947,707,['#ffdbab','#ce864c','#ecab71']),'M941 700 Q947 699 952 703 L950 709 H941Z')
-    // Replace the entire old chin impression with the far shoulder. A narrow
-    // patch at the outline would leave a second jaw when her chin lifts.
-    paint(c,wash(c,868,648,864,712,['#311402','#653515','#4b2406','#52280b']),
-      'M847 634 Q875 648 890 655 L921 672 L917 710 L898 716 Q888 717 866 711 Q876 690 855 683 L855 670 Q856 657 847 654Z')
-    paint(c,wash(c,868,692,862,704,['#45200600','#2c0f0485','#3c1b0490','#9b572400']),
-      'M856 682 Q877 669 892 681 Q875 693 865 711 Q865 693 856 682Z')
-    paint(c,wash(c,877,699,878,716,['#36140400','#33130395','#5d3013a2','#47230800']),
-      'M852 712 Q866 691 906 698 L913 715 Q875 711 852 712Z')
-    // Remove the original shadow from the shirt before drawing the moving neck.
-    paint(c,wash(c,849,635,853,659,['#261303','#391a07','#48250c']),
-      'M817 626 L867 633 L863 655 Q857 662 851 654 L837 661 L813 646Z')
-  })
-
-  // Shoulder anchors stay fixed. Only the ends beneath the ear and jaw turn,
-  // keeping the throat continuous even when the head lifts away from the table.
-  function designerNeck(c,look){
-    const co=Math.cos(look*rad),si=Math.sin(look*rad)
-    const x=913-21.6*co-2.6*si,y=704-21.6*si+2.6*co
-    const nx=913+20.5*co+19.5*si,ny=704+20.5*si-19.5*co
-    c.save()
-    c.beginPath()
-    // Continue the tangent of the jaw's final curve as she raises her chin.
-    c.moveTo(x,y)
-    c.bezierCurveTo(x+5.7*co+1.95*si,y+5.7*si-1.95*co,898,706,904,716)
-    c.lineTo(936,713);c.lineTo(948,707)
-    c.bezierCurveTo(941,703,nx+1.1,ny+9,nx,ny)
-    c.lineTo(922,661);c.lineTo(881,679);c.closePath()
-    c.clip()
-    c.fillStyle=wash(c,905,682,909,712,['#a3480a','#a75012','#b75d1b','#cf712e'])
-    c.fillRect(874,653,80,68)
-    c.fillStyle=wash(c,907,695,944,702,['#fb914300','#ee884474','#f89752'])
-    c.fillRect(884,667,70,53)
-    // The soft shadow travels with the nape, the collar doesn't.
-    const shade=c.createRadialGradient(nx-1,ny-4,2,nx-2,ny-4,23)
-    shade.addColorStop(0,'#2c1002ed');shade.addColorStop(.4,'#653008aa');shade.addColorStop(1,'#993e0400')
-    c.fillStyle=shade;c.fillRect(nx-26,ny-28,50,48)
-    c.translate(913,704);c.rotate(look*rad);c.translate(-913,-704)
-    nape(c)
-    c.restore()
   }
   // Reconstruct the notebook under the pen. Continue the page's shear and
   // wireframe ruling right through the old hand silhouette.
@@ -1561,163 +1360,21 @@ function createDesk({part,key,beat,phrase,blink,art,backdrop}){
     paint(c,'#ffe8c8','M785 791 L858 795 L847 826 H785 Z')
   })
 
-  const hairBack=new Path2D('M878 606 C882 621 877 631 867 641 Q857 652 844 650 L849 620 Z')
-  const shirt=new Path2D('M806 678 Q816 680 817 689 Q822 681 830 680 C837 675 850 662 853 654 Q863 664 842 696 H805Z')
-  function listenerNeck(c,turn,dx,dy){
-    const co=Math.cos(turn*rad),si=Math.sin(turn*rad)
-    const x=799+dx+54*co+18*si,y=663+dy+54*si-18*co
-    c.save()
-    c.beginPath()
-    c.moveTo(800,645);c.lineTo(827,630);c.lineTo(x,y)
-    c.quadraticCurveTo(851,654,852,659)
-    c.quadraticCurveTo(845,679,817,690);c.lineTo(800,677)
-    c.closePath()
-    c.clip()
-    c.fillStyle=wash(c,834,652,840,670,['#311105','#572205','#893b04','#934608'])
-    c.fillRect(795,620,66,72)
-    const shade=c.createRadialGradient(x+1,y,4,x,y,15)
-    shade.addColorStop(0,'#2c1002bb');shade.addColorStop(1,'#46190200')
-    c.fillStyle=shade;c.fillRect(833,621,35,48)
-    neckline(c)
-    c.translate(799+dx,663+dy);c.rotate(turn*rad)
-    c.translate(21,1);c.rotate(-.43);c.scale(1,.38)
-    const beard=c.createRadialGradient(0,0,9,0,0,29)
-    beard.addColorStop(0,'#1f0a02a8');beard.addColorStop(1,'#38110400')
-    c.fillStyle=beard;c.fillRect(-29,-29,58,58)
-    c.restore()
-    c.save();c.clip(shirt);c.drawImage(art,805,653,56,44,805,653,56,44);c.restore()
-  }
-  // Keep the eye and lip paint at the resolution of the original faces.
-  // Otherwise the eyelids look unnaturally sharp when the scene is enlarged.
-  const sheet=document.createElement('canvas')
-  sheet.width=32;sheet.height=48
-  const ink=sheet.getContext('2d')
-  function expression(c,x,y,draw){
-    ink.clearRect(0,0,sheet.width,sheet.height)
-    ink.save()
-    ink.translate(-x,-y)
-    draw(ink)
-    ink.restore()
-    c.drawImage(sheet,x,y)
-  }
-  // The eye leads a head turn. The iris travels inside its eyelids, with a
-  // flatter upper lid when the designer is looking down at the page.
-  function eye(c,x,y,angle,down,shut,lift){
-    const glass=angle>0
-    const aperture=(1-shut)*(1-.53*down+.1*lift)
-    const base=1+down*.55
-    c.save()
-    c.translate(x,y)
-    c.rotate(angle)
-    paint(c,wash(c,0,-2.8,0,2.1,glass?['#843912','#b46625','#984415']:['#ee883b','#fca456','#eb8a40']),
-      'M-4.1 .8 Q-4.5-3.1-.6-2.85 Q4.7-2.3 4.2 .04 Q.4 3.4-4.1 .8Z')
-    const arch=base+1.1-aperture*6.6
-    const lid=new Path2D()
-    lid.moveTo(-3.9,base-.5)
-    lid.quadraticCurveTo(-1.1,arch,4.2,base-1.1)
-    if(aperture>.05){
-      c.save()
-      c.beginPath()
-      c.moveTo(-3.9,base-.5)
-      c.quadraticCurveTo(-1.1,arch,4.2,base-1.1)
-      c.quadraticCurveTo(-.7,base+1.4,-3.9,base-.5)
-      c.clip()
-      c.fillStyle=wash(c,0,-2.2,0,1.3,glass?['#894318','#efbb7f']:['#a9592e','#fff1c6'])
-      c.fillRect(-5,-4,10,7)
-      const gazeX=-1.69+down*1.18,gazeY=-.18+down*1.85
-      c.beginPath();c.arc(gazeX,gazeY,1.94,0,2*Math.PI)
-      c.fillStyle='#331205';c.fill()
-      c.beginPath();c.arc(gazeX-.55,gazeY-.6,.51,0,2*Math.PI)
-      c.fillStyle='#fff4c9';c.fill()
-      c.restore()
-    }
-    c.lineCap='round'
-    c.lineWidth=glass?1.15:1.34
-    c.strokeStyle=glass?'#351101':'#5b2206'
-    c.stroke(lid)
-    c.restore()
-  }
-  function reply(c,{open,round}){
-    if(open<.01)return
-    const drop=open*3.3,corner=807.7-round*open*3.8
-    c.save()
-    c.globalAlpha=Math.min(1,open*3.5)
-    // The upper teeth stay under the moustache. Only the lower lip moves.
-    paint(c,wash(c,795,651,807,654,['#ffa055','#ca5425','#923716']),
-      `M795 647 Q802 650 ${corner} 649 Q800 ${655+drop*1.6} 794.7 ${650.8+drop*.71}Z`)
-    paint(c,wash(c,799,647,799,652,['#451508','#601c0c','#af3d20']),
-      `M795.2 646.3 Q801 649.4 ${corner} 648.9 Q800 ${650+drop*1.75} 795.2 ${647+drop*.89}Z`)
-    paint(c,wash(c,795,646,804,649,['#fff3d4','#f8be78','#d77929']),
-      `M795 645.8 Q801 648 ${corner-.25} 648.7 Q800 649.5 795.3 ${647.5-.75*round}Z`)
-    c.restore()
-  }
-  function explain(c,{open,round}){
-    if(open<.01)return
-    const drop=open*3,corner=872.1-round*open*2.7
-    c.save()
-    c.globalAlpha=Math.min(1,open*3.1)
-    paint(c,wash(c,865,696,872,695,['#ffc282','#ed5931','#e85c26','#ff884b']),
-      `M865.3 694.5 L872.5 690.8 Q874.2 694 868.6 ${698.3+drop*.83} Q865 ${697+drop*.6} 865.3 694.5Z`)
-    paint(c,wash(c,868,692,868,698,['#8d2a0b','#631608','#ad3214']),
-      `M864.6 691 Q868 690.4 ${corner} 690 Q872.9 ${692.3+drop*.45} 866.2 ${694.35+drop}Z`)
-    paint(c,wash(c,866,692,871,692,['#fff1c8','#f4ac6f','#d57434']),
-      `M865.3 692.1 L${corner-.2} 691.2 Q870 693.4 865.7 ${693.8-.9*round}Z`)
-    c.restore()
-  }
-
-  const answer=[[3.6,.15,.68,.85],[3.82,.17,.98,.12],[4.14,.135,.47,.68],[4.36,.16,.9,.18],[4.62,.23,.72,.44]]
-  const proposal=[[7.26,.16,.74,.15],[7.49,.18,.91,.89],[7.82,.15,.56,.47],[8.04,.18,1,.04],[8.21,.09,.38,.7]]
+  const answer=[[3.6,.15,.68],[3.82,.17,.98],[4.14,.135,.47],[4.36,.16,.9],[4.62,.23,.72]]
+  const proposal=[[7.26,.16,.74],[7.49,.18,.91],[7.82,.15,.56],[8.04,.18,1],[8.21,.09,.38]]
   function man(c,t){
-    const speech=phrase(t,answer)
-    const down=key(t,[[0,0],[1.82,0],[1.98,1],[3,1],[3.15,0],[5.47,0],[5.65,1],[6.83,1],[7.04,0],[10,0]])
-    const tilt=key(t,[[0,0],[.8,.4],[1.39,3.1],[1.96,2.6],[2.38,-5.7],[3.12,-4.8],
-      [3.58,6.4],[3.87,4.9],[4.2,5.2],[4.45,1.6],[4.85,3.5],[5.67,1.8],
-      [6.19,-5.4],[6.75,-5.1],[7.21,2.7],[7.87,2.6],[8.17,-2.8],[8.61,1.8],[9.6,.4],[10,0]])
-    const flex=-.59*tilt
-    // Keep his chin on the moving knuckle through the entire turn.
-    const dx=7*(1-Math.cos(rad*flex))+46*Math.sin(rad*flex)
-    const dy=46*(1-Math.cos(rad*flex))-7*Math.sin(rad*flex)
-    listenerNeck(c,tilt,dx,dy)
-    // Complete the hidden edge of his hair where her forehead overlaps it
-    // at rest. The edge becomes visible only as she looks up.
-    c.save()
-    c.translate(799+dx,663+dy)
-    c.rotate(tilt*rad)
-    c.translate(-799,-663)
-    c.clip(hairBack)
-    c.drawImage(art,827,585,38,47,844,604,38,47)
-    c.fillStyle=wash(c,860,620,860,651,['#1d0a0290','#1a0c036e','#361402af'])
-    c.fillRect(844,604,38,47)
-    c.restore()
-    listener(c,tilt,dx,dy,c=>expression(c,790,612,face=>{
-      eye(face,813.55,627.5,.35,down,blink(t,[1.88,3.075,6.92]),beat(t,3.55,.37))
-      reply(face,speech)
-    }))
-    fist(c,flex)
+    const speech=phrase(t,answer,1)
+    const down=key(t,downCues)
+    const tilt=key(t,tiltCues)
+    // Hand and chin share the turn. Keep the end of the cuff on the sleeve.
+    heads.maker(c,.72*tilt,0,0,blink(t,makerBlinks),down,speech)
   }
 
-  const brow=new Path2D('M859 657 Q864 654 870.8 660 L871.5 662 Q866 660.6 859.7 662Z')
   function woman(c,t){
-    const speech=phrase(t,proposal)
-    const down=key(t,[[0,1],[2.85,1],[3.03,0],[4.53,0],[4.73,1],[6.46,1],[6.65,0],[8.33,0],[8.51,1],[10,1]])
-    const look=key(t,[[0,0],[1.2,-2.1],[1.8,-1.6],[2.63,-3.1],[3,-2.5],[3.54,8.2],
-      [3.96,7.7],[4.22,4.8],[4.52,6.6],[4.68,6.1],[5.15,-3],[5.67,-2.1],
-      [6.33,-3.4],[6.64,-2.1],[7.09,9.9],[7.56,7.7],[7.84,8.9],[8.09,5.2],[8.39,7.3],
-      [8.52,7.1],[9.04,-2.1],[9.53,-1.5],[10,0]])
-    designerNeck(c,look)
-    designer(c,look,0,0,c=>expression(c,855,654,face=>{
-      const lift=beat(t,7.13,.44)+.55*beat(t,3.45,.52)
-      if(lift>.005){
-        face.save();face.clip(brow)
-        face.fillStyle=wash(face,859,660,871,661,['#efa062','#ffbe7b','#e6894e'])
-        face.fillRect(859,656,13,7)
-        face.drawImage(art,858,655,14,7,858,655-1.25*lift,14,7)
-        face.restore()
-      }
-      eye(face,865.4,667.5,-.05,down,blink(t,[2.94,4.63,6.55,8.41]),lift)
-      explain(face,speech)
-    }))
-    c.save();c.clip(collar);c.drawImage(art,893,697,65,26,893,697,65,26);c.restore()
+    const speech=phrase(t,proposal,1)
+    const down=key(t,pageCues)
+    const look=key(t,lookCues)
+    heads.writer(c,look,0,0,blink(t,writerBlinks),down,speech)
   }
 
   // Plot the nib's contact path first. The hand pivots around it, and
@@ -1745,13 +1402,26 @@ function createDesk({part,key,beat,phrase,blink,art,backdrop}){
     M803 829 L827 830 M802 832 L821 833 M808 836 L813 836`)
   const paperTop=new Path2D('M799 792 L864 795 L856 808 H799 Z')
   const paperEdge=new Path2D('M857 805 L834.6 844')
+  const strokes=[[4,2],[8,1],[15,1],[18,1],[27,2]]
+  const sleeve=new Path2D('M837 794 L866 798 L869 827 L848 822 L841 832 Z')
+  const wrist=new Path2D('M854 799 L890 798 V833 L858 821Z')
+  let wool,page,skin,shadow
+  backdrop(c=>{
+    wool=wash(c,859,790,858,829,['#efa95f','#c3712b','#64310f','#291002'])
+    page=wash(c,816,792,819,839,['#fff0d3','#ffe8c8','#fcdfbb'])
+    skin=wash(c,854,798,854,824,['#ffd499','#ed8d40','#b95617','#86410c'])
+    shadow=c.createRadialGradient(0,0,2,0,0,36)
+    shadow.addColorStop(0,'#541d0490')
+    shadow.addColorStop(.66,'#6323023b')
+    shadow.addColorStop(1,'#48190000')
+  })
   function sketch(c,t){
-    const [x,y,a]=columns.map(points=>key(t,points))
+    const x=key(t,columns[0]),y=key(t,columns[1]),a=key(t,columns[2])
     c.save()
     c.clip(cuff)
     c.save()
-    paint(c,wash(c,859,790,858,829,['#efa95f','#c3712b','#64310f','#291002']),'M837 794 L866 798 L869 827 L848 822 L841 832 Z')
-    c.fillStyle=wash(c,816,792,819,839,['#fff0d3','#ffe8c8','#fcdfbb'])
+    c.fillStyle=wool;c.fill(sleeve)
+    c.fillStyle=page
     c.strokeStyle='#7d3807';c.lineWidth=7;c.stroke(paperEdge)
     c.strokeStyle='#d89452';c.lineWidth=5;c.stroke(paperEdge)
     c.strokeStyle='#ffe2b4';c.lineWidth=3.3;c.stroke(paperEdge)
@@ -1762,7 +1432,7 @@ function createDesk({part,key,beat,phrase,blink,art,backdrop}){
     c.strokeStyle='#7a54338a';c.lineWidth=1.05;c.stroke(ruling)
     c.restore()
     c.strokeStyle='#684229';c.lineCap='round';c.lineJoin='round';c.lineWidth=1.15
-    for(const [i,n] of [[4,2],[8,1],[15,1],[18,1],[27,2]]){
+    for(const [i,n] of strokes){
       const fade=Math.min(10,writing[i+n][0]+.83)
       if(t<writing[i][0]||t>=fade)continue
       c.globalAlpha=.85*Math.min(1,(fade-t)/.83)
@@ -1779,10 +1449,6 @@ function createDesk({part,key,beat,phrase,blink,art,backdrop}){
     c.save()
     c.translate(x+28,Math.max(816,y)+.7)
     c.scale(1,.24)
-    const shadow=c.createRadialGradient(0,0,2,0,0,36)
-    shadow.addColorStop(0,'#541d0490')
-    shadow.addColorStop(.66,'#6323023b')
-    shadow.addColorStop(1,'#48190000')
     c.globalAlpha=Math.min(1,1+(y-816)*.049)
     c.fillStyle=shadow
     c.fillRect(-36,-36,72,72)
@@ -1792,7 +1458,7 @@ function createDesk({part,key,beat,phrase,blink,art,backdrop}){
     c.rotate(a*rad)
     c.translate(-800,-816.8)
     // The wrist slides in and out of the sleeve when she reaches.
-    paint(c,wash(c,854,798,854,824,['#ffd499','#ed8d40','#b95617','#86410c']),'M854 799 L890 798 V833 L858 821Z')
+    c.fillStyle=skin;c.fill(wrist)
     c.restore()
     writingHand(c,a,x-800,y-816.8)
     c.restore()
@@ -1805,7 +1471,41 @@ function createDesk({part,key,beat,phrase,blink,art,backdrop}){
 }
 
 // The designer selects a layout, opens the preview and takes feedback from the table.
-function createWest({part,key,beat,phrase,blink,restore,backdrop}){
+function createWest({part,key,beat,heads,blink,restore,backdrop}){
+  const selectionCues=[[2.27,0],[2.46,1],[3.57,1],[3.84,0],[6.68,0],[6.85,1],[7.54,1],[7.99,0]]
+  const playCues=[[3.81,0],[4.02,1],[6.56,1],[6.9,0]]
+  const raiseCues=[[0,0],[1.61,0],[2.08,.77],[2.28,1],[2.5,.92],[2.8,.94],[3.61,0],[5.98,0],[6.37,.81],[6.55,.76],[6.69,1],[7.07,.91],[7.38,.95],[7.98,0]]
+  const reachCues=[[0,0],[2.89,0],[3.53,.81],[3.66,.77],[3.82,1],[4.12,.85],[4.49,.89],[5.06,0],[7.99,0],[8.46,.36],[9.2,0]]
+  const firstCues=[
+    [.35,.16,.63],[.58,.14,.4],[.96,.25,.87],
+    [8.52,.17,.5],[8.83,.21,.89],[9.35,.17,.64],[9.61,.14,.41]]
+  const watchCues=[[0,0],[.54,2.7],[1.11,-2.8],[1.59,1.4],[2.23,-4.75],[2.61,-4.5],
+    [3.64,1.6],[4.32,-5.7],[4.79,-4.5],[5.36,2.1],[5.93,.7],[6.88,-3.5],[7.35,-3.1],
+    [7.85,1.7],[8.39,-1.7],[8.9,3.7],[9.23,1.1],[9.54,2.9],[10,0]]
+  const lookCues=[[0,0],[1.55,0],[1.77,-.7],[2.84,-.7],[3.14,.36],[3.81,.36],
+    [4.03,-.94],[4.56,-.92],[4.79,.12],[6.16,.11],[6.44,-.64],[7.32,-.64],[7.56,0],[10,0]]
+  const elderBlinks=[1.52,4.76,7.61]
+  const pitchCues=[
+    [1.71,.19,.59],[1.96,.13,.43],[2.3,.24,.89],[2.56,.11,.29],
+    [3.08,.17,.66],[3.34,.14,.39],[3.76,.23,.9],[4.12,.14,.54],
+    [6.36,.19,.76],[6.68,.17,.61],[7.16,.22,.85],[7.56,.16,.47]]
+  const turnCues=[[0,0],[.46,-1.8],[.98,3.7],[1.32,1.3],[1.87,-7.2],[2.23,-10.5],
+    [2.67,-7.4],[2.94,-8.2],[3.56,3.9],[3.83,4.3],[4.29,-6.8],[4.61,-5.6],
+    [4.97,.3],[5.18,6.1],[5.42,-.8],[5.87,1.2],[6.42,-9],[6.73,-7.6],[7.14,-9.6],
+    [7.65,-1.3],[8.21,.8],[8.93,3.7],[9.31,-.8],[10,0]]
+  const aimCues=[[0,0],[1.36,0],[1.53,-.91],[2.96,-.91],[3.19,.34],[3.73,.34],[3.91,-.83],
+    [4.43,-.83],[4.62,.02],[5.88,.02],[6.06,-.95],[7.26,-.95],[7.44,0],[10,0]]
+  const guideBlinks=[1.37,4.55,5.96,8.31]
+  const replyCues=[
+    [4.62,.16,.6],[4.89,.18,.77],[5.26,.15,.55],[5.61,.23,.94],
+    [8.09,.17,.6]]
+  const orientCues=[[0,0],[.69,-1.1],[1.26,.75],[1.69,.2],[2.34,5.6],[2.71,4.1],
+    [3.14,-.3],[3.72,-5.4],[3.88,-4.9],[4.23,8.1],[4.43,7.6],[4.81,-2.2],[5.06,.5],
+    [5.65,-3.7],[6.13,-1],[6.64,5.4],[6.95,4.4],[7.43,-1.1],[8.43,.5],[9.24,-1.7],[10,0]]
+  const followCues=[[0,0],[1.63,0],[1.88,-.75],[2.66,-.75],[3.44,.55],[3.83,.6],[4.03,-.96],
+    [4.36,-.96],[4.54,.1],[6.02,.1],[6.34,-.78],[7.02,-.78],[7.27,.28],[8.14,.28],[8.43,0],[10,0]]
+  const leanCues=[[0,0],[4.37,0],[4.96,-1.46],[5.63,-1.18],[6.22,0],[10,0]]
+  const listenerBlinks=[1.09,3.94,6.12,7.85]
   // Continue the window jamb and whiteboard behind the moving silhouettes.
   function board(c){
     const g=c.createLinearGradient(323,445,377,430)
@@ -1819,63 +1519,6 @@ function createWest({part,key,beat,phrase,blink,restore,backdrop}){
     c.stroke(new Path2D('M338 414.5 L344 414.8 Q345 414.9 345 416 L345 420 Q345 421.5 344 421.4 L338 421 Q337 421 337 419.5 L337 416 Q337 414.5 338 414.5Z'))
     c.beginPath();c.moveTo(348,416);c.lineTo(367,417);c.moveTo(348,420);c.lineTo(360,420.5);c.stroke()
   }
-  // Soft masks under each jaw blend the moving head into the fixed nape.
-  function head(left,top,seam,d,x,y,fill,detail){
-    const pose=part(d,x,y,fill),piece=document.createElement('canvas')
-    piece.width=piece.height=132
-    const a=piece.getContext('2d')
-    a.scale(2,2);a.translate(-left,-top);pose(a,0,0,0,detail)
-    a.globalCompositeOperation='destination-out'
-    a.filter='blur(3.2px)';a.fill(new Path2D(seam))
-    return (c,angle,dx,dy,face)=>{
-      c.save();c.translate(x+dx,y+dy);c.rotate(angle*Math.PI/180);c.translate(-x,-y)
-      c.drawImage(piece,left,top,66,66);face(c);c.restore()
-    }
-  }
-  // The chin rests in the crook of the thumb. Keep that contact still.
-  const elder=head(207,386,'M216 426 L223 421.8 Q231 421 244 433.2 L247 442 L217 440Z',
-    `M220 424.3 Q216 424 215.2 421 L216 416 Q213 411 216.8 407 L220.5 400.5
-    Q224 390.5 235.5 391.3 L252 391.8 Q257.2 393.3 255.8 397.4 L252.1 397.8
-    Q255.4 400 256.3 403.7 Q257.4 407.6 258.6 409.1 Q261.7 411.6 260.5 413
-    Q259.3 416.5 262.6 419.5 Q264 421.8 259.2 422.3 L258.8 424.1
-    Q259.6 425.5 258.5 426.6 Q258.9 428 258.4 430.4 Q261.1 433.3 257.1 435.2
-    Q256 441.9 251.9 438.4 Q250 434.8 248.2 435.4 Q244.6 438.4 242.6 435.6
-    Q231.4 426.2 220 424.3Z`,253.6,438,c=>{
-    c.fillStyle='#ffdb76';c.fillRect(210,385,40,47)
-    c.fillStyle='#713707';c.fillRect(249,385,7,48)
-    c.fillStyle='#ffcfad';c.fillRect(256,385,13,48)
-  })
-  const designer=head(268,404,'M297 444 L300 438 Q307 445 312 446 L308 453 L296 454Z',
-    `M278.8 462.3 Q272.6 456 280.6 449 Q273.8 441.2 280 433 Q283 429 288.3 429.4
-    Q288 417 299 412.8 Q306.8 409.1 317.6 414.1 Q321.7 417.1 317 416.7
-    Q319.6 419 320.9 423.9 Q323.4 424.6 322.2 426.6 Q322.1 428.6 323 430.8
-    Q327.9 435.2 323.4 436 Q322.9 437 323.9 438.7 Q322.6 439.6 323 441
-    Q325.3 446.8 318.8 446.1 Q312.4 445.3 309.9 448 Q303.7 446.9 300 441.5
-    Q289 441 289.7 433 Q285.7 433.4 290.7 441 Q296 447 288.8 449.5
-    Q281.1 452.2 278.8 462.3Z`,303,442,c=>{
-    c.fillStyle='#ffd2aa';c.fillRect(272,412,60,54)
-    c.fillStyle='#ffe2c3';c.strokeStyle='#8f5a32';c.lineWidth=1.3
-    c.beginPath();c.moveTo(275,437);c.lineTo(311,439);c.quadraticCurveTo(317,439,317,432)
-    c.lineTo(317.5,401);c.lineTo(275,401);c.fill();c.stroke()
-    c.fillStyle='#ffd5ab';c.fillRect(280,451,16,12)
-  },c=>{
-    // The tie turns with her head and hides the light at the hair part.
-    c.fillStyle='#1f1006';c.fill(new Path2D('M286.2 431.5 Q290 428.6 292 435 Q293 439 297 440.4 L293 444 Q286.4 438 286.2 431.5Z'))
-    c.strokeStyle='#754420';c.lineWidth=.85
-    c.stroke(new Path2D('M288.3 430.9 Q287 436 292.8 441.7'))
-  })
-  const colleague=head(426,387,'M454 442 Q461 427 469 428 L472 435 466 445Z',
-    `M443.5 409 Q439 405 443.6 401 Q445 398 451 398 L458 397.3 463.8 398.2
-    Q469.7 397.6 474.6 404 L478.4 408 Q482.6 425 469.9 432 Q464.1 432 459.1 435.3
-    Q455.7 440.7 450.3 441.2 Q439.3 446.9 441 437.3 Q442.3 434.5 440.7 433.7
-    L440.4 431 Q439.2 430 439.2 428 Q436.5 427 439.1 424.7 Q442 422.9 441.6 420.7
-    L441 417.2 Q438.9 416.8 441 415Z`,462,433,c=>{
-    const g=c.createLinearGradient(436,404,480,404)
-    g.addColorStop(0,'#ffd6a4');g.addColorStop(.17,'#ffda9d');g.addColorStop(.19,'#ffb03b')
-    g.addColorStop(.62,'#ffc554');g.addColorStop(.68,'#b1520c');g.addColorStop(.73,'#ffd97e');g.addColorStop(1,'#bc6b16')
-    c.fillStyle=g;c.fillRect(434,391,54,56)
-  })
-
   // The sleeve rolls around the elbow. The wrist follows its own arc into contact.
   const sleeve=part('M318.6 450.8 Q331 453.2 339.3 448.9 L344.4 446.6 Q351.4 448 350 458 Q347.3 462.6 323 466.9 Q319.6 458.5 318.6 450.8Z',322,458)
   const forearm=part('M338.8 449.8 L346.1 443.4 359.9 429.2 362.4 427.9 365 431.3 355.4 446.2 Q355.4 449.4 351.6 452.4 L348.6 459.2 Q341.4 464.7 338.8 449.8Z',345,455)
@@ -1887,115 +1530,28 @@ function createWest({part,key,beat,phrase,blink,restore,backdrop}){
     g.addColorStop(0,'#fff0c8');g.addColorStop(.56,'#ecae71');g.addColorStop(1,'#b55827')
     c.fillStyle=g;c.fillRect(316,449,14,20)
   })
-  // The jacket and shoulder occlude the bottom of the hair throughout each turn.
-  const collars=document.createElement('canvas')
-  collars.width=121;collars.height=58
-  const fabric=collars.getContext('2d')
-  fabric.translate(-207,-417)
-  restore(fabric,208,418,47,33,'M211 431 Q217 422.5 222 424 Q236 426.5 243 439 L244 447 H212Z',.58)
-  restore(fabric,272,439,43,35,'M277.7 467 Q279 452.2 296.5 446 L304 453 308 469 H278Z',.65)
-  restore(fabric,304,445,24,29,'M311 451.2 L318.5 450.9 324.6 466.2 316 467Z',1.14)
-
-  // Extend the necks beneath the moving jawlines.
   backdrop(c=>{
     restore(c,317,385,75,38,'M322 390 H386 V406 L370 410 L349 412 L327 413 Z',1.4)
-    function skin(d,x,y,w,colors){
-      const g=c.createLinearGradient(x,y,x+w,y)
-      colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v))
-      c.fillStyle=g;c.fill(new Path2D(d))
-    }
-    skin('M248.5 389.5 H257 V403 H248.5Z',248.5,395,8.5,['#482502','#753a03','#622e04','#ffd4a7'])
-    restore(c,210,407,58,43,'M222 417 L240 415 250 428 258 434 263 445 217 445Z',1.25)
-    restore(c,211,415,22,17,'M219 419 H228 V427 L217.5 426Z',.8)
-    restore(c,283,425,42,38,'M294 431 L309 433 313 443 311 454 304 457 288 448Z',1.2)
-    restore(c,445,413,37,43,'M452 440 L458 423 468 421 471 435 473 445 460 452 454 447Z',1.1)
     restore(c,301,441,30,31,'M308 448 L319 449.4 325 453 324 466 314 465Z',.85)
   })
-
-  // Complete the hidden hair under the shoulder. The lowest strands bend
-  // towards the shoulder as the crown lifts, staying behind the jacket.
-  const hair=document.createElement('canvas')
-  hair.width=32;hair.height=44
-  const tail=hair.getContext('2d')
-  tail.translate(-272,-425)
-  const shade=tail.createLinearGradient(277,440,301,441)
-  shade.addColorStop(0,'#321905');shade.addColorStop(.48,'#0d0602');shade.addColorStop(.82,'#291103')
-  shade.addColorStop(1,'#8e4308')
-  function ponytail(c,turn){
-    const [x,y]=offset(-14,-9,turn),[tip,lift]=offset(-24,20,turn)
-    tail.clearRect(272,425,32,44)
-    tail.fillStyle=shade;tail.beginPath();tail.moveTo(284+x,432+y)
-    tail.quadraticCurveTo(297+x,425+y,299+x,436+y)
-    tail.quadraticCurveTo(300+x,443+y,296.5,448)
-    tail.quadraticCurveTo(282,468,279,463)
-    tail.quadraticCurveTo(278+tip,462+lift,278+tip,457+lift)
-    tail.quadraticCurveTo(281+x,448+y,284+x,432+y)
-    tail.fill();c.drawImage(hair,272,425)
-  }
-
-  // Eyes move before the heads do. Keep the glasses in shadow.
-  const mentor={eye:[255.7,413.8,.78],mouth:[256.6,425.2,1.02],lid:'#bb673a',lip:'#ab6034',rim:'#511e09',dim:.44}
-  const presenter={eye:[320.1,428.9,.95],mouth:[321.8,438.8,.9],lid:'#ef9957',lip:'#bd5227',rim:'#662610',dim:.83}
-  const partner={eye:[445.9,421.2,-1.18],mouth:[443.6,431.8,-1.43],lid:'#753914',lip:'#8b400e',rim:'#321505',dim:.64}
-  function expression(c,who,focus,shut,{open,round}){
-    const [ex,ey,size]=who.eye
-    c.save();c.translate(ex,ey);c.scale(size,Math.abs(size));c.globalAlpha=who.dim
-    const lid=1.84*shut-.3+.22*focus
-    if(shut>.01){
-      c.fillStyle=who.lid;c.globalAlpha=shut*who.dim
-      c.beginPath();c.ellipse(0,0,2.28,1.32,0,0,Math.PI*2);c.fill()
-    }
-    // Clip the iris at the upper and lower lid as the eye closes.
-    c.beginPath();c.moveTo(-2.08,.14);c.quadraticCurveTo(-.55,lid-1.42*(1-shut),1.85,.12)
-    c.quadraticCurveTo(.29,1.74,-2.08,.14)
-    if(shut<.96){
-      c.save();c.clip()
-      const shade=c.createLinearGradient(-2,0,2,0)
-      shade.addColorStop(0,'#ffb46400');shade.addColorStop(.33,'#ffcf98')
-      shade.addColorStop(.7,'#ffcb91');shade.addColorStop(1,'#ffae6700')
-      c.fillStyle=shade;c.globalAlpha=who.dim*.54;c.fillRect(-2,-1,4,2)
-      const x=.55-Math.abs(focus)*.33,y=focus*.49
-      c.globalAlpha=who.dim*.85;c.fillStyle='#301407';c.beginPath();c.arc(x,y,1.04,0,Math.PI*2);c.fill()
-      c.fillStyle='#ffe0b0';c.beginPath();c.arc(x+.31,y-.16,.24,0,Math.PI*2);c.fill()
-      c.restore()
-    }
-    c.globalAlpha=who.dim*.69;c.strokeStyle=who.rim;c.lineWidth=.63
-    c.beginPath();c.moveTo(-2.27,-.1);c.quadraticCurveTo(-.41,lid-1.24*(1-shut),1.85,.1);c.stroke()
-    c.restore()
-    const [x,y,width]=who.mouth
-    // The upper lip is anchored under the nose. On rounded vowels, move the
-    // corners in and hide the teeth. The partner starts from a broad smile.
-    const smile=who===partner, depth=open*(smile?1.2:1.56),oo=round*open
-    const near=-2.35+oo*2.22,far=1.48+.31*oo,bottom=depth+(smile?.65:.24)
-    c.save();c.translate(x,y);c.scale(width,1)
-    c.globalAlpha=(who===mentor?.26:.48)+.36*open
-    c.fillStyle=who.lip;c.beginPath();c.moveTo(near,-.2)
-    c.quadraticCurveTo(-.5,bottom+.82,far,bottom+.08)
-    c.quadraticCurveTo(far+.5,bottom-.24,far,-.24);c.fill()
-    c.globalAlpha=Math.min(.86,.64+open*.28)
-    c.fillStyle=smile?'#391400':'#6d260f';c.beginPath();c.moveTo(near,-.28)
-    c.quadraticCurveTo(.3,-.18,far,-.31)
-    c.bezierCurveTo(far+.24,bottom+.32,near+.66,bottom+.25,near,-.28);c.fill()
-    c.globalAlpha=(1-oo)*(smile?.84:who===mentor?.27*open:.69*open)
-    c.fillStyle=smile?'#ffd180':'#ffdba2';c.beginPath();c.moveTo(near+.43,-.14)
-    c.quadraticCurveTo(.34,.08,far-.13,-.17)
-    c.quadraticCurveTo(far-.1,smile?1.1:.7,near+.43,-.14);c.fill()
-    c.restore()
-  }
   const preview=new Path2D('M394 374 Q394 369 399 369.7 L424 372 Q428 372 428 376 L428 398 Q428 402 424 402 L398 400 Q394 400 394 396Z')
   const row=new Path2D('M335 399 Q335 394 339 394 L366 396 Q371 396 371 401 L371 407 Q371 411 367 411 L339 409 Q335 409 335 405Z')
+  const taps=[[2.28,365,398],[3.82,394,431],[6.69,364,398]]
+  let sky
+  backdrop(c=>{
+    sky=c.createLinearGradient(0,369,0,403)
+    sky.addColorStop(0,'#8c79e9');sky.addColorStop(.62,'#ffb288');sky.addColorStop(1,'#ffeaa6')
+  })
   function screens(c,t){
-    const selection=key(t,[[2.27,0],[2.46,1],[3.57,1],[3.84,0],[6.68,0],[6.85,1],[7.54,1],[7.99,0]])
+    const selection=key(t,selectionCues)
     c.save()
     if(selection){
       c.globalAlpha=selection;c.fillStyle='rgba(255,176,49,.35)';c.fill(row)
       c.strokeStyle='#ee8718';c.lineWidth=1.5;c.stroke(row)
     }
-    const play=key(t,[[3.81,0],[4.02,1],[6.56,1],[6.9,0]])
+    const play=key(t,playCues)
     if(play){
       c.save();c.globalAlpha=play;c.clip(preview)
-      const sky=c.createLinearGradient(0,369,0,403)
-      sky.addColorStop(0,'#8c79e9');sky.addColorStop(.62,'#ffb288');sky.addColorStop(1,'#ffeaa6')
       c.fillStyle=sky;c.fillRect(393,369,36,35)
       const u=(t-3.81)/3.1
       c.beginPath();c.arc(403+12*u,392-12*Math.sin(u*Math.PI),4.4,0,Math.PI*2);c.fillStyle='#ffe878';c.fill()
@@ -2004,7 +1560,7 @@ function createWest({part,key,beat,phrase,blink,restore,backdrop}){
       c.strokeStyle='white';c.lineWidth=1.25;c.beginPath();c.moveTo(397,397);c.lineTo(397+29*u,397+2*u);c.stroke()
       c.restore()
     }
-    for(const [at,px,py] of [[2.28,365,398],[3.82,394,431],[6.69,364,398]]){
+    for(const [at,px,py] of taps){
       const u=(t-at)/.52
       if(u<0||u>1)continue
       c.globalAlpha=1-u;c.beginPath();c.arc(px,py,2+14*u,0,Math.PI*2)
@@ -2012,86 +1568,74 @@ function createWest({part,key,beat,phrase,blink,restore,backdrop}){
     }
     c.restore()
   }
-  function offset(x,y,angle){
-    const r=angle*Math.PI/180
-    return [x*(Math.cos(r)-1)-y*Math.sin(r),x*Math.sin(r)+y*(Math.cos(r)-1)]
-  }
   return function(c,t){
-    const raise=key(t,[[0,0],[1.61,0],[2.08,.77],[2.28,1],[2.5,.92],[2.8,.94],[3.61,0],[5.98,0],[6.37,.81],[6.55,.76],[6.69,1],[7.07,.91],[7.38,.95],[7.98,0]])
-    const reach=key(t,[[0,0],[2.89,0],[3.53,.81],[3.66,.77],[3.82,1],[4.12,.85],[4.49,.89],[5.06,0],[7.99,0],[8.46,.36],[9.2,0]])
+    const raise=key(t,raiseCues)
+    const reach=key(t,reachCues)
     const a=5*reach-21*raise+3*beat(t,1.31,.43)+4*beat(t,5.51,.59)
     const b=31*reach-11*raise+5*beat(t,1.39,.42)+8*beat(t,5.6,.47)
     const d=17*reach-16*raise-5*beat(t,3.38,.42)+8*beat(t,5.68,.64)
-    const [ex,ey]=offset(23,-3,a),[wx,wy]=offset(16.7,-24.5,b)
+    const elbow=a*Math.PI/180,wrist=b*Math.PI/180
+    const ex=23*(Math.cos(elbow)-1)+3*Math.sin(elbow),ey=23*Math.sin(elbow)-3*(Math.cos(elbow)-1)
+    const wx=16.7*(Math.cos(wrist)-1)+24.5*Math.sin(wrist),wy=16.7*Math.sin(wrist)-24.5*(Math.cos(wrist)-1)
     screens(c,t)
     sleeve(c,a);forearm(c,b,ex,ey);hand(c,d,ex+wx,ey+wy)
     // The question. He looks past her to the selected row, follows the
     // preview upward, then brings his attention back to the conversation.
-    const first=phrase(t,[
-      [.35,.16,.63,.1],[.58,.14,.4,.35],[.96,.25,.87,.82],
-      [8.52,.17,.5,.75],[8.83,.21,.89,.1],[9.35,.17,.64,.26],[9.61,.14,.41,.69]])
-    const watch=key(t,[[0,0],[.54,2.7],[1.11,-2.8],[1.59,1.4],[2.23,-4.75],[2.61,-4.5],
-      [3.64,1.6],[4.32,-5.7],[4.79,-4.5],[5.36,2.1],[5.93,.7],[6.88,-3.5],[7.35,-3.1],
-      [7.85,1.7],[8.39,-1.7],[8.9,3.7],[9.23,1.1],[9.54,2.9],[10,0]])+4*beat(t,2.91,.29)
-    const look=key(t,[[0,0],[1.55,0],[1.77,-.7],[2.84,-.7],[3.14,.36],[3.81,.36],
-      [4.03,-.94],[4.56,-.92],[4.79,.12],[6.16,.11],[6.44,-.64],[7.32,-.64],[7.56,0],[10,0]])
-    elder(c,watch,0,0,c=>expression(c,mentor,look,blink(t,[1.52,4.76,7.61]),first))
+    const first=phrase(t,firstCues)
+    const watch=key(t,watchCues)+4*beat(t,2.91,.29)
+    const look=key(t,lookCues)
+    heads.elder(c,watch,0,0,blink(t,elderBlinks),look,first)
 
     // The pitch. Her gaze leads the arm into each point. She checks his
     // reaction, nods once at the suggestion and returns to the layout.
-    const pitch=phrase(t,[
-      [1.71,.19,.59,.63],[1.96,.13,.43,.28],[2.3,.24,.89,.16],[2.56,.11,.29,.48],
-      [3.08,.17,.66,.5],[3.34,.14,.39,.69],[3.76,.23,.9,.09],[4.12,.14,.54,.48],
-      [6.36,.19,.76,.14],[6.68,.17,.61,.8],[7.16,.22,.85,.25],[7.56,.16,.47,.12]])
-    const turn=key(t,[[0,0],[.46,-1.8],[.98,3.7],[1.32,1.3],[1.87,-7.2],[2.23,-10.5],
-      [2.67,-7.4],[2.94,-8.2],[3.56,3.9],[3.83,4.3],[4.29,-6.8],[4.61,-5.6],
-      [4.97,.3],[5.18,6.1],[5.42,-.8],[5.87,1.2],[6.42,-9],[6.73,-7.6],[7.14,-9.6],
-      [7.65,-1.3],[8.21,.8],[8.93,3.7],[9.31,-.8],[10,0]])
-    const aim=key(t,[[0,0],[1.36,0],[1.53,-.91],[2.96,-.91],[3.19,.34],[3.73,.34],[3.91,-.83],
-      [4.43,-.83],[4.62,.02],[5.88,.02],[6.06,-.95],[7.26,-.95],[7.44,0],[10,0]])
-    ponytail(c,turn)
-    designer(c,turn,0,0,c=>expression(c,presenter,aim,blink(t,[1.37,4.55,5.96,8.31]),pitch))
-    c.drawImage(collars,207,417)
+    const pitch=phrase(t,pitchCues)
+    const turn=key(t,turnCues)
+    const aim=key(t,aimCues)
+    heads.guide(c,turn,0,0,blink(t,guideBlinks),aim,pitch)
 
     // He tracks the fingertip down, looks up at the playing demo, then leans
     // forward to answer. His second nod follows the change she makes.
-    const reply=phrase(t,[
-      [4.62,.16,.6,.36],[4.89,.18,.77,.13],[5.26,.15,.55,.88],[5.61,.23,.94,.13],
-      [8.09,.17,.6,.18]])
-    const orient=key(t,[[0,0],[.69,-1.1],[1.26,.75],[1.69,.2],[2.34,5.6],[2.71,4.1],
-      [3.14,-.3],[3.72,-5.4],[3.88,-4.9],[4.23,8.1],[4.43,7.6],[4.81,-2.2],[5.06,.5],
-      [5.65,-3.7],[6.13,-1],[6.64,5.4],[6.95,4.4],[7.43,-1.1],[8.43,.5],[9.24,-1.7],[10,0]])
+    const reply=phrase(t,replyCues,1)
+    const orient=key(t,orientCues)
       -4.7*beat(t,1.06,.32)-5*beat(t,2.8,.26)-6.2*beat(t,7.84,.33)-2.9*beat(t,8.19,.22)
-    const follow=key(t,[[0,0],[1.63,0],[1.88,-.75],[2.66,-.75],[3.44,.55],[3.83,.6],[4.03,-.96],
-      [4.36,-.96],[4.54,.1],[6.02,.1],[6.34,-.78],[7.02,-.78],[7.27,.28],[8.14,.28],[8.43,0],[10,0]])
-    const lean=key(t,[[0,0],[4.37,0],[4.96,-1.46],[5.63,-1.18],[6.22,0],[10,0]])
-    colleague(c,orient,lean,0,c=>expression(c,partner,follow,blink(t,[1.09,3.94,6.12,7.85]),reply))
+    const follow=key(t,followCues)
+    const lean=key(t,leanCues)
+    heads.listener(c,orient,lean,0,blink(t,listenerBlinks),follow,reply)
   }
 }
 
 // The phone demo. Angles and contacts are in the original 1254 px artwork.
 function createEast(rig){
-  const {part,key,beat,phrase,blink,art,restore}=rig
-  // Feather the painted silhouettes once. The joints keep the source's soft
-  // lighting where the lower lip overlaps the face and the beard meets the neck.
-  function portrait(d,x,y,left,top,w,h,feather,fill){
-    part(d,x,y,fill)
-    const tile=document.createElement('canvas')
-    tile.width=w;tile.height=h
-    const ink=tile.getContext('2d')
-    ink.translate(-left,-top);restore(ink,left,top,w,h,d,feather)
-    return (c,degrees=0,dx=0,dy=0,details)=>{
-      c.save();c.translate(x+dx,y+dy);c.rotate(degrees*Math.PI/180);c.translate(-x,-y)
-      c.drawImage(tile,left,top)
-      if(details)details(c)
-      c.restore()
-    }
-  }
-  const designer=portrait('M838 389 Q831 386 831 381 Q829 373 830 367 C830 353 846 346 860 353 Q869 357 869 362 L865 358 Q869 362 870 368 Q871 369 869 372 Q870 378 873 380 Q873 382 870 382 Q870 385 867 387 L866.5 389.5 Q860 394 838 389Z',844,381,826,346,51,50,.69)
-  const tail=portrait('M831.5 370 Q820 372 817 383 Q816 388 818.5 393 C818 398 810 400 817 412 C820 402 838 399 834 388 Q827 378 831.5 376Z',830,373,811,366,29,50,.59)
-  const founder=portrait('M884 370 Q878 367 875 363 C863 351 873 335 883 334 Q890 330 894 332 Q902 331 901.5 340 Q905 342 907 348 Q911 348 910 355 Q913 358 913 361 L912 367 Q912 371 911 374 Q894 379 884 370Z',887,367,865,327,52,54,.68,
-    c=>c.drawImage(art,916,329,10,49,864,329,54,49))
-  const investor=portrait('M1053 374 C1061 364 1057 348 1049 344 Q1043 336 1037 337 Q1032 335 1027 337 Q1019 336 1014 342 Q1012 344 1016 347 L1013 357 Q1010 357 1013 361 Q1013 365 1010 369 Q1013 371 1015 375 L1016 380 Q1024 384 1038 381 Q1043 373 1046 373 Q1049 375.5 1053 374Z',1037,373,1006,332,56,56,.84)
+  const showCues=[[3.48,0],[3.79,1],[9.24,1],[9.6,0]]
+  const confirmCues=[[5.91,0],[6.15,1]]
+  const tickCues=[[6.09,0],[6.32,1]]
+  const questionCues=[
+    [.35,.2,.6],[.56,.14,.67],[.91,.24,.92],[1.23,.19,.68],
+    [7.89,.18,.89],[8.21,.2,.67]
+  ]
+  const pitchCues=[
+    [1.73,.17,.6],[1.99,.24,1],[2.33,.16,.64],[2.72,.21,.9],
+    [4.06,.22,.93],[4.36,.16,.54],[4.68,.22,.82],[5.04,.21,.93],
+    [8.71,.19,.6],[9.02,.25,.98],[9.43,.22,.7]
+  ]
+  const replyCues=[[6.71,.27,.95],[7.13,.19,.74],[7.43,.2,.89]]
+  const focusCues=[[0,.04],[2.68,.04],[2.85,1],[3.69,1],[3.89,0],[5.12,0],[5.3,1],[6.09,1],[6.3,0],[9.23,0],[9.47,.04]]
+  const glanceCues=[[0,0],[1.28,1],[1.76,-1],[2.16,3],[2.83,1],[3.31,18],[3.7,17],
+    [4.18,-1],[4.69,2],[5.28,0],[5.69,18.5],[6.16,17],[6.57,-1],[7.2,0],[7.52,7.2],
+    [7.88,1],[8.54,2],[9.02,-1],[9.47,2],[10,0]]
+  const hostBlinks=[1.5,3.85,5.24,7.53]
+  const readingCues=[[0,0],[2.9,0],[3.15,1],[4.06,1],[4.32,.08],[5.46,.08],[5.68,1],[6.36,1],[6.6,0]]
+  const nodCues=[[0,0],[1.32,-1],[1.68,-5.5],[2.01,.5],[3.05,0],[3.59,-8],[4.12,-6.8],
+    [4.53,1],[5.64,0],[6.05,-9],[6.35,-8],[6.76,3.2],[7.16,-3],[7.62,1],[8.92,.1],[9.31,-4],[9.68,0]]
+  const watchCues=[[0,.3],[.58,0],[2.37,0],[2.58,1],[3.92,1],[4.18,.03],[5.1,.03],[5.38,1],[6.43,1],[6.62,0],[8.82,0],[9.3,.3]]
+  const listenCues=[[0,0],[.78,-3],[1.19,-5],[1.67,-1],[2.52,0],[3.15,5.5],[3.98,6.5],
+    [4.41,-2],[5.24,-1],[5.83,6],[6.48,5],[6.81,-2],[7.32,3],[7.64,-1],[7.92,-4],[8.28,-2],[8.7,0],[9.36,2],[10,0]]
+  const ownerBlinks=[1.45,2.49,5.33,7.67]
+  const investorBlinks=[1.61,4.21,6.48,9.29]
+  const tiltCues=[[0,0],[.66,.22],[1.44,.07],[2,-.25],[2.39,0],[2.85,0],[3.35,1],[3.62,1],[4.21,-.27],[5.09,-.09],[5.72,1],[6.06,1],[6.59,-.3],[7.66,-.08],[8.43,.2],[9.24,-.28],[10,0]]
+  const touchCues=[[0,0],[2.97,0],[3.42,1],[3.54,1],[4,0],[5.39,0],[5.84,1],[5.98,1],[6.39,0],[10,0]]
+  const flourishCues=[[0,0],[.86,16],[1.48,12],[1.95,-13],[2.36,3],[2.68,-7],[2.97,-3],[3.4,0],[3.63,0],[4.14,15],[4.66,-12],[5.14,3],[5.46,-7],[5.8,0],[6,0],[6.4,12],[7.19,16],[7.86,10],[8.41,14],[8.91,-14],[9.38,6],[10,0]]
+  const {part,key,beat,heads,blink,art}=rig
   // The sleeve stays below the balcony rail. Its free end travels with the wrist.
   const hand=part('M900.9 420 Q904 417 908 411 Q909 409 912 408 L921 403.5 Q925 403 924 405 L916 411 Q922 413 938 409 Q941 408 939 412 Q930 421 912 425 L905 430Z',904,424)
   const phone=part('M932 432 L943 417 L949 408 Q947 406 948 401 Q944 398 947 394 Q944 390 949 386 L950.5 372 Q951 367 955 368 L970 368 Q974 369 973 375 L972.5 381 Q978 385 974 390 Q980 391 974 396 Q978 399 973 400.5 Q977 403 971 406 Q970 411 962 410 L964 420 L956 432Z',942,431)
@@ -2110,107 +1654,29 @@ function createEast(rig){
     c.fillStyle=shirt;c.fill(new Path2D('M902.4 400 L915 400 Q921 412 922 432 L915 432 Q913 416 902.4 400Z'))
     c.fillStyle='#1f1815';c.fill(new Path2D('M928 400 L932 418 L934 411 L936 419 L933 430 L929 430Z'))
   })
-  rig.backdrop(c=>{
-    // Continue the necks up behind each ear. Keep the original lapels and the
-    // listener's supporting hand in front, with a solid shadow behind his thumb.
-    const neck=c.createLinearGradient(882,381,905,373)
-    neck.addColorStop(0,'#964e19');neck.addColorStop(.47,'#5d2808');neck.addColorStop(1,'#270e01')
-    c.fillStyle=neck;c.fill(new Path2D('M881 361 L900 356 Q902 374 906 385 Q904 392 891 385 L883 375 Q885 368 881 361Z'))
-    restore(c,875,368,42,28,'M881 375 Q895 386 903 378 L909 381 L910 396 H876Z',1.55)
-    const warm=c.createLinearGradient(839,390,856,399)
-    warm.addColorStop(0,'#af4d1c');warm.addColorStop(.5,'#d6682a');warm.addColorStop(1,'#ed984a')
-    c.fillStyle=warm;c.fill(new Path2D('M837 377 Q841 384 836 393 L851 403 Q852 396 859 392 L854 380Z'))
-    restore(c,830,381,32,28,'M833 389 Q846 393 856 393 L857 404 H830Z',1.25)
-    const shoulder=c.createLinearGradient(857,393,865,396)
-    shoulder.addColorStop(0,'#ffd392');shoulder.addColorStop(.42,'#edb470')
-    shoulder.addColorStop(.57,'#422a1b');shoulder.addColorStop(.85,'#1b140f')
-    c.fillStyle=shoulder;c.fill(new Path2D('M857 390 Q862 388 869 391 L868 396 Q863 396 856 399Z'))
-    const nape=c.createLinearGradient(1045,367,1032,390)
-    nape.addColorStop(0,'#5b2708');nape.addColorStop(.32,'#bc611e')
-    nape.addColorStop(.68,'#b05918');nape.addColorStop(1,'#6b2b0a')
-    c.fillStyle=nape
-    c.fill(new Path2D('M1021 375 Q1024 384 1022 393 L1034 393 Q1045 381 1051 373 Q1047 369 1048 361 L1029 363Z'))
-    restore(c,1021,363,40,37,'M1028 386 Q1039 384 1036 369 L1043 365 L1049 369 L1056 380 L1056 399 L1029 399Z',1.55)
-    const lapel=c.createLinearGradient(1022,388,1029,392)
-    lapel.addColorStop(0,'#713009');lapel.addColorStop(.51,'#7a3d0f');lapel.addColorStop(1,'#160d08')
-    c.fillStyle=lapel;c.fill(new Path2D('M1022 385 Q1026 386 1031 389 L1025 396 L1020 399Z'))
-    restore(c,1009,376,25,27,'M1010 381 L1017 384 Q1026 381 1024 388 Q1024 391 1020 397 L1009 402Z',.65)
-    const thumb=c.createRadialGradient(1019.7,386.8,.7,1019.7,386.8,4.2)
-    thumb.addColorStop(0,'#b6551c');thumb.addColorStop(.5,'#c1652adc');thumb.addColorStop(1,'#db6e2d00')
-    c.fillStyle=thumb;c.fillRect(1015,382,10,10)
-  })
-  // Soft contact follows the moving jaw instead of remaining on the collar.
-  function shade(c,x,y,w,h,angle,alpha){
-    c.save();c.translate(x,y);c.rotate(angle);c.scale(w,h)
-    const g=c.createRadialGradient(0,0,.1,0,0,1)
-    g.addColorStop(0,'#2e0c00');g.addColorStop(1,'#2e0c0000')
-    c.globalAlpha=alpha;c.fillStyle=g;c.fillRect(-1,-1,2,2);c.restore()
-  }
   const screen=new Path2D('M952 374 Q952 370 954 370 H956 L957 371.5 H966 L967 370 H970 Q972 370 971.5 374 L969 405 Q969 407 967 407 H952 Q949.5 407 950 404Z')
-  // Mouth corners, jaw hinges and eyes use the same local coordinates as each head.
-  const presenterFace={
-    jaw:portrait('M888 369 Q897 370 903 367.4 Q908 369.5 912 366.8 Q916 375 914 377 Q911 382 896 378 Q889 377 888 369Z',886,366,883,362,36,22,.8,
-      c=>c.drawImage(art,916,366,10,14,887,366,30,14)),
-    swing:4.9,lips:[907.1,367.8,-.25,4.2,'#381206'],
-    eyes:[[900.7,356.3,-.24,2.9],[908.6,353.8,-.25,1.35]],skin:'#8e481b'
-  }
-  const designerFace={
-    jaw:portrait('M850 386 Q860 386 864.5 386 Q866 387 868.5 385.6 Q866.8 387 867.5 390 Q869.8 395 860 394 Q851 393 850 386Z',848,382,845,382,28,17,.75),
-    swing:4.65,lips:[866.9,384.8,.17,2.85,'#813117'],
-    eyes:[[865.5,372.9,.05,2.66]],skin:'#eda66b'
-  }
-  const listenerFace={
-    jaw:portrait('M1015.5 376.5 Q1019 378 1022 374 Q1028 374 1037 370 Q1037 381 1031 383.5 Q1024 386 1019 385 Q1015 382 1015.5 376.5Z',1037,368,1011,366,31,24,.82),
-    swing:-4.3,
-    eyes:[[1018.6,362.1,.08,2.52]],skin:'#b46c3d'
-  }
-  function speak(c,{jaw,swing,lips},{open,round}){
-    // Swing the painted chin and lower lip together. Keep the top teeth in place.
-    jaw(c,open*swing,.05*open*swing)
-    // The listener's open smile and moustache already define his lips.
-    if(open<.01||!lips)return
-    const [mx,my,angle,width,shade]=lips
-    c.save();c.translate(mx,my);c.rotate(angle)
-    const w=width*(1-.39*open*round),depth=.35+open*(2.02+round*.43)
-    c.translate(0,depth*.44);c.scale(w,depth*.7)
-    const inner=c.createRadialGradient(0,0,.25,0,0,1.2)
-    inner.addColorStop(0,shade);inner.addColorStop(1,shade+'00')
-    c.globalAlpha=.85*Math.min(1,open*2.3);c.fillStyle=inner
-    c.fillRect(-1.2,-1.2,2.4,2.4);c.restore()
-  }
-  function eyes(c,face,lid,focus){
-    // Glance toward the device before leaning in. The upper lid tracks the iris.
-    for(const [x,y,angle,w] of face.eyes){
-      c.save();c.translate(x,y);c.rotate(angle)
-      const gaze=face===listenerFace?-1:1,depth=Math.min(1,w*.52)
-      c.globalAlpha=.54*lid;c.fillStyle=face.skin
-      c.beginPath();c.ellipse(0,0,w+.3,1.69*depth,0,0,Math.PI*2);c.fill()
-      const top=depth*(-1.92+focus*.68+(3.2-focus*.68)*lid)
-      c.beginPath();c.moveTo(-w,0);c.quadraticCurveTo(0,top,w,0)
-      c.save();c.quadraticCurveTo(0,depth*1.28,-w,0);c.clip()
-      c.globalAlpha=face===listenerFace?.22:.39;c.fillStyle='#ffe0b9'
-      c.fillRect(-w,-2,2*w,4)
-      c.globalAlpha=.72;c.fillStyle='#3b1a0b'
-      c.beginPath();c.arc(gaze*w*(.41-.19*focus),-.27+.89*focus,1.36*depth,0,2*Math.PI);c.fill()
-      c.restore()
-      c.globalAlpha=.49;c.strokeStyle='#481c09';c.lineWidth=.59
-      c.beginPath();c.moveTo(-w,0);c.quadraticCurveTo(0,top,w,0);c.stroke()
-      c.restore()
-    }
-  }
+  const taps=[3.42,5.84]
+  let cuff
+  rig.backdrop(c=>{
+    cuff=c.createLinearGradient(894,420,901,432)
+    cuff.addColorStop(0,'#534841');cuff.addColorStop(1,'#151313')
+  })
+  const hills=new Path2D('M949 387 Q953 380 960 385 L971 391 H949Z')
+  const field=new Path2D('M950 391 Q963 379 971 384 L970 391Z')
+  const dash=[0,20]
   function display(c,t){
     if(t<3.42||t>9.6)return
     c.save();c.clip(screen)
-    const show=key(t,[[3.48,0],[3.79,1],[9.24,1],[9.6,0]])
-    const confirm=key(t,[[5.91,0],[6.15,1]])
+    const show=key(t,showCues)
+    const confirm=key(t,confirmCues)
     c.translate(26*(1-show),0)
     c.fillStyle='#f9f7fe';c.fillRect(948,373,26,35)
     c.fillStyle='#7752d7';c.fillRect(950,373,23,3)
     if(confirm<1){
       c.fillStyle='#dac6fc';c.fillRect(949,376,25,15)
       c.fillStyle='#ffda44';c.beginPath();c.arc(964.5,380,2.55,0,Math.PI*2);c.fill()
-      c.fillStyle='#9872ed';c.fill(new Path2D('M949 387 Q953 380 960 385 L971 391 H949Z'))
-      c.fillStyle='#7fa638';c.fill(new Path2D('M950 391 Q963 379 971 384 L970 391Z'))
+      c.fillStyle='#9872ed';c.fill(hills)
+      c.fillStyle='#7fa638';c.fill(field)
       c.fillStyle='#7752d7';c.fillRect(951,394,17,5)
       c.fillStyle='#fff';c.fillRect(956,396,7,1)
       c.fillStyle='#cabef4';c.fillRect(954,401,12,1)
@@ -2220,12 +1686,12 @@ function createEast(rig){
       c.fillStyle='#fffbed';c.fillRect(948,376,26,32)
       c.fillStyle='#89b826';c.beginPath();c.arc(960.6,389,7.8*confirm,0,Math.PI*2);c.fill()
       c.strokeStyle='white';c.lineWidth=1.8;c.lineCap='round';c.lineJoin='round'
-      c.setLineDash([14*key(t,[[6.09,0],[6.32,1]]),20])
+      dash[0]=14*key(t,tickCues);c.setLineDash(dash)
       c.beginPath();c.moveTo(956.4,389.3);c.lineTo(959.5,392.1);c.lineTo(965,386.2);c.stroke()
       c.fillStyle='#8156d6';c.fillRect(953,399,13,2)
     }
     c.restore()
-    for(const at of [3.42,5.84]){
+    for(const at of taps){
       const u=(t-at)/.42
       if(u<=0||u>=1)continue
       c.save();c.strokeStyle='#fffce7';c.globalAlpha=1-u;c.lineWidth=1.8*(1-u)
@@ -2234,56 +1700,28 @@ function createEast(rig){
   }
   return function(c,t){
     // Question, demonstration, then a quiet beat to read the checkmark before replying.
-    const question=phrase(t,[
-      [.35,.2,.6,.75],[.56,.14,.67],[.91,.24,.92,.3],[1.23,.19,.68,.78],
-      [7.89,.18,.89,.73],[8.21,.2,.67,.15]
-    ])
-    const pitch=phrase(t,[
-      [1.73,.17,.6,.46],[1.99,.24,1],[2.33,.16,.64,.72],[2.72,.21,.9,.16],
-      [4.06,.22,.93,.6],[4.36,.16,.54],[4.68,.22,.82,.16],[5.04,.21,.93,.72],
-      [8.71,.19,.6,.62],[9.02,.25,.98,.15],[9.43,.22,.7]
-    ])
-    const reply=phrase(t,[[6.71,.27,.95,.8],[7.13,.19,.74,.08],[7.43,.2,.89,.37]])
+    const question=phrase(t,questionCues,1)
+    const pitch=phrase(t,pitchCues,1)
+    const reply=phrase(t,replyCues,1)
 
     // Lead both taps with the presenter's eyes. Hold still during contact, then
     // look up to see the response. A single delayed nod acknowledges the reply.
-    const focus=key(t,[[0,.04],[2.68,.04],[2.85,1],[3.69,1],[3.89,0],[5.12,0],[5.3,1],[6.09,1],[6.3,0],[9.23,0],[9.47,.04]])
-    const glance=key(t,[[0,0],[1.28,1],[1.76,-1],[2.16,3],[2.83,1],[3.31,18],[3.7,17],
-      [4.18,-1],[4.69,2],[5.28,0],[5.69,18.5],[6.16,17],[6.57,-1],[7.2,0],[7.52,7.2],
-      [7.88,1],[8.54,2],[9.02,-1],[9.47,2],[10,0]])
-    shade(c,896+focus,374+glance*.13,14,9,.45,.63)
-    founder(c,glance,1.44*focus,.34*focus,ctx=>{
-      eyes(ctx,presenterFace,blink(t,[1.5,3.85,5.24,7.53]),focus)
-      speak(ctx,presenterFace,pitch)
-    })
+    const focus=key(t,focusCues)
+    const glance=key(t,glanceCues)
+    heads.host(c,glance,1.44*focus,.34*focus,blink(t,hostBlinks),focus,pitch)
 
-    // Tilt under the ear and compensate at the base of the neck to keep the
-    // chin on the knuckles. The jaw can still move as he speaks.
-    const reading=key(t,[[0,0],[2.9,0],[3.15,1],[4.06,1],[4.32,.08],[5.46,.08],[5.68,1],[6.36,1],[6.6,0]])
-    const nod=key(t,[[0,0],[1.32,-1],[1.68,-5.5],[2.01,.5],[3.05,0],[3.59,-8],[4.12,-6.8],
-      [4.53,1],[5.64,0],[6.05,-9],[6.35,-8],[6.76,3.2],[7.16,-3],[7.62,1],[8.92,.1],[9.31,-4],[9.68,0]])
-    shade(c,1029-reading,382-.08*nod,12,8,-.4,.74)
-    shade(c,1043-reading,372+.17*nod,10,7,.13,.51)
-    investor(c,nod,.185*nod-.46*reading,.243*nod-.45*reply.open,ctx=>{
-      eyes(ctx,listenerFace,blink(t,[1.61,4.21,6.48,9.29]),reading)
-      speak(ctx,listenerFace,reply)
-    })
-
-    const watch=key(t,[[0,.3],[.58,0],[2.37,0],[2.58,1],[3.92,1],[4.18,.03],[5.1,.03],[5.38,1],[6.43,1],[6.62,0],[8.82,0],[9.3,.3]])
-    const listen=key(t,[[0,0],[.78,-3],[1.19,-5],[1.67,-1],[2.52,0],[3.15,5.5],[3.98,6.5],
-      [4.41,-2],[5.24,-1],[5.83,6],[6.48,5],[6.81,-2],[7.32,3],[7.64,-1],[7.92,-4],[8.28,-2],[8.7,0],[9.36,2],[10,0]])
-    const turn=listen*Math.PI/180,lean=1.1*watch+.77*beat(t,.87,.61)
-    shade(c,850+lean,390+.13*listen,10,6,.22,.29)
-    tail(c,listen*.63,lean+14*(1-Math.cos(turn))+8*Math.sin(turn),8*(1-Math.cos(turn))-14*Math.sin(turn))
-    designer(c,listen,lean,0,ctx=>{
-      eyes(ctx,designerFace,blink(t,[1.45,2.49,5.33,7.67]),watch)
-      speak(ctx,designerFace,question)
-    })
+    const reading=key(t,readingCues)
+    const nod=key(t,nodCues)
+    const watch=key(t,watchCues)
+    const listen=key(t,listenCues)
+    const lean=1.1*watch+.77*beat(t,.87,.61)
+    heads.owner(c,listen,lean,0,blink(t,ownerBlinks),watch,question)
+    heads.investor(c,nod,-.46*reading,-.45*Math.max(0,reply),blink(t,investorBlinks),reading,reply)
 
     // Bring both hands together for each tap. Settle the phone before the fingertip arrives.
-    const tilt=key(t,[[0,0],[.66,.22],[1.44,.07],[2,-.25],[2.39,0],[2.85,0],[3.35,1],[3.62,1],[4.21,-.27],[5.09,-.09],[5.72,1],[6.06,1],[6.59,-.3],[7.66,-.08],[8.43,.2],[9.24,-.28],[10,0]])
-    const touch=key(t,[[0,0],[2.97,0],[3.42,1],[3.54,1],[4,0],[5.39,0],[5.84,1],[5.98,1],[6.39,0],[10,0]])
-    const flourish=key(t,[[0,0],[.86,16],[1.48,12],[1.95,-13],[2.36,3],[2.68,-7],[2.97,-3],[3.4,0],[3.63,0],[4.14,15],[4.66,-12],[5.14,3],[5.46,-7],[5.8,0],[6,0],[6.4,12],[7.19,16],[7.86,10],[8.41,14],[8.91,-14],[9.38,6],[10,0]])
+    const tilt=key(t,tiltCues)
+    const touch=key(t,touchCues)
+    const flourish=key(t,flourishCues)
     const lift=3*beat(t,1.92,.47)+3*beat(t,4.41,.66)+3*beat(t,6.61,.48)+2*beat(t,8.97,.45)
     const reach=8*touch-.29*Math.abs(flourish),height=-2*touch+.13*flourish
     c.save();c.beginPath();c.rect(877,354,111,78.2);c.clip()
@@ -2293,9 +1731,7 @@ function createEast(rig){
     c.fillStyle='#0f0b09';c.beginPath()
     c.moveTo(930,435);c.lineTo(elbowX-16,elbowY-7);c.lineTo(elbowX,elbowY)
     c.quadraticCurveTo(elbowX,elbowY+4,954,435);c.fill()
-    phone(c,-12*tilt,-10*tilt,6*tilt-lift,ctx=>display(ctx,t))
-    const cuff=c.createLinearGradient(894,420,901,432)
-    cuff.addColorStop(0,'#534841');cuff.addColorStop(1,'#151313')
+    phone(c,-12*tilt,-10*tilt,6*tilt-lift,display,t)
     c.fillStyle=cuff;c.beginPath();c.moveTo(880,435)
     c.lineTo(902+reach,418.8+height);c.lineTo(907+reach,429+height);c.lineTo(899,438);c.fill()
     hand(c,flourish-13*touch,reach,height)
