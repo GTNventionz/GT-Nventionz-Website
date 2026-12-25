@@ -739,8 +739,8 @@ function withStairCanvas(
   }
 }
 
-// The opening ends at the edge of the balcony. In the plaza people go on behind
-// the big plant, so nobody may be cut off in the open beside it.
+// People walk on behind the big plant in both paintings, so nobody may be cut
+// off in the open beside it.
 it.each([0, 1])("hides the whole walker behind something painted in painting %i", world => {
   let exit = false, mask = "";
   withStairCanvas(world, x => { exit = x < 510; }, d => {
@@ -752,11 +752,9 @@ it.each([0, 1])("hides the whole walker behind something painted in painting %i"
     all.push(kind === "H" ? { x: +a, y: last!.y } : kind === "V" ? { x: last!.x, y: +a } : { x: +a, y: +b });
     return all;
   }, []);
+  // In the opening everything left of the leaves is hidden.
+  if (!world) edge.push({ x: 300, y: 320 }, { x: 300, y: 488 });
   const covered = (p: Point) => {
-    if (!world) {
-      const i = edge.findIndex(q => q.y <= p.y), a = edge[i - 1], b = edge[i];
-      return p.x < a.x + (b.x - a.x) * (p.y - a.y) / (b.y - a.y);
-    }
     let inside = false;
     edge.forEach((a, i) => {
       const b = edge[(i + 1) % edge.length];
@@ -764,7 +762,7 @@ it.each([0, 1])("hides the whole walker behind something painted in painting %i"
     });
     // The founder at the table sits in front: his shoulder reaches to 504 at the
     // floor, his head to 470 above it (measured in the page).
-    return inside || p.x < (p.y > 465 ? 496 : 466);
+    return inside || !!world && p.x < (p.y > 465 ? 496 : 466);
   };
   for (const id of [0, 4]) {
     let end: Pose | undefined, seen = 0;
