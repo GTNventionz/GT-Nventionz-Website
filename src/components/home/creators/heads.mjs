@@ -123,6 +123,22 @@ export function voice(lines){
   }
 }
 
+// Open the eyes of the woman with braids, and leave the curl behind her jaw out
+// of every painting of her, so that it doesn't travel with her head.
+function awake(sheet,{at,base,eyes,open,jaw,closed,talk,curl}){
+  const [w,h]=eyes.slice(2)
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const to=pixel(base[0]+eyes[0]-at[0]+x,base[1]+eyes[1]-at[1]+y),from=pixel(open[0]+x,open[1]+y)
+    for(let c=0;c<3;c++)sheet[to+c]=mix(sheet[to+c],sheet[from+c],sheet[from+3]/255)
+  }
+  for(const [cell,left,top] of [[base,at[0],at[1]],[closed,jaw[0],jaw[1]],[talk,jaw[0],jaw[1]]]){
+    for(let y=680;y<693;y++)for(let x=409;x<424;x++){
+      const dx=x+.5-curl[0],dy=y+.5-curl[1]
+      if(((dx-dy)/1.42/5.6)**2+((dx+dy)/1.42/3.9)**2<1)sheet[pixel(cell[0]+x-left,cell[1]+y-top)+3]=0
+    }
+  }
+}
+
 export function lash(lid,x,amount){
   const u=clamp((x-lid[0])/(lid[1]-lid[0]))
   return mix(lid[2],mix(lid[3],lid[4],u)+u*(1-u),amount)
@@ -229,6 +245,7 @@ export function createHeads(image,art){
   ink.drawImage(image,0,0)
   const sheet=ink.getImageData(0,0,1024,374)
   prepareHeads(sheet.data,art)
+  awake(sheet.data,heads.lead)
   ink.putImageData(sheet,0,0)
   return Object.fromEntries(Object.entries(cast).map(([name,head])=>[name,portrait(head,atlas,sheet.data)]))
 }

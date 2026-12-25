@@ -1199,7 +1199,7 @@ function createLead({art,part,beat,blink,key,heads,restore,backdrop}){
   const leanCues=[[0,0],[.5,0],[1.26,1.4],[2.2,1.4],[3.04,2.2],[3.64,0],
     [5,0],[5.66,2.6],[6.28,1.9],[7.34,.4],[8.5,.4],[9.74,0],[10,0]]
   const smileCues=[[0,.44],[.5,.03],[2.24,.15],[2.87,.42],[3.31,.04],[4.24,.67],[4.93,.11],
-    [5.33,0],[6.7,.26],[7.05,.05],[7.85,.1],[8.31,.75],[8.8,.26],[9.57,.82],[10,.44]]
+    [5.33,0],[6.7,.26],[7.05,.05],[7.85,.1],[8.31,.12],[8.8,.26],[9.57,.82],[10,.44]]
   const leadBlinks=[.49,2.29,5.065,6.81,8.55]
   // The host speaks first and then invites a reply. Her forearm turns at the elbow,
   // the wrist follows its arc and the palm holds the pose a few frames longer.
@@ -1632,6 +1632,8 @@ function createEast(rig){
   const reply=voice([
     ['it wErks wEl dEn rait',6.45,7.78,6.71,7.13,7.43],
   ])
+  // He laughs when the booking is done, and otherwise listens with a closed smile.
+  const laughCues=[[0,1],[.9,1],[1.7,0],[8.5,0],[9.2,1],[10,1]]
   const focusCues=[[0,.04],[2.68,.04],[2.85,1],[3.69,1],[3.89,0],[5.12,0],[5.3,1],[6.09,1],[6.3,0],[9.23,0],[9.47,.04]]
   const glanceCues=[[0,0],[1.28,1],[1.76,-1],[2.16,3],[2.83,1],[3.31,18],[3.7,17],
     [4.18,-1],[4.69,2],[5.28,0],[5.69,18.5],[6.16,17],[6.57,-1],[7.2,0],[7.52,7.2],
@@ -1713,7 +1715,7 @@ function createEast(rig){
   }
   return function(c,t){
     // Question, demonstration, then a quiet beat to read the checkmark before replying.
-    const answer=reply(t,1)
+    const answer=reply(t,key(t,laughCues))
 
     // Lead both taps with the presenter's eyes. Hold still during contact, then
     // look up to see the response. A single delayed nod acknowledges the reply.

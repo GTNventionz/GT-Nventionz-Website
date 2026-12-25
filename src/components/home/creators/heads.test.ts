@@ -122,6 +122,11 @@ it("draws one unscaled tile per head, with the supporting hands on the same tran
   };
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ink as unknown as CanvasRenderingContext2D);
   const cast = createHeads({ naturalWidth: 1024, naturalHeight: 374 }, painting);
+  // The woman with braids looks at the others, and the curl behind her jaw stays on the wall.
+  const { base: [u, v], at: [left, top] } = heads.lead;
+  const lead = (x: number, y: number) => sheet.slice(4 * (1024 * (v + y - top) + u + x - left), 4 * (1024 * (v + y - top) + u + x - left) + 4);
+  expect(Math.max(...lead(430, 637).slice(0, 3))).toBeLessThan(110);
+  expect(lead(416, 686)[3]).toBe(0);
   const draw = acting();
   let angle = 0, x = 0, y = 0, count = 0, error = 0;
   const canvas = {

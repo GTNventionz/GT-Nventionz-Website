@@ -40,7 +40,9 @@ export const heads={
   },
   lead:{
     at:[282,583,168,175], pivot:[395,674], base:[687,2],
-    eyes:[422,632,20,13], shut:[890,310], lids:[[1,13,5.5,8,10.4],[14,19,4,6.3,5.7]],
+    eyes:[422,632,20,13], shut:[890,310], lids:[[1,13,3,8,10.4],[14,19,4,6.3,5.7]],
+    // The painting has her looking down. A curl behind her jaw belongs to the wall.
+    open:[890,330], curl:[416,686.4],
     jaw:[394,654,56,48], closed:[176,310], talk:[235,310], lips:[35,47,6.8,7.6,10,10.7,4.8,5.4],
     over:[319,660,131,98], coat:[377,195],
   },
