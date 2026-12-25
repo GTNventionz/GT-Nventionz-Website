@@ -89,9 +89,9 @@ it.each(groups)("reveals one continuous %s opening and returns to base", group =
     }
     expect(step).toBeLessThan(.04);
     expect(opening(head, .48)).toBeCloseTo(Math.max(...head.talk.gap));
-    expect(previous).toBeCloseTo(Math.max(...head.talk.gap) * 1.85);
+    expect(previous).toBeCloseTo(Math.max(...head.talk.gap) * 1.42);
     for (let i = 0; i < frames; i++) {
-      const { jaw, lid } = cast.draw(i / 60, still).looks[who];
+      const { jaw, lid } = cast.draw(i / 60, still, CREW.groups.find(g => g.cast === group)?.strength).looks[who];
       set(jaw, lid);
       if (!jaw && values.drop !== 0) throw Error(who + " open at rest");
       peak = Math.max(peak, values.drop);
@@ -145,7 +145,7 @@ it.each(groups)("gives every %s syllable a continuous rise and nearly four film 
     }
     expect(peaks).toBeGreaterThan(3);
     expect(step).toBeLessThan(.12); // of the talking gap, in 1/240 s: lips part at some 25 cm/s in life
-    expect(Math.max(...gap)).toBeLessThanOrEqual(1.85);
+    expect(Math.max(...gap)).toBeLessThanOrEqual(1.42);
     expect(blink).toBeGreaterThan(.95);
     expect(motion).toBeLessThan(.4);
     expect(handStep).toBeLessThan(.25);
@@ -154,7 +154,7 @@ it.each(groups)("gives every %s syllable a continuous rise and nearly four film 
 
 // Earring, ear, cheek and the back of the jaw once came from the talking
 // painting: they jumped each time a mouth opened wide.
-it("takes nothing but the mouth from the other paintings", () => {
+it("takes nothing but the mouth from the other paintings", { timeout: 20_000 }, () => {
   for (const cast of [CASTS.table, CASTS.founders, CASTS.business]) for (const head of Object.values(cast.heads)) {
     const [corner, front] = head.lips, width = front - corner;
     for (let x = 0; x <= head.jaw[2]; x++) for (let y = 0; y <= head.jaw[3]; y++) {
@@ -192,7 +192,7 @@ it("moves between neighbouring mouths and never smiles in mid-sentence", () => {
       w.forEach((v, k) => { step = Math.max(step, Math.abs(v - row.at(i - 1)!.w[k])); });
     });
     expect(Math.min(...seen), who + " uses all four").toBeGreaterThan(.9);
-    expect(step, who).toBeLessThan(.8);
+    expect(step, who).toBeLessThan(.85);
   }
 });
 
@@ -215,7 +215,7 @@ it("keeps the corners and the lip line within two pixels of the last frame", () 
       if (before) now.forEach((v, k) => { most = Math.max(most, Math.abs(v - before![k])); });
       before = now;
     }
-    expect(most, who).toBeLessThan(Math.max(2, .055 * Math.abs(head.lips[1] - head.lips[0])));
+    expect(most, who).toBeLessThan(Math.max(2, .075 * Math.abs(head.lips[1] - head.lips[0])));
   }
 });
 

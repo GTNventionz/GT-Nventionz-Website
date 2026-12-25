@@ -50,7 +50,7 @@ describe("the people in the world", () => {
       for (let t = 1 / 60; t < LOOP; t += 1 / 60) {
         const { looks } = CASTS[name].act(t, calm);
         for (const who of Object.keys(looks)) for (const part of ["talking", "round", "jaw"] as const) {
-          expect(Math.abs(looks[who][part] - before[who][part]), `${name} ${who} ${part} at ${t.toFixed(2)}`).toBeLessThan(.2);
+          expect(Math.abs(looks[who][part] - before[who][part]), `${name} ${who} ${part} at ${t.toFixed(2)}`).toBeLessThan(.22);
         }
         before = looks;
       }

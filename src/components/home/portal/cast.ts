@@ -14,7 +14,9 @@ const TAU = Math.PI * 2;
 const limits: Record<string, number> = { body: 1.6, head: 4.5, hair: 2.5, earring: 2.5, phone: 3, tablet: 3 };
 const wrap = (t: number) => ((t % LOOP) + LOOP) % LOOP;
 type Phrase = { span: Span; sounds: Phoneme[] };
-type Voice = { phrases?: Phrase[]; laughs?: Span; blinks: number[]; chuckle?: number };
+type Voice = { phrases?: Phrase[]; laughs?: Span; blinks: number[]; chuckle?: number; clear?: number };
+// The smaller the painted mouth, the more clearly it has to speak.
+const CLEAR: Record<string, number> = { "table-writer": 1.45, "table-lead": 1.15, "table-maker": 1.2, "founders-guide": 1.3, "founders-elder": 1.2 };
 type Look = { x: number; y: number };
 // The smile giving way to speech, jaw travel and eyelid closure, all 0 to 1.
 // Round lips count up to 1, spread ones down to -1.
@@ -73,7 +75,7 @@ export function mouthAt(t: number, voice: Voice, seed: number): Omit<Mouth, "lid
   for (const { span, sounds } of voice.phrases ?? []) {
     const said = phraseAt(sounds, span, t);
     talking = Math.max(talking, said.talking);
-    jaw = Math.max(jaw, said.open);
+    jaw = Math.max(jaw, Math.min(.95, said.open * (voice.clear ?? 1)));
     round += said.round;
   }
   return { talking, jaw, round };
@@ -193,7 +195,7 @@ function stage(picture: Point, data: PartData[], heads: Record<string, Head>, ro
   const lines = linesFor(roles);
   const script = roles === BUSINESS ? "business" : roles === TABLE ? "table" : "founders";
   const voices = Object.entries(roles).map(([who, { laughs, chuckle }]) => ({
-    who, laughs, chuckle, blinks: BLINKS[script][who],
+    who, laughs, chuckle, blinks: BLINKS[script][who], clear: CLEAR[`${script}-${who}`],
     phrases: lines.filter(line => line.who === who).map(({ start, end, beats, turn }): Phrase =>
       ({ span: [start, end], sounds: speak(LINES[`${script}-${who}`][turn], [start, end], beats) })),
   }));
@@ -392,7 +394,7 @@ function stage(picture: Point, data: PartData[], heads: Record<string, Head>, ro
       const mouth = frame.looks[v.who];
       settle(t, v, i + 1, mouth, !!heads[v.who].hand);
       // From across the square a quiet word has to be said a little more clearly.
-      if (strength !== 1) mouth.jaw = Math.min(.9, mouth.jaw * 1.5);
+      if (strength !== 1) mouth.jaw = Math.min(1.5, mouth.jaw * 1.6);
     });
     return frame;
   }

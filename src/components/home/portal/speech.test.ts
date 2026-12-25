@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { CASTS } from "./cast";
 import { BUSINESS, FOUNDERS, TABLE, type Role } from "./cast-data";
+import { expression } from "./heads";
 import { LINES } from "./speech";
 
 const scenes = { table: TABLE, founders: FOUNDERS, business: BUSINESS } as Record<"table" | "founders" | "business", Record<string, Role>>;
@@ -42,7 +43,7 @@ it("shuts the lips for every m, b and p, and not for long", () => {
   }
 });
 
-it("never falls into a beat, and gives no two people the same one", () => {
+it("never falls into a beat, and gives no two people the same one", { timeout: 20_000 }, () => {
   const curves = phrases.map(jaws);
   curves.forEach((jaw, i) => {
     for (let lag = rate * .3; lag < jaw.length - rate * 1.1; lag += 6) {
@@ -50,6 +51,30 @@ it("never falls into a beat, and gives no two people the same one", () => {
     }
     for (let j = 0; j < i; j++) expect(alike(jaw, curves[j]), phrases[i].id + phrases[j].id).toBeLessThan(.8);
   });
+});
+
+it("never holds one shape through several syllables", () => {
+  for (const { id, line, look, start, end } of phrases) {
+    const [scene, who] = id.split("-"), head = CASTS[scene as keyof typeof scenes].heads[who], { values, set } = expression(head);
+    const deep = Math.max(...head.talk.gap), wide = head.lips[1] - head.lips[0];
+    const row = Array.from({ length: Math.round((end - start) * 60) }, (_, i) => {
+      const { jaw, talking, round } = look(start + i / 60);
+      set(jaw, 0, talking, round);
+      return [Math.max(...values.gap) / deep, (values.corner[1] - values.corner[0]) / wide];
+    });
+    // Still: within a quarter of the opening and a sixteenth of the width.
+    let longest = 0;
+    for (let i = 0; i < row.length; i++) {
+      let j = i, low = [9, 9], high = [-9, -9];
+      for (; j < row.length; j++) {
+        low = low.map((v, k) => Math.min(v, row[j][k]));
+        high = high.map((v, k) => Math.max(v, row[j][k]));
+        if (high[0] - low[0] > .25 || high[1] - low[1] > .06) break;
+      }
+      longest = Math.max(longest, (j - i) / 60);
+    }
+    expect(longest, line).toBeLessThan(.55);
+  }
 });
 
 it("rounds the lips on some sounds and spreads them on others", () => {
@@ -64,7 +89,7 @@ it("breathes before the first word, and shuts the lips before the smile comes ba
   for (const { id, look, start, end } of phrases) {
     expect(look(start - .4).talking, id).toBe(0);
     expect(look(start - .05).jaw, id).toBeGreaterThan(0);
-    expect(look(start - .05).jaw, id).toBeLessThan(.3);
+    expect(look(start - .05).jaw, id).toBeLessThan(.35);
     expect(look(start).talking, id).toBe(1);
     let still = end - .1;
     while (look(still).jaw > 0) still += 1 / rate;

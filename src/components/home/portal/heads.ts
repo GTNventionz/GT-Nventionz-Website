@@ -10,7 +10,8 @@ export function opening(head: Head, jaw: number) {
   // Ordinary speech reaches the talking painting at .48. A stress or a laugh
   // opens it a little further, never into a shout.
   const talk = Math.max(...head.talk.gap), stress = clamp((jaw - .48) / .52);
-  return talk * (Math.min(1, jaw / .48) + .85 * stress * (2 - stress));
+  // Only the small figures on the far balconies go past 1.
+  return talk * (Math.min(1, jaw / .48) + .42 * stress * (2 - stress) + .9 * Math.max(0, jaw - 1));
 }
 
 // How much of each painted mouth to show: resting, closed, on "eh", on "oo".

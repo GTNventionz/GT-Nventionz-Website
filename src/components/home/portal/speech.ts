@@ -17,11 +17,11 @@ export const LINES: Record<string, string[]> = {
   "table-writer": ["and den da nEim xud bi xort tu sei", "ail rAit dat daun bifor wi faget"],
   "founders-guide": [
     "wen wi bigAn, it woz jast da tU av as, and a veri ould kAr in da yard",
-    "bat dei ol kEpt kaming bak tu as",
+    "and dei ol kEpt asking as for mor",
     "sou wi put evri Order in da wan plEis, and nau bouq av as kan sI da houl dei",
   ],
   "founders-elder": ["ai rimEmber", "wi wer lAki"],
-  "founders-listener": ["and sou hau lOng did it teik bifOr it woz peing", "did yu ever wont tu kwIt, or did dat never kam ap"],
+  "founders-listener": ["and sou hau lOng did it teik bifOr it woz peing", "did yu ever wont tu kwIt, or did dat help yu"],
   "business-host": [
     "dis iz da peij dei sI, wen dei skan da koud bai da tIl, sou noubadi wEits",
     "and wen yu ran aut av brEd, jast pres dis, its gOn of da peij in a sEkand or tu",
