@@ -145,6 +145,9 @@ vec4 blink(vec4 rest, float level) {
       skin *= min(1., limit / skin.a);
     }
     skin.rgb += vec3(0., -.018, .014) * warmth * skin.a * smoothstep(.32, .75, skin.r);
+    // On a balcony or a phone the lash line is thinner than a pixel. Without it a
+    // closed eye behind a lens looks like an empty lens.
+    skin.rgb *= 1. - .5 * min(level, 1.) * smoothstep(.3, .8, lid) * exp(-below * below / (.03 * size * size));
     rest = mix(rest, skin, cover);
   }
   return rest;

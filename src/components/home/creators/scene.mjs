@@ -938,8 +938,9 @@ function walkerProgram(gl,image){
       c.b=min(c.b,c.g*1.18+.035*c.a);
       c.rgb*=vec3(1.,.98,.91)*light.z+vec3(.11,.075,.035)*sun;
       float value=dot(c.rgb,vec3(.299,.587,.114));
-      c.rgb=mix(c.rgb,vec3(value),1.65*light.y);
-      c.rgb=mix(c.rgb,vec3(.91,.686,.408)*c.a,light.y);
+      // Evening air: a little less colour, and what is left turns gold, not grey.
+      c.rgb=mix(c.rgb,vec3(value)*vec3(1.16,.96,.62),1.2*light.y);
+      c.rgb=mix(c.rgb,vec3(.92,.64,.33)*c.a,.62*light.y);
       paint=vec4(min(c.rgb,vec3(c.a)),c.a)*light.x;
     }`)
   gl.linkProgram(program)
