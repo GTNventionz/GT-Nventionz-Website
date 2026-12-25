@@ -747,7 +747,8 @@ it.each([0, 1])("hides the whole walker behind something painted in painting %i"
   withStairCanvas(world, x => { exit = x < 510; }, d => {
     if (exit && d) mask = d;
   }, paint => { paint(8.5); });
-  const [cover] = mask.split(world ? " M430" : "H739");
+  // The opening's outline comes after the gaps between the leaves and the seated man.
+  const [cover] = mask.slice(world ? 0 : mask.lastIndexOf("M", mask.indexOf("H739"))).split(world ? " M430" : "H739");
   const edge = [...cover.matchAll(/([MLHV])([\d.]+)(?: ([\d.]+))?/g)].reduce<Point[]>((all, [, kind, a, b]) => {
     const last = all.at(-1);
     all.push(kind === "H" ? { x: +a, y: last!.y } : kind === "V" ? { x: last!.x, y: +a } : { x: +a, y: +b });
