@@ -1230,9 +1230,9 @@ function createLead({art,part,beat,blink,key,heads,restore,backdrop}){
     // Introduce the first location, and ask for feedback on it.
     ['and hIr iz wer da fErst wan wil gOu, si',.62,3.18,1.06,1.78,2.69],
     // Select the second location and turn the discussion over to the sketcher.
-    ['dEn dis wan, du yU lAik it mor',5.23,7.12,5.45,6.32,6.66],
+    ['dEn wot abaut dIs wAn hir',5.23,7.12,5.45,6.32,6.66],
     // Acknowledge the proposed change.
-    ['o dats mAtx beta',8.68,9.67,9.16],
+    ['o yes lAik dat',8.68,9.67,9.16],
   ])
   const tablet=new Path2D('M477 726 L542 718 Q544 718 546 722 L571 777 Q573 781 568 781 L506 790 Q503 790 502 786Z')
   // The hand uncovers the wall and the luminous rim of the projection.

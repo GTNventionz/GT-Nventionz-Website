@@ -118,7 +118,8 @@ export function voice(lines){
       const now=phraseAt(sounds,span,at)
       open=Math.max(open,now.open);talking=Math.max(talking,now.talking)
     }
-    return open-(1-talking)*smile
+    // At this size a small opening would not be seen at all: give it more.
+    return 1.9*open/(1+.9*open)-(1-talking)*smile
   }
 }
 
