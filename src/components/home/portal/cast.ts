@@ -406,7 +406,12 @@ function stage(picture: Point, data: PartData[], heads: Record<string, Head>, ro
   }
   function draw(time: number, look: Look, strength = 1) {
     const frame = act(time, look, strength), t = wrap(time);
-    voices.forEach((v, i) => settle(t, v, i + 1, frame.looks[v.who], !!heads[v.who].hand));
+    voices.forEach((v, i) => {
+      const mouth = frame.looks[v.who];
+      settle(t, v, i + 1, mouth, !!heads[v.who].hand);
+      // From across the square a quiet word has to be said a little more clearly.
+      if (strength !== 1) mouth.jaw = Math.min(.9, mouth.jaw * 1.5);
+    });
     return frame;
   }
   return { picture, parts: data, heads, act, draw };
