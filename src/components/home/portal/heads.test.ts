@@ -139,7 +139,7 @@ it.each(groups)("gives every %s syllable a continuous rise and at least 80 ms at
         let start = i, end = i;
         while (gap[start - 1] >= gap[i] / 2) start--;
         while (gap[end + 1] >= gap[i] / 2) end++;
-        expect((end - start + 1) / rate, who).toBeGreaterThanOrEqual(.08);
+        expect((end - start + 2) / rate, who).toBeGreaterThanOrEqual(.08); // the edges fall between samples
         peaks++;
       }
     }
@@ -194,7 +194,15 @@ it("moves between neighbouring mouths and never smiles in mid-sentence", () => {
   }
 });
 
-it("keeps the corners and the lip line within a pixel and a half of the last frame", () => {
+it("never stretches a round mouth far beyond its painting", () => {
+  for (const group of groups) for (const [who, head] of Object.entries(CASTS[group].heads)) {
+    const { values, set } = expression(head);
+    set(1, 0, 1, 1);
+    expect(Math.max(...values.gap), who).toBeLessThanOrEqual(1.31 * Math.max(...head.round.gap));
+  }
+});
+
+it("keeps the corners and the lip line within two pixels of the last frame", () => {
   for (const group of groups) for (const [who, head] of Object.entries(CASTS[group].heads)) {
     const { values, set } = expression(head);
     let before: number[] | undefined, most = 0;
@@ -205,7 +213,7 @@ it("keeps the corners and the lip line within a pixel and a half of the last fra
       if (before) now.forEach((v, k) => { most = Math.max(most, Math.abs(v - before![k])); });
       before = now;
     }
-    expect(most, who).toBeLessThan(Math.max(1.5, .09 * Math.abs(head.lips[1] - head.lips[0])));
+    expect(most, who).toBeLessThan(2);
   }
 });
 

@@ -29,7 +29,6 @@ export function expression(head: Head) {
   const edge = new Float32Array(6), { talk, closed, round } = head;
   const rest = { lips: head.lips, upper: head.seam, gap: [0, 0, 0, 0], chin: [0, 0] };
   const paintings = [rest, closed, talk, round], depth = Math.max(...talk.gap);
-  const loud = depth / Math.max(...round.gap);
   const values = {
     base: head.head, jaw: head.jaw, eyes: head.eyes, warmth: head.warmth ?? 0,
     lips: Float32Array.from(paintings.flatMap(p => p.lips)),
@@ -56,8 +55,10 @@ export function expression(head: Head) {
     for (let i = 0; i < 2; i++) values.corner[i] = blend(p => p.lips, i);
     values.corner[0] += (values.corner[1] - values.corner[0]) * .07 * Math.min(purse, 0) * talking;
     for (let i = 0; i < 3; i++) values.sill[i] = blend(p => p.upper, i);
-    for (let i = 0; i < 4; i++) values.gap[i] = amount * mix(talk.gap[i], round.gap[i] * loud, place[3]);
-    values.chin = [talk.chin[0] * Math.min(1, amount), .48 * drop];
+    // A round mouth never opens far past its painting, however loud the word.
+    const ring = Math.min(1.3, amount / .6);
+    for (let i = 0; i < 4; i++) values.gap[i] = mix(amount * talk.gap[i], ring * round.gap[i], place[3]);
+    values.chin = [talk.chin[0] * Math.min(1, amount), .48 * Math.max(...values.gap)];
     values.lid = lid;
     for (let i = 0; i < head.lids.length; i++) {
       const { upper, lash } = head.lids[i];
