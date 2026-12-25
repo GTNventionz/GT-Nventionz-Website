@@ -1,3 +1,4 @@
+import {phraseAt,speak} from '../portal/speech.ts'
 import {behind,heads} from './heads-data.mjs'
 
 const clamp=x=>Math.max(0,Math.min(1,x))
@@ -105,17 +106,20 @@ export function prepareHeads(sheet,art){
   })
 }
 
-export function phrase(t,accents,smile=0){
-  let open=0,quiet=1
-  for(let i=0;i<accents.length;i++){
-    const cue=accents[i],d=Math.abs(t-cue[0]),width=Math.max(.135,cue[1])
-    // Hold the syllable through the faster opening, then relax the jaw.
-    const weight=smooth((width-d)/(width-.05))
-    open=Math.max(open,weight*(.58+.42*cue[2]))
-    if(i&&t>accents[i-1][0]&&t<cue[0]&&cue[0]-accents[i-1][0]<.7)quiet=0
-    quiet=Math.min(quiet,smooth((d-width)/.2))
+// The same speech as inside the world: real sentences on the beats of the
+// gestures. Each line is [words, start, end, ...stressed beats]. Below zero
+// is the smile at rest, zero is closed lips, above zero is speech.
+export function voice(lines){
+  const said=lines.map(([words,start,end,...beats])=>({span:[start,end],sounds:speak(words,[start,end],beats)}))
+  return (t,smile=0)=>{
+    let open=0,talking=0
+    // The people loop every ten seconds, so a smile may return across the seam.
+    for(const {sounds,span} of said)for(const at of [t-10,t,t+10]){
+      const now=phraseAt(sounds,span,at)
+      open=Math.max(open,now.open);talking=Math.max(talking,now.talking)
+    }
+    return open-(1-talking)*smile
   }
-  return open-quiet*smile
 }
 
 export function lash(lid,x,amount){
@@ -156,7 +160,7 @@ function eyes(data,head,base,out,lid,gaze){
 function mouth(data,head,base,out,amount){
   const w=head.jaw[2],h=head.jaw[3],l=head.lips
   const closed=pixel(head.closed[0],head.closed[1]),talk=pixel(head.talk[0],head.talk[1])
-  const smile=amount<0,a=Math.abs(amount),blend=smooth(a/.5)
+  const smile=amount<0,a=Math.abs(amount),blend=smooth(smile?a:a/.5)
   for(let x=0;x<w;x++){
     const u=clamp((x+.5-l[0])/(l[1]-l[0]))
     const seam=mix(l[2],l[3],u),top=smile?seam:mix(l[4],l[5],u)

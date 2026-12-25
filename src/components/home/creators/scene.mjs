@@ -1,4 +1,4 @@
-import {createHeads,phrase} from './heads.mjs'
+import {createHeads,voice} from './heads.mjs'
 import {changes,cloth,flatChanges,frames,size} from './walkers.mjs'
 
 /**
@@ -405,9 +405,9 @@ function flight(far,up,first,last,origin,drift,entry,exit=0,shorten=.39){
   if(up)path.reverse()
   return {far,up,path,bottom,axis:far?origin:0}
 }
-const descent=flight(false,false,-4,19,-.17,-.021,.29,-.285)
+const descent=flight(false,false,-4,22,-.17,-.021,.29,-.285)
 const climb=flight(false,true,-5,20,.73,-.023,.29,.315,.95)
-const left=flight(false,false,-4,19,-.25,-.016,.29,-.285)
+const left=flight(false,false,-4,22,-.25,-.016,.29,-.285)
 const inside=flight(false,true,-4,21,.65,-.022,.29,.315,.5)
 const plaza=flight(true,false,-5,20,1.06,-.027,-.105)
 const highRight=flight(true,true,-5,20,.26,-.022,.15)
@@ -1226,16 +1226,14 @@ function createLead({art,part,beat,blink,key,heads,restore,backdrop}){
     [3.15,-1.9],[3.79,-1.9],[4.12,3.4],[4.51,-.9],[5,-.4],[5.51,7.3],[5.95,7.1],
     [6.43,-3.3],[6.81,-2.9],[7.24,1.4],[7.84,1.4],[8.15,4.5],[8.57,.6],
     [8.88,.5],[9.17,-1.7],[9.66,0],[10,0]]
-  const dialogue=[
-    // Introduce the first location. Pause to let the pin land, then ask for feedback.
-    [.84,.113,.39],[1.06,.16,.76],[1.36,.174,.51],[1.78,.23,.91],
-    [2.06,.117,.37],[2.38,.175,.42],[2.69,.176,.75],[2.94,.186,.52],
+  const dialogue=voice([
+    // Introduce the first location, and ask for feedback on it.
+    ['and hIr iz wer da fErst wan wil gOu, si',.62,3.18,1.06,1.78,2.69],
     // Select the second location and turn the discussion over to the sketcher.
-    [5.45,.17,.63],[5.7,.115,.39],[5.94,.155,.48],
-    [6.32,.19,.86],[6.66,.15,.65],[6.88,.127,.35],
+    ['dEn dis wan, du yU lAik it mor',5.23,7.12,5.45,6.32,6.66],
     // Acknowledge the proposed change.
-    [8.9,.16,.49],[9.16,.19,.79],[9.43,.144,.49]
-  ]
+    ['o dats mAtx beta',8.68,9.67,9.16],
+  ])
   const tablet=new Path2D('M477 726 L542 718 Q544 718 546 722 L571 777 Q573 781 568 781 L506 790 Q503 790 502 786Z')
   // The hand uncovers the wall and the luminous rim of the projection.
   function underpaint(c){
@@ -1322,7 +1320,7 @@ function createLead({art,part,beat,blink,key,heads,restore,backdrop}){
     const smile=key(t,smileCues)
     c.save();c.clip(glass)
     heads.lead(c,key(t,nods),lean,.72*beat(t,4.12,.33)+.55*beat(t,8.15,.33),
-      blink(t,leadBlinks),key(t,focus),phrase(t,dialogue,ramp(smile,.15,.65)))
+      blink(t,leadBlinks),key(t,focus),dialogue(t,ramp(smile,.15,.65)))
     c.restore()
     c.save();c.clip(tabletEdge)
     c.drawImage(art,0,0);c.restore()
@@ -1367,10 +1365,14 @@ function createDesk({part,key,heads,blink,backdrop}){
     paint(c,'#ffe8c8','M785 791 L858 795 L847 826 H785 Z')
   })
 
-  const answer=[[3.6,.15,.68],[3.82,.17,.98],[4.14,.135,.47],[4.36,.16,.9],[4.62,.23,.72]]
-  const proposal=[[7.26,.16,.74],[7.49,.18,.91],[7.82,.15,.56],[8.04,.18,1],[8.21,.09,.38]]
+  const answer=voice([
+    ['wi kud stArt wiq dAt, rait',3.38,4.86,3.82,4.36],
+  ])
+  const proposal=voice([
+    ['ou, wOt if da bAtan went',7.04,8.45,7.49,8.04],
+  ])
   function man(c,t){
-    const speech=phrase(t,answer,1)
+    const speech=answer(t,1)
     const down=key(t,downCues)
     const tilt=key(t,tiltCues)
     // Hand and chin share the turn. Keep the end of the cuff on the sleeve.
@@ -1378,7 +1380,7 @@ function createDesk({part,key,heads,blink,backdrop}){
   }
 
   function woman(c,t){
-    const speech=phrase(t,proposal,1)
+    const speech=proposal(t,1)
     const down=key(t,pageCues)
     const look=key(t,lookCues)
     heads.writer(c,look,0,0,blink(t,writerBlinks),down,speech)
@@ -1483,19 +1485,20 @@ function createWest({part,key,beat,heads,blink,restore,backdrop}){
   const playCues=[[3.81,0],[4.02,1],[6.56,1],[6.9,0]]
   const raiseCues=[[0,0],[1.61,0],[2.08,.77],[2.28,1],[2.5,.92],[2.8,.94],[3.61,0],[5.98,0],[6.37,.81],[6.55,.76],[6.69,1],[7.07,.91],[7.38,.95],[7.98,0]]
   const reachCues=[[0,0],[2.89,0],[3.53,.81],[3.66,.77],[3.82,1],[4.12,.85],[4.49,.89],[5.06,0],[7.99,0],[8.46,.36],[9.2,0]]
-  const firstCues=[
-    [.35,.16,.63],[.58,.14,.4],[.96,.25,.87],
-    [8.52,.17,.5],[8.83,.21,.89],[9.35,.17,.64],[9.61,.14,.41]]
+  const question=voice([
+    ['wOt daz dis dU den',0.13,1.26,0.35,0.96],
+    ['a, dats mAtx mor klIr tu mi',8.3,9.85,8.83,9.35],
+  ])
   const watchCues=[[0,0],[.54,2.7],[1.11,-2.8],[1.59,1.4],[2.23,-4.75],[2.61,-4.5],
     [3.64,1.6],[4.32,-5.7],[4.79,-4.5],[5.36,2.1],[5.93,.7],[6.88,-3.5],[7.35,-3.1],
     [7.85,1.7],[8.39,-1.7],[8.9,3.7],[9.23,1.1],[9.54,2.9],[10,0]]
   const lookCues=[[0,0],[1.55,0],[1.77,-.7],[2.84,-.7],[3.14,.36],[3.81,.36],
     [4.03,-.94],[4.56,-.92],[4.79,.12],[6.16,.11],[6.44,-.64],[7.32,-.64],[7.56,0],[10,0]]
   const elderBlinks=[1.52,4.76,7.61]
-  const pitchCues=[
-    [1.71,.19,.59],[1.96,.13,.43],[2.3,.24,.89],[2.56,.11,.29],
-    [3.08,.17,.66],[3.34,.14,.39],[3.76,.23,.9],[4.12,.14,.54],
-    [6.36,.19,.76],[6.68,.17,.61],[7.16,.22,.85],[7.56,.16,.47]]
+  const pitch=voice([
+    ['sou pipal kam hIr, and dei pIk wot dei nId from dis',1.49,4.36,2.3,3.08,3.76],
+    ['dEn da map fOlouz dem',6.14,7.8,6.36,7.16],
+  ])
   const turnCues=[[0,0],[.46,-1.8],[.98,3.7],[1.32,1.3],[1.87,-7.2],[2.23,-10.5],
     [2.67,-7.4],[2.94,-8.2],[3.56,3.9],[3.83,4.3],[4.29,-6.8],[4.61,-5.6],
     [4.97,.3],[5.18,6.1],[5.42,-.8],[5.87,1.2],[6.42,-9],[6.73,-7.6],[7.14,-9.6],
@@ -1503,9 +1506,10 @@ function createWest({part,key,beat,heads,blink,restore,backdrop}){
   const aimCues=[[0,0],[1.36,0],[1.53,-.91],[2.96,-.91],[3.19,.34],[3.73,.34],[3.91,-.83],
     [4.43,-.83],[4.62,.02],[5.88,.02],[6.06,-.95],[7.26,-.95],[7.44,0],[10,0]]
   const guideBlinks=[1.37,4.55,5.96,8.31]
-  const replyCues=[
-    [4.62,.16,.6],[4.89,.18,.77],[5.26,.15,.55],[5.61,.23,.94],
-    [8.09,.17,.6]]
+  const reply=voice([
+    ['kan dei pEi from dat sEim wan',4.4,5.95,4.89,5.61],
+    ['o nAis wan',7.88,8.5,8.09],
+  ])
   const orientCues=[[0,0],[.69,-1.1],[1.26,.75],[1.69,.2],[2.34,5.6],[2.71,4.1],
     [3.14,-.3],[3.72,-5.4],[3.88,-4.9],[4.23,8.1],[4.43,7.6],[4.81,-2.2],[5.06,.5],
     [5.65,-3.7],[6.13,-1],[6.64,5.4],[6.95,4.4],[7.43,-1.1],[8.43,.5],[9.24,-1.7],[10,0]]
@@ -1588,26 +1592,23 @@ function createWest({part,key,beat,heads,blink,restore,backdrop}){
     sleeve(c,a);forearm(c,b,ex,ey);hand(c,d,ex+wx,ey+wy)
     // The question. He looks past her to the selected row, follows the
     // preview upward, then brings his attention back to the conversation.
-    const first=phrase(t,firstCues)
     const watch=key(t,watchCues)+4*beat(t,2.91,.29)
     const look=key(t,lookCues)
-    heads.elder(c,watch,0,0,blink(t,elderBlinks),look,first)
+    heads.elder(c,watch,0,0,blink(t,elderBlinks),look,question(t))
 
     // The pitch. Her gaze leads the arm into each point. She checks his
     // reaction, nods once at the suggestion and returns to the layout.
-    const pitch=phrase(t,pitchCues)
     const turn=key(t,turnCues)
     const aim=key(t,aimCues)
-    heads.guide(c,turn,0,0,blink(t,guideBlinks),aim,pitch)
+    heads.guide(c,turn,0,0,blink(t,guideBlinks),aim,pitch(t))
 
     // He tracks the fingertip down, looks up at the playing demo, then leans
     // forward to answer. His second nod follows the change she makes.
-    const reply=phrase(t,replyCues,1)
     const orient=key(t,orientCues)
       -4.7*beat(t,1.06,.32)-5*beat(t,2.8,.26)-6.2*beat(t,7.84,.33)-2.9*beat(t,8.19,.22)
     const follow=key(t,followCues)
     const lean=key(t,leanCues)
-    heads.listener(c,orient,lean,0,blink(t,listenerBlinks),follow,reply)
+    heads.listener(c,orient,lean,0,blink(t,listenerBlinks),follow,reply(t,1))
   }
 }
 
@@ -1616,16 +1617,18 @@ function createEast(rig){
   const showCues=[[3.48,0],[3.79,1],[9.24,1],[9.6,0]]
   const confirmCues=[[5.91,0],[6.15,1]]
   const tickCues=[[6.09,0],[6.32,1]]
-  const questionCues=[
-    [.35,.2,.6],[.56,.14,.67],[.91,.24,.92],[1.23,.19,.68],
-    [7.89,.18,.89],[8.21,.2,.67]
-  ]
-  const pitchCues=[
-    [1.73,.17,.6],[1.99,.24,1],[2.33,.16,.64],[2.72,.21,.9],
-    [4.06,.22,.93],[4.36,.16,.54],[4.68,.22,.82],[5.04,.21,.93],
-    [8.71,.19,.6],[9.02,.25,.98],[9.43,.22,.7]
-  ]
-  const replyCues=[[6.71,.27,.95],[7.13,.19,.74],[7.43,.2,.89]]
+  const question=voice([
+    ['wEl kan ai bUk from hir',0.13,1.5,0.35,0.91],
+    ['a gUd wAn den',7.6,8.5,7.89,8.21],
+  ])
+  const pitch=voice([
+    ['yu just tAp da big mAp hir',1.5,3.04,1.99,2.72],
+    ['wi pIk wot wil wErk bEst hir',3.82,5.36,4.06,4.68,5.04],
+    ['its ol bUkt nAu, si',8.55,9.8,9.02,9.43],
+  ])
+  const reply=voice([
+    ['it wErks wEl dEn rait',6.45,7.78,6.71,7.13,7.43],
+  ])
   const focusCues=[[0,.04],[2.68,.04],[2.85,1],[3.69,1],[3.89,0],[5.12,0],[5.3,1],[6.09,1],[6.3,0],[9.23,0],[9.47,.04]]
   const glanceCues=[[0,0],[1.28,1],[1.76,-1],[2.16,3],[2.83,1],[3.31,18],[3.7,17],
     [4.18,-1],[4.69,2],[5.28,0],[5.69,18.5],[6.16,17],[6.57,-1],[7.2,0],[7.52,7.2],
@@ -1707,23 +1710,21 @@ function createEast(rig){
   }
   return function(c,t){
     // Question, demonstration, then a quiet beat to read the checkmark before replying.
-    const question=phrase(t,questionCues,1)
-    const pitch=phrase(t,pitchCues,1)
-    const reply=phrase(t,replyCues,1)
+    const answer=reply(t,1)
 
     // Lead both taps with the presenter's eyes. Hold still during contact, then
     // look up to see the response. A single delayed nod acknowledges the reply.
     const focus=key(t,focusCues)
     const glance=key(t,glanceCues)
-    heads.host(c,glance,1.44*focus,.34*focus,blink(t,hostBlinks),focus,pitch)
+    heads.host(c,glance,1.44*focus,.34*focus,blink(t,hostBlinks),focus,pitch(t,1))
 
     const reading=key(t,readingCues)
     const nod=key(t,nodCues)
     const watch=key(t,watchCues)
     const listen=key(t,listenCues)
     const lean=1.1*watch+.77*beat(t,.87,.61)
-    heads.owner(c,listen,lean,0,blink(t,ownerBlinks),watch,question)
-    heads.investor(c,nod,-.46*reading,-.45*Math.max(0,reply),blink(t,investorBlinks),reading,reply)
+    heads.owner(c,listen,lean,0,blink(t,ownerBlinks),watch,question(t,1))
+    heads.investor(c,nod,-.46*reading,-.45*Math.max(0,answer),blink(t,investorBlinks),reading,answer)
 
     // Bring both hands together for each tap. Settle the phone before the fingertip arrives.
     const tilt=key(t,tiltCues)

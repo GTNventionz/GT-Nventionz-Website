@@ -193,10 +193,11 @@ describe.each([0, 1])("stair contacts in painting %i", world => {
       }
     }
     expect(empty).toBe(0);
-    expect(most).toBeLessThanOrEqual(3);
+    // On the near stairs a fourth may still be passing behind the seated man.
+    expect(most).toBeLessThanOrEqual(far ? 3 : 4);
     if (!far) {
       expect(fewest).toBeGreaterThanOrEqual(1);
-      expect(most).toBe(3);
+      expect(most).toBe(4);
     }
     expect(closest).toBeGreaterThanOrEqual(.6);
     expect(clearance).toBeGreaterThan(.125);

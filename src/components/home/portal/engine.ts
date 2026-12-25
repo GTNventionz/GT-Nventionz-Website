@@ -126,7 +126,7 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
 
   // ---- the people on the plaza's stairs: the bulb painting's own walkers -----
   const stairs = document.createElement("canvas"), walkers = g.texture(), FINE = 2.4;
-  const [sx, sy, sw, sh] = [480, 270, 455, 274];
+  const [sx, sy, sw, sh] = [440, 270, 495, 274]; // from behind the seated man to the hedge
   let climb: ((walk: Walk) => void) | null = null, plain: WebGLTexture | null = null; // the bulb painting as it came
   let painted: Walk | undefined;
   async function loadStairs() {
@@ -150,7 +150,7 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
 
   // Lay the walkers over the moving light before the scene adds the balcony.
   // Framebuffer textures start at the bottom, so the live box runs upwards.
-  const pathBox = [-230, 120, 520, -465], pathSize = [pathBox[2] * FINE, -pathBox[3] * FINE];
+  const pathBox = [-265, 120, 555, -465], pathSize = [pathBox[2] * FINE, -pathBox[3] * FINE];
   const pathFrame = gl.createFramebuffer(), litStairs = g.texture();
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, pathSize[0], pathSize[1], 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
   gl.bindFramebuffer(gl.FRAMEBUFFER, pathFrame);

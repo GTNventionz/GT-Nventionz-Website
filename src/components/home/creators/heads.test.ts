@@ -3,7 +3,6 @@ import { createRequire } from "node:module";
 import { heads } from "./heads-data.mjs";
 import { createHeads, lash, layers, prepareHeads } from "./heads.mjs";
 import { createActors } from "./scene.mjs";
-import { INTRO_PACE } from "./studio";
 
 const fromNext = createRequire(createRequire(import.meta.url).resolve("next"));
 async function pixels(name: string) {
@@ -92,26 +91,25 @@ it("slides both lashes by the same fraction of their own travel", () => {
   expect(error).toBeLessThan(1e-6);
 });
 
-it("holds each original syllable for 80 ms, including during the quickened opening", () => {
-  const draw = acting();
-  for (const name of names) for (const at of cues[name]) {
-    const peak = draw(at)[name][5];
-    expect(peak, name).toBeGreaterThan(.69);
-    for (const side of [-1, 1]) expect(draw(at + side * .04 * INTRO_PACE)[name][5], name).toBeCloseTo(peak, 5);
+it("says words on the original beats, and lets the smile go and come back slowly", () => {
+  const draw = acting(), frames = Array.from({ length: 1200 }, (_, i) => names.map((name, k) => [name, draw(i / 120)[name][5], k] as const));
+  let jump = 0, fade = 0;
+  for (let i = 0; i < 1200; i++) for (const [name, jaw, k] of frames[i]) {
+    const next = frames[(i + 1) % 1200][k][1];
+    jump = Math.max(jump, Math.abs(next - jaw));
+    if (jaw < 0 && next < 0) fade = Math.max(fade, Math.abs(next - jaw));
+    if (jaw > .2) expect(cues[name].some(at => Math.abs(at - i / 120) <= .55), `${name} ${i / 120}`).toBe(true);
   }
-  let worst = 0;
-  const previous = draw(0);
-  const last = names.map(name => previous[name][5]);
-  for (let i = 1; i <= 600; i++) {
-    const frame = draw(i / 60);
-    names.forEach((name, k) => {
-      const jaw = frame[name][5];
-      worst = Math.max(worst, Math.abs(jaw - last[k]));
-      last[k] = jaw;
-      if (jaw > 0) expect(cues[name].some(at => Math.abs(at - i / 60) <= .27), name).toBe(true);
-    });
-  }
-  expect(worst).toBeLessThan(.25);
+  // The pulses of before took the smile away in a few frames: .156 a step.
+  expect(fade).toBeLessThan(.06);
+  expect(jump).toBeLessThan(.12);
+  // Each line opens on its words and shuts between some of them.
+  names.forEach((name, k) => {
+    const jaws = frames.map(frame => frame[k][1]), first = cues[name][0], from = Math.round(first * 120);
+    expect(Math.max(...jaws), name).toBeGreaterThan(.6);
+    const during = jaws.slice(from, from + 130), turns = during.filter((x, i) => i && i < 129 && x > during[i - 1] && x >= during[i + 1]).length;
+    expect(turns, name).toBeGreaterThan(1);
+  });
 });
 
 it("draws one unscaled tile per head, with the supporting hands on the same transform", async () => {
