@@ -159,12 +159,15 @@ vec4 blink(vec4 rest, float level) {
 
 // Two parabolas through the measured lip heights, meeting halfway.
 float gapAt(vec4 h, float t) {
-  return t < .5 ? curve(vec3(0., h.xy), 2. * t) : curve(h.yzw, 2. * t - 1.);
+  // A parabola between small heights can dip below zero.
+  return max(0., t < .5 ? curve(vec3(0., h.xy), 2. * t) : curve(h.yzw, 2. * t - 1.));
 }
 float lipShift(float down, float gap, float source) {
   float t = clamp(down / max(gap, .001), 0., 1.);
   // Keep the teeth close to their painted height, in a smaller opening and in a larger one.
-  float bend = source > gap ? clamp(source / max(gap, .001) - 1., 0., .85) : source > 0. ? 1. : 0.;
+  // Opened to twice its painted height or more, everything has to stretch alike, or the warp folds.
+  float ratio = source / max(gap, .001);
+  float bend = source > gap ? clamp(ratio - 1., 0., .85) : clamp(2. * ratio - 1., 0., 1.);
   return (source - gap) * mix(t, t * t, bend);
 }
 // One painted mouth, bent so that its corners, its upper lip and its opening

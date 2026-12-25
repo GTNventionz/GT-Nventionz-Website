@@ -90,7 +90,11 @@ function settle(t: number, voice: Voice, seed: number, mouth: Mouth, hand: boole
   // the average of the smallest openings nearby is never more than this one.
   const near = Array.from({ length: 17 }, (_, i) => mouthAt(t + (i - 8) * .025, voice, seed).jaw);
   let sum = 0;
-  for (let i = 4; i <= 12; i++) sum += Math.min(...near.slice(i - 4, i + 5));
+  for (let i = 4; i <= 12; i++) {
+    let least = 1;
+    for (let k = i - 4; k <= i + 4; k++) least = Math.min(least, near[k]);
+    sum += least;
+  }
   mouth.rest = sum / 9;
 }
 
@@ -104,8 +108,8 @@ function breath(t: number, tops: number[]) {
   return phase < .64 ? 1 - smooth(phase / .64) : smooth((phase - .64) / .36);
 }
 
-// Find the accents once, on the same jaw curve that paints the syllables.
-function accents([a, b]: Span, seed: number) {
+// Find the accents once. The gestures and the stressed vowels share them.
+export function accents([a, b]: Span, seed: number) {
   const beats: number[] = [];
   let best = a + .22;
   for (let frame = Math.ceil(best * 120); frame < (b - .16) * 120; frame++) {

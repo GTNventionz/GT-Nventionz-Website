@@ -1,15 +1,15 @@
 import { expect, it } from "vitest";
-import { CASTS } from "./cast";
+import { accents, CASTS } from "./cast";
 import { BUSINESS, FOUNDERS, TABLE, type Role } from "./cast-data";
 import { expression } from "./heads";
-import { LINES } from "./speech";
+import { LINES, speak } from "./speech";
 
 const scenes = { table: TABLE, founders: FOUNDERS, business: BUSINESS } as Record<"table" | "founders" | "business", Record<string, Role>>;
 const calm = { x: 0, y: 0 }, rate = 240;
-const phrases = Object.entries(scenes).flatMap(([scene, roles]) => Object.entries(roles).flatMap(([who, role]) =>
-  role.talks.map(([start, end], turn) => ({ id: `${scene}-${who}`, turn, start, end, line: LINES[`${scene}-${who}`][turn],
+const phrases = Object.entries(scenes).flatMap(([scene, roles]) => Object.entries(roles).flatMap(([who, role], i) =>
+  role.talks.map(([start, end], turn) => ({ id: `${scene}-${who}`, seed: i + 1, turn, start, end, line: LINES[`${scene}-${who}`][turn],
     look: (t: number) => CASTS[scene as keyof typeof scenes].draw(t, calm).looks[who] }))));
-const jaws = ({ start, end, look }: typeof phrases[number]) =>
+const jaws = ({ start, end, look }: Pick<typeof phrases[number], "start" | "end" | "look">) =>
   Array.from({ length: Math.round((end - start) * rate) }, (_, i) => look(start + i / rate).jaw);
 const alike = (a: number[], b: number[]) => {
   const n = Math.min(a.length, b.length), mean = (v: number[]) => v.slice(0, n).reduce((x, y) => x + y, 0) / n;
@@ -28,18 +28,18 @@ it("has words for every turn, at the pace people talk", () => {
   }
 });
 
-it("shuts the lips for every m, b and p, and not for long", () => {
-  for (const phrase of phrases) {
-    const shut: number[] = [];
+it("shuts the lips on every m, b and p, and not for long", () => {
+  for (const { id, line, look, start, end, seed } of phrases) {
+    const letters = line.replaceAll(" ", ""), sounds = speak(line, [start, end], accents([start, end], seed));
+    expect(sounds.length).toBe(letters.length);
+    sounds.forEach(({ at }, i) => {
+      if ("mbp".includes(letters[i])) expect(look(at).jaw, `${id}: ${line}, letter ${i + 1}`).toBeLessThan(.02);
+    });
     let run = 0;
-    for (const jaw of [...jaws(phrase), 1]) {
-      if (jaw === 0) run++;
-      else { if (run) shut.push(run / rate); run = 0; }
+    for (const jaw of jaws({ start, end, look })) {
+      run = jaw === 0 ? run + 1 : 0;
+      if (!line.includes(",")) expect(run / rate, line).toBeLessThan(.25);
     }
-    // Two of them close together share one closure.
-    const wanted = phrase.line.replaceAll(" ", "").match(/[mbp]+/g)?.length ?? 0;
-    expect(shut.length, `${phrase.id}: ${phrase.line}`).toBeGreaterThanOrEqual(wanted ? Math.max(1, wanted - 1) : 0);
-    if (!phrase.line.includes(",")) for (const s of shut) expect(s, phrase.line).toBeLessThan(.25);
   }
 });
 

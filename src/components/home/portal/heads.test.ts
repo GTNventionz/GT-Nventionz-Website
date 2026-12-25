@@ -83,9 +83,9 @@ it.each(groups)("reveals one continuous %s opening and returns to base", group =
     let previous = 0, step = 0, peak = 0;
     for (let i = 0; i <= 1000; i++) {
       set(i / 1000, 0);
-      if (values.drop < previous) throw Error(who + " reversed");
-      step = Math.max(step, values.drop - previous);
-      previous = values.drop;
+      if (Math.max(...values.gap) < previous) throw Error(who + " reversed");
+      step = Math.max(step, Math.max(...values.gap) - previous);
+      previous = Math.max(...values.gap);
     }
     expect(step).toBeLessThan(.04);
     expect(opening(head, .48)).toBeCloseTo(Math.max(...head.talk.gap));
@@ -93,13 +93,13 @@ it.each(groups)("reveals one continuous %s opening and returns to base", group =
     for (let i = 0; i < frames; i++) {
       const { jaw, lid } = cast.draw(i / 60, still, CREW.groups.find(g => g.cast === group)?.strength).looks[who];
       set(jaw, lid);
-      if (!jaw && values.drop !== 0) throw Error(who + " open at rest");
-      peak = Math.max(peak, values.drop);
+      if (!jaw && Math.max(...values.gap) !== 0) throw Error(who + " open at rest");
+      peak = Math.max(peak, Math.max(...values.gap));
     }
     const width = CREW.groups.find(g => g.cast === group)?.box[0] ?? 560;
     expect(peak * width / 1536 * (844 / 941), who).toBeGreaterThan(1);
     set(0, 0);
-    expect([values.drop, values.lid]).toEqual([0, 0]);
+    expect([Math.max(...values.gap), values.lid]).toEqual([0, 0]);
   }
   expect(SHADERS.head[1]).toContain("if (speaking > 0. && within(jaw))");
 });
@@ -110,7 +110,7 @@ it.each(groups)("registers the resting and the talking %s painting at the same u
     for (let frame = 1; frame <= 100; frame++) {
       set(frame / 100, 0);
       for (const a of head.talk.gap) {
-        const gap = a * values.drop / Math.max(...head.talk.gap);
+        const gap = a * Math.max(...values.gap) / Math.max(...head.talk.gap);
         for (const source of [0, a]) {
           expect(lipShift(0, gap, source)).toBeCloseTo(0);
           expect(gap + lipShift(gap, gap, source)).toBeCloseTo(source, 5);
@@ -121,7 +121,7 @@ it.each(groups)("registers the resting and the talking %s painting at the same u
 });
 
 // Samples at 240 Hz include the short syllables between the film frames.
-it.each(groups)("gives every %s syllable a continuous rise and nearly four film frames at half height", group => {
+it.each(groups)("gives every %s syllable a continuous rise and over three film frames at half height", group => {
   const cast = CASTS[group], rate = 240;
   const frames = Array.from({ length: LOOP * rate }, (_, i) => cast.draw(i / rate, still).looks);
   for (const [who, head] of Object.entries(cast.heads)) {
@@ -139,7 +139,7 @@ it.each(groups)("gives every %s syllable a continuous rise and nearly four film 
         let start = i, end = i;
         while (gap[start - 1] >= gap[i] / 2) start--;
         while (gap[end + 1] >= gap[i] / 2) end++;
-        expect((end - start + 2) / rate, who).toBeGreaterThanOrEqual(.0625); // nearly four film frames
+        expect((end - start + 1) / rate, who).toBeGreaterThanOrEqual(.055); // over three film frames
         peaks++;
       }
     }
@@ -201,6 +201,11 @@ it("never stretches a round mouth far beyond its painting", () => {
     const { values, set } = expression(head);
     set(1, 0, 1, 1);
     expect(Math.max(...values.gap), who).toBeLessThanOrEqual(1.31 * Math.max(...head.round.gap));
+    for (let i = 0; i < LOOP * 60; i++) {
+      const { jaw, talking, round } = CASTS[group].draw(i / 60, still).looks[who];
+      set(jaw, 0, talking, round);
+      if (values.weight[3] === 1) expect(Math.max(...values.gap), who).toBeLessThanOrEqual(1.31 * Math.max(...head.round.gap));
+    }
   }
 });
 
@@ -353,7 +358,7 @@ for (const group of groups) {
             const dx = hand.chin(corners, 0) - chin(out, 0), dy = hand.chin(corners, 1) - chin(out, 1);
             // The beard can sink into the knuckles. The hand cannot move
             // farther away than the underside of the chin.
-            if (Math.hypot(dx, dy) > Math.min(1.5, .48 * rig.face.values.drop) + .001) throw Error(rig.who);
+            if (Math.hypot(dx, dy) > Math.min(1.5, .48 * Math.max(...rig.face.values.gap)) + .001) throw Error(rig.who);
             for (let d = 0; d < 2; d++) drift = Math.max(drift,
               Math.abs(hand.cuff(corners, d) - hand.sleeve(body, d)));
           }

@@ -9,7 +9,6 @@ export type Role = {
   faces: 1 | -1;
   talks: Span[];
   laughs: Span;
-  volume?: number; // keep the new stresses within this speaker's painted range
   chuckle: number; // shakes per second, negative for a forward lean
 };
 
@@ -17,7 +16,7 @@ export type Role = {
 export const TABLE: Record<string, Role> = {
   lead: { faces: 1, breath: [.78, 4.7, 9.13, 13.2, 17.63, 21.22],
     talks: [[.85, 4], [9.2, 10.35], [17.7, 21.6]], laughs: [10.7, 11.84], chuckle: 1.94 },
-  maker: { faces: -1, volume: .88, breath: [.18, 4.38, 8.86, 12.97, 16.65, 20.48],
+  maker: { faces: -1, breath: [.18, 4.38, 8.86, 12.97, 16.65, 20.48],
     talks: [[4.45, 6.55], [13.04, 15.15]], laughs: [10.96, 12.14], chuckle: -1.65 },
   writer: { faces: -1, breath: [2.4, 6.88, 11.05, 15.48, 20.94],
     talks: [[6.95, 8.75], [15.55, 17.25]], laughs: [10.45, 11.58], chuckle: 2.05 },
@@ -27,7 +26,7 @@ export const FOUNDERS: Record<string, Role> = {
     talks: [[.4, 4.45], [8.85, 10.65], [16.8, 20.95]], laughs: [21.37, 22.54], chuckle: 1.82 },
   elder: { faces: 1, breath: [2.35, 7.65, 12.18, 16.9, 21.48],
     talks: [[7.72, 8.55], [12.25, 13.09]], laughs: [21.1, 22.18], chuckle: -1.5 },
-  listener: { faces: -1, volume: .95, breath: [.98, 4.73, 9.12, 13.58, 17.2, 21.08],
+  listener: { faces: -1, breath: [.98, 4.73, 9.12, 13.58, 17.2, 21.08],
     talks: [[4.8, 7.3], [13.65, 15.95]], laughs: [21.59, 22.79], chuckle: 2.06 },
 };
 export const BUSINESS: Record<string, Role> = {
@@ -35,7 +34,7 @@ export const BUSINESS: Record<string, Role> = {
     talks: [[1.25, 4.85], [16.94, 20.8]], laughs: [9.41, 10.69], chuckle: -1.76 },
   owner: { faces: 1, breath: [2.62, 7.73, 12.28, 17.5, 22.18],
     talks: [[7.8, 9.2], [12.35, 13.75]], laughs: [9.64, 10.89], chuckle: 2.07 },
-  elder: { faces: -1, volume: .95, breath: [1.38, 5.26, 9.78, 14.13, 17.98, 21.58],
+  elder: { faces: -1, breath: [1.38, 5.26, 9.78, 14.13, 17.98, 21.58],
     talks: [[5.33, 7.4], [14.2, 16.32]], laughs: [9.96, 11.13], chuckle: 1.58 },
 };
 export const CREATOR_BREATHS: Record<string, number[]> = {

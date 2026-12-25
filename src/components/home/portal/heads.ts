@@ -43,7 +43,7 @@ export function expression(head: Head) {
     lash: Float32Array.from(head.lids.flatMap(l => l.lash)),
     count: { int: head.lids.length }, edge, lid: 0,
     // The mouth of this moment, between its neighbours in shape and in place.
-    speaking: 0, drop: 0, weight: [1, 0, 0, 0], corner: [0, 0], rested: [0, 0], sill: [0, 0, 0], gap: [0, 0, 0, 0], chin: [0, 0],
+    speaking: 0, weight: [1, 0, 0, 0], corner: [0, 0], rested: [0, 0], sill: [0, 0, 0], gap: [0, 0, 0, 0], chin: [0, 0],
   };
   function set(jaw: number, lid: number, talking = 0, purse = 0) {
     const drop = opening(head, jaw), amount = drop / depth, weight = mouths(amount, talking, purse);
@@ -55,7 +55,6 @@ export function expression(head: Head) {
     place[2] -= eased;
     const blend = (pick: (p: typeof rest | typeof talk) => readonly number[], i: number) =>
       paintings.reduce((sum, p, k) => sum + place[k] * pick(p)[i], 0);
-    values.drop = drop;
     values.speaking = drop > 0 || talking > 0 ? 1 : 0;
     values.weight = weight;
     for (let i = 0; i < 2; i++) values.corner[i] = blend(p => p.lips, i);
@@ -68,7 +67,7 @@ export function expression(head: Head) {
     values.rested = [Math.min(0, (head.lips[0] - values.corner[0]) / wide), Math.max(0, (values.sill[1] - head.seam[1]) / Math.abs(wide))];
     // A round mouth never opens far past its painting, however loud the word.
     const ring = Math.min(1.3, amount / .6);
-    for (let i = 0; i < 4; i++) values.gap[i] = mix(amount * talk.gap[i], ring * round.gap[i], place[3]);
+    for (let i = 0; i < 4; i++) values.gap[i] = mix(amount * talk.gap[i], ring * round.gap[i], Math.max(place[3], weight[3]));
     values.chin = [talk.chin[0] * Math.min(1, amount), .48 * Math.max(...values.gap)];
     values.lid = lid;
     for (let i = 0; i < head.lids.length; i++) {

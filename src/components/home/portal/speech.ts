@@ -99,16 +99,22 @@ export function lipsAt(sounds: Phoneme[], t: number) {
 // Before the first word the smile eases and the lips part for breath. After the
 // last one they meet, wait a moment, and only then does the smile come back.
 export const BREATH = .34, REST = .14, SMILE = .75;
+const SILENT = { talking: 0, open: 0, round: 0 };
 export function phraseAt(sounds: Phoneme[], [start, end]: Span, t: number) {
+  if (t <= start - BREATH || t >= end + REST + SMILE) return SILENT;
   const ready = smooth((t - start + BREATH) / BREATH), leaving = smooth((end + REST + SMILE - t) / SMILE);
   const voice = smooth((t - start + .1) / .16) * smooth((end + .12 - t) / .2);
   const breath = .16 * smooth((t - start + BREATH) / (.7 * BREATH)) * (1 - smooth((t - start + .1) / .1));
   // Lips are soft: they do not stop dead when they meet, or spring apart.
-  let part = 0;
-  for (let i = -2; i <= 2; i++) part += Math.max(0, lipsAt(sounds, t + i * .012).open) / 5;
+  let part = 0, round = 0;
+  if (voice) for (let i = -2; i <= 2; i++) {
+    const lips = lipsAt(sounds, t + i * .012);
+    part += Math.max(0, lips.open) / 5;
+    if (!i) round = lips.round * voice;
+  }
   return {
     talking: Math.min(ready, leaving),
     open: clamp(Math.max(breath, part * voice)),
-    round: lipsAt(sounds, t).round * voice,
+    round,
   };
 }
