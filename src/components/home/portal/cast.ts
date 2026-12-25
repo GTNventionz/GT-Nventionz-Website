@@ -1,7 +1,7 @@
 // A line cues both the speaker and the people listening. All motion is a
 // function of scene time, even when the visitor scrolls backwards.
 import {
-  BUSINESS, BUSINESS_PARTS, BUSINESS_TURNS, CREATOR_BREATHS, CREATORS_PARTS, FOUNDERS, FOUNDERS_PARTS, FOUNDERS_TURNS,
+  BLINKS, BUSINESS, BUSINESS_PARTS, BUSINESS_TURNS, CREATOR_BREATHS, CREATORS_PARTS, FOUNDERS, FOUNDERS_PARTS, FOUNDERS_TURNS,
   HAND_BEATS, SHIFTS, TABLE, TABLE_PARTS, TABLE_TURNS, type PartData, type Role, type Span, type Turn,
 } from "./cast-data";
 import { HEADS, type Head } from "./heads-data";
@@ -59,15 +59,17 @@ export function jawAt(t: number, seed: number) {
   return .1 + .82 * syllable ** 1.3 * stress;
 }
 
+// Short bursts that die away, on the smile. The eyes narrow with them: a mouth
+// that only opens looks like a word without its sound.
 function laughAt(t: number, { laughs, chuckle }: Voice, seed: number) {
-  if (!laughs) return 0;
-  const [from, to] = laughs;
-  return smooth((t - from) / .35) * smooth((to - t) / .45)
-    * (.66 + .12 * Math.sin(TAU * Math.abs(chuckle ?? 25 / 12) * (t - from) + seed));
+  if (!laughs) return { jaw: 0, squint: 0 };
+  const [from, to] = laughs, glee = smooth((t - from) / .3) * smooth((to + .1 - t) / .6);
+  const ha = .5 + .5 * Math.sin(TAU * (3.6 + .25 * Math.abs(chuckle ?? 2)) * (t - from) + seed);
+  return { jaw: glee * (.2 + .24 * ha * (1 - .5 * (t - from) / (to - from))), squint: .42 * glee };
 }
 
 export function mouthAt(t: number, voice: Voice, seed: number): Omit<Mouth, "lid"> {
-  let talking = 0, jaw = laughAt(t, voice, seed), round = 0;
+  let talking = 0, { jaw } = laughAt(t, voice, seed), round = 0;
   for (const { span, sounds } of voice.phrases ?? []) {
     const said = phraseAt(sounds, span, t);
     talking = Math.max(talking, said.talking);
@@ -79,7 +81,8 @@ export function mouthAt(t: number, voice: Voice, seed: number): Omit<Mouth, "lid
 
 // Sample on both sides of the requested time, even on a seek or a reversal.
 function settle(t: number, voice: Voice, seed: number, mouth: Mouth, hand: boolean) {
-  mouth.lid = (lidAt(t - .033, voice.blinks) + 2 * mouth.lid + lidAt(t + .033, voice.blinks)) / 4;
+  mouth.lid = Math.max(laughAt(t, voice, seed).squint,
+    (lidAt(t - .033, voice.blinks) + 2 * mouth.lid + lidAt(t + .033, voice.blinks)) / 4);
   if (!hand) return;
   // Knuckles under a chin barely feel a syllable, and never leave the chin:
   // the average of the smallest openings nearby is never more than this one.
@@ -117,27 +120,6 @@ function linesFor(roles: Record<string, Role>) {
   return Object.entries(roles).flatMap(([who, role], i) => role.talks.map(([start, end], j) => ({
     who, start, end, beats: accents([start, end], i + 1), reach: [1, .77, .92][j], turn: j,
   }))).sort((a, b) => a.start - b.start).map((line, order) => ({ ...line, order }));
-}
-
-// Take turns blinking on a change of gaze. Leave the start of the laugh clear.
-function blinksFor(lines: Line[], roles: Record<string, Role>) {
-  const people = Object.keys(roles);
-  const blinks: Record<string, number[]> = Object.fromEntries(people.map(who => [who, []]));
-  const laugh = Math.min(...Object.values(roles).map(role => role.laughs[0]));
-  const add = (who: string, t: number) => {
-    if (t < laugh - .4 || t > laugh + .9) blinks[who].push(t);
-  };
-  lines.forEach(({ who, start, end }, i) => {
-    const listeners = people.filter(person => person !== who);
-    const last = (person: string) => blinks[person].at(-1) ?? -LOOP;
-    listeners.sort((a, b) => last(a) - last(b));
-    add(listeners[0], start + .21);
-    if (i === 0) add(listeners[1], start + .43);
-    // Not with the last word. Each line leaves the eyes a different while.
-    add(who, end + [.5, .34, .57, .45, .65, .56, .64][i % 7]);
-    if (i === 1) add(who, end + .79);
-  });
-  return blinks;
 }
 
 const pulse = (t: number, at: number, rise: number, fall: number) =>
@@ -208,10 +190,10 @@ function spring(target: (t: number) => number, frequency: number) {
 
 function stage(picture: Point, data: PartData[], heads: Record<string, Head>, roles: Record<string, Role>) {
   const turns = roles === BUSINESS ? BUSINESS_TURNS : roles === TABLE ? TABLE_TURNS : FOUNDERS_TURNS;
-  const lines = linesFor(roles), blinks = blinksFor(lines, roles);
+  const lines = linesFor(roles);
   const script = roles === BUSINESS ? "business" : roles === TABLE ? "table" : "founders";
   const voices = Object.entries(roles).map(([who, { laughs, chuckle }]) => ({
-    who, laughs, chuckle, blinks: blinks[who],
+    who, laughs, chuckle, blinks: BLINKS[script][who],
     phrases: lines.filter(line => line.who === who).map(({ start, end, beats, turn }): Phrase =>
       ({ span: [start, end], sounds: speak(LINES[`${script}-${who}`][turn], [start, end], beats) })),
   }));

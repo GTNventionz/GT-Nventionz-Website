@@ -12,6 +12,7 @@ export type Head = {
   hairEdge?: number;
   join?: Point; // throat just below the jaw
   warmth?: number;
+  strip?: boolean; // the far cheek shows beyond the lips
   shift: Point; // translation per radian to keep the nose on its old arc
   lean?: Point; // compensate for the old shared chest motion
   back?: Point; // the host leaned much less on the return
@@ -45,7 +46,7 @@ export const HEADS = {
       },
     },
     maker: {
-      head: [1006, 59, 143.5, 165.5], shift: [-55, -25], lean: [-110, -22],
+      head: [1006, 59, 143.5, 165.5], shift: [-55, -25], strip: true, lean: [-110, -22],
       eyes: [1020, 123, 36.5, 25.5], lids: [
         { ellipse: [1046.75, 140.25, 9, 7.5], span: [20, 33.4], upper: [16, 15.8, 19.5], lash: [17, 19.8, 20.5] },
         { ellipse: [1024, 129.5, 3.5, 6], span: [0.6, 6], upper: [6, 6.6, 7], lash: [9, 10, 10.4] },
@@ -123,7 +124,7 @@ export const HEADS = {
   },
   business: {
     host: {
-      head: [516.5, 114.5, 236, 274.5], shift: [-28, 72], lean: [-205, 178], back: [-590, -350],
+      head: [516.5, 114.5, 236, 274.5], shift: [-28, 72], lean: [-205, 178], back: [-590, -350], strip: true,
       eyes: [665.5, 221.5, 72, 42.5], lids: [
         { ellipse: [683.83, 250.52, 17.82, 12.83], span: [1, 29], upper: [33, 27.8, 25.9], lash: [33.4, 32.4, 26.1] },
         { ellipse: [722.31, 235.2, 14.61, 13.19], span: [47, 67], upper: [18.5, 11.7, 10], lash: [18.5, 17, 13.6] },

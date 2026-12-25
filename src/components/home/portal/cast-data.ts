@@ -213,3 +213,11 @@ export const CREATORS_PARTS: PartData[] = [
   { who: "dreamer", part: "hair", pivot: [194.6, 199.7], soft: 15.8,
     area: [[39, 507], [44, 353], [85, 230], [143, 164], [205, 200], [268, 307], [244, 407], [213, 476], [195, 538], [166, 559], [113, 544], [72, 518]] },
 ];
+
+// The eyes keep their own time: now and then in the middle of a sentence, a
+// glance as someone else begins, hardly ever on the last word, never in a laugh.
+export const BLINKS: Record<string, Record<string, number[]>> = {
+  table: { lead: [2.84, 5.88, 8.38, 13.14, 18.23, 20.52, 23.8], maker: [1.22, 5.77, 8.22, 13.64, 17.98, 22.02], writer: [.81, 4.6, 7.93, 13.3, 16.36, 19.12] },
+  founders: { guide: [1.11, 4.21, 7.14, 9.56, 12.46, 16.14, 19.47], elder: [.66, 3.42, 6.11, 8.39, 11.28, 13.99, 18.39, 20.64], listener: [3.02, 5.97, 9.01, 11.54, 17.07, 20.33, 23.02] },
+  business: { host: [3.66, 7.84, 12.63, 16.23, 19.85, 22.42], owner: [1.44, 7.0, 11.42, 14.8, 19.67, 21.94], elder: [3.84, 6.65, 8.96, 11.34, 14.64, 17.31, 22.88] },
+};

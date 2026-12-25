@@ -297,7 +297,7 @@ describe("the two halves of the conversation", () => {
             tenths.add(tenth);
             counts[who] = (counts[who] ?? 0) + 1;
           }
-          if (i * frame >= laugh && i * frame < laugh + .8) expect(m.lid).toBe(0);
+          if (i * frame >= laugh && i * frame < laugh + .8) expect(m.lid).toBe(0); // before the squint is added
         }
         before = looks;
       }

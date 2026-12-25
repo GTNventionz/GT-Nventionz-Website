@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { CASTS, LOOP } from "./cast";
+import { CASTS } from "./cast";
 import { BUSINESS, FOUNDERS, TABLE, type Role } from "./cast-data";
 import { LINES } from "./speech";
 
@@ -76,12 +76,22 @@ it("breathes before the first word, and shuts the lips before the smile comes ba
   }
 });
 
-it("does not blink at the same moment after every line", () => {
-  const after = phrases.flatMap(({ look, end }) => {
-    for (let t = end - .1; t < end + 1.4; t += 1 / 60) if (look(t).lid > .5) return [t - end];
-    return [];
-  });
-  const usual = after.sort((a, b) => a - b)[after.length >> 1];
-  expect(after.filter(t => Math.abs(t - usual) < .06).length).toBeLessThan(phrases.length / 2);
-  expect(LOOP).toBe(24);
+it("blinks on its own time: in mid-sentence too, and seldom right after a line", () => {
+  const shut = ({ look, start, end }: typeof phrases[number], from: number, to: number) => {
+    for (let t = start + from; t < end + to; t += 1 / 60) if (look(t).lid > .8) return true;
+    return false;
+  };
+  expect(phrases.filter(p => shut(p, .3, -.2)).length).toBeGreaterThanOrEqual(6);
+  expect(phrases.filter(p => shut({ ...p, start: p.end }, .1, .8)).length).toBeLessThan(phrases.length / 3);
+});
+
+it("laughs with the eyes, and in bursts that no word has", () => {
+  for (const [scene, roles] of Object.entries(scenes)) for (const [who, { laughs: [from, to] }] of Object.entries(roles)) {
+    const look = (t: number) => CASTS[scene as keyof typeof scenes].draw(t, calm).looks[who];
+    const row = Array.from({ length: Math.round((to - from) * rate) }, (_, i) => look(from + i / rate));
+    expect(Math.max(...row.map(m => m.lid)), who).toBeGreaterThan(.35);
+    expect(Math.max(...row.map(m => m.jaw)), who).toBeLessThan(.48);
+    expect(row.filter((m, i) => i && i < row.length - 1 && m.jaw > row[i - 1].jaw && m.jaw >= row[i + 1].jaw).length, who).toBeGreaterThanOrEqual(3);
+    expect(row.every(m => m.talking < 1), who).toBe(true);
+  }
 });

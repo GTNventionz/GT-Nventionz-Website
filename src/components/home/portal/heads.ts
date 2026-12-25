@@ -18,7 +18,7 @@ export function opening(head: Head, jaw: number) {
 // The lips set out for the next shape early and arrive gently (`slow`); the
 // paint changes over while they pass, so no two mouths show for long.
 export function mouths(amount: number, talking: number, round: number, slow = false) {
-  const oo = talking * smooth(slow ? round / .8 : (round - .25) / .25) * smooth(amount / (slow ? .45 : .22));
+  const oo = talking * smooth(slow ? round / .75 : (round - .2) / .25) * smooth(amount / (slow ? .45 : .22));
   const eh = (1 - oo) * smooth(amount / (slow ? .6 : .32)), shut = 1 - oo - eh;
   return [shut * (1 - talking), shut * talking, eh, oo];
 }
@@ -30,7 +30,7 @@ export function expression(head: Head) {
   const rest = { lips: head.lips, upper: head.seam, gap: [0, 0, 0, 0], chin: [0, 0] };
   const paintings = [rest, closed, talk, round], depth = Math.max(...talk.gap);
   const values = {
-    base: head.head, jaw: head.jaw, eyes: head.eyes, warmth: head.warmth ?? 0,
+    base: head.head, jaw: head.jaw, eyes: head.eyes, warmth: head.warmth ?? 0, strip: head.strip ? 1 : 0,
     lips: Float32Array.from(paintings.flatMap(p => p.lips)),
     upper: Float32Array.from(paintings.flatMap(p => p.upper)),
     gaps: Float32Array.from(paintings.flatMap(p => p.gap)),
@@ -42,19 +42,27 @@ export function expression(head: Head) {
     lash: Float32Array.from(head.lids.flatMap(l => l.lash)),
     count: { int: head.lids.length }, edge, lid: 0,
     // The mouth of this moment, between its neighbours in shape and in place.
-    speaking: 0, drop: 0, weight: [1, 0, 0, 0], corner: [0, 0], sill: [0, 0, 0], gap: [0, 0, 0, 0], chin: [0, 0],
+    speaking: 0, drop: 0, weight: [1, 0, 0, 0], corner: [0, 0], rested: [0, 0], sill: [0, 0, 0], gap: [0, 0, 0, 0], chin: [0, 0],
   };
   function set(jaw: number, lid: number, talking = 0, purse = 0) {
     const drop = opening(head, jaw), amount = drop / depth, weight = mouths(amount, talking, purse);
     const place = mouths(amount, talking, purse, true);
+    // In a sentence the grin stays eased while the lips open, so the corners
+    // do not run in and out with every syllable.
+    const eased = .65 * talking * place[2];
+    place[1] += eased;
+    place[2] -= eased;
     const blend = (pick: (p: typeof rest | typeof talk) => readonly number[], i: number) =>
       paintings.reduce((sum, p, k) => sum + place[k] * pick(p)[i], 0);
     values.drop = drop;
     values.speaking = drop > 0 || talking > 0 ? 1 : 0;
     values.weight = weight;
     for (let i = 0; i < 2; i++) values.corner[i] = blend(p => p.lips, i);
-    values.corner[0] += (values.corner[1] - values.corner[0]) * .07 * Math.min(purse, 0) * talking;
+    values.corner[0] += (values.corner[1] - values.corner[0]) * .13 * Math.min(purse, 0) * talking;
     for (let i = 0; i < 3; i++) values.sill[i] = blend(p => p.upper, i);
+    // How far the resting mouth lies behind and above this one, in its widths.
+    const wide = values.corner[1] - values.corner[0];
+    values.rested = [Math.min(0, (head.lips[0] - values.corner[0]) / wide), Math.max(0, (values.sill[1] - head.seam[1]) / Math.abs(wide))];
     // A round mouth never opens far past its painting, however loud the word.
     const ring = Math.min(1.3, amount / .6);
     for (let i = 0; i < 4; i++) values.gap[i] = mix(amount * talk.gap[i], ring * round.gap[i], place[3]);

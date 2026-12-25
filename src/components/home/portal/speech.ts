@@ -27,7 +27,7 @@ export const LINES: Record<string, string[]> = {
     "and wen yu ran aut av brEd, jast pres dis, its gOn of da peij in a sEkand or tu",
   ],
   "business-owner": ["and dAts ol ai hav tu du", "mai rEgulaz wil lav it"],
-  "business-elder": ["ai never qot aid lAik wan av diz founz", "kan yu xOu mai doter hau tu dU dis"],
+  "business-elder": ["ai never qot aid lAik moubail founz", "kan yu xOu mai doter hau tu dU dis"],
 };
 
 // How far the lips part, how round they are (below zero is spread), how long
@@ -42,6 +42,8 @@ const SOUNDS: Record<string, Sound> = {
   a: [.68, 0, .085, 1], e: [.54, -.25, .08, 1], i: [.36, -.6, .075, 1.2], o: [.6, .55, .09, 1.2], u: [.2, .95, .08, 1.5],
   ",": [-.12, 0, .16, 1.4],
 };
+// Neighbours blur each other, so aim past the shapes to arrive at them.
+const CLEAR = 1.5, MIDDLE = .24;
 const STRESS = { open: 1.18, length: 1.9, hold: 1.5 };
 
 export type Phoneme = { at: number; length: number; open: number; round: number; hold: number };
@@ -84,14 +86,14 @@ export function lipsAt(sounds: Phoneme[], t: number) {
   let open = 0, round = 0, opening = 0, rounding = 0;
   for (const s of sounds) {
     const reach = .034 + .54 * s.length, d = (t - s.at) / reach;
-    if (d < -6 || d > 6) continue;
-    const pull = s.hold * Math.exp(-d * d), wide = s.hold * Math.exp(-d * d * .4);
+    if (d < -7 || d > 7) continue;
+    const pull = s.hold * Math.exp(-d * d), wide = s.hold * Math.exp(-d * d * .38);
     open += s.open * pull;
     opening += pull;
     round += s.round * wide;
     rounding += wide;
   }
-  return opening < 1e-4 ? { open: 0, round: 0 } : { open: open / opening, round: round / rounding };
+  return opening < 1e-4 ? { open: 0, round: 0 } : { open: MIDDLE + CLEAR * (open / opening - MIDDLE), round: round / rounding };
 }
 
 // Before the first word the smile eases and the lips part for breath. After the

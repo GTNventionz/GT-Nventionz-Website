@@ -102,8 +102,8 @@ void main() {
   head: [FIGURE, `${HEAD}
 in vec2 q;
 uniform sampler2D tex;
-uniform float alpha, lid, warmth, speaking;
-uniform vec2 sheetSize, corner, chin;
+uniform float alpha, lid, warmth, speaking, strip;
+uniform vec2 sheetSize, corner, chin, rested;
 uniform vec4 base, eyes, jaw, baseCell, shutCell, jawMaskCell, weight, gap;
 uniform int count;
 uniform vec4 ellipse[2];
@@ -133,7 +133,7 @@ vec4 blink(vec4 rest, float level) {
   for (int i = 0; i < count; i++) {
     vec2 d = (q - ellipse[i].xy) / ellipse[i].zw;
     float r = dot(d, d);
-    float t = clamp((q.x - eyes.x - span[i].x) / (span[i].y - span[i].x), 0., 1.);
+    float along = (q.x - eyes.x - span[i].x) / (span[i].y - span[i].x), t = clamp(along, 0., 1.);
     float y = curve(edge[i], t), shut = curve(lash[i], t);
     float below = q.y - eyes.y - y, size = ellipse[i].w;
     float cover = lidCoverage(r, below, size, lid);
@@ -149,7 +149,9 @@ vec4 blink(vec4 rest, float level) {
     skin.rgb += vec3(0., -.018, .014) * warmth * skin.a * smoothstep(.32, .75, skin.r);
     // On a balcony or a phone the lash line is thinner than a pixel. Without it a
     // closed eye behind a lens looks like an empty lens.
-    skin.rgb *= 1. - .5 * min(level, 1.) * smoothstep(.3, .8, lid) * exp(-below * below / (.03 * size * size));
+    // It ends with the lid: past the corners lies the bridge of the nose.
+    float lashes = smoothstep(0., .1, along) * (1. - smoothstep(.9, 1., along));
+    skin.rgb *= 1. - .5 * lashes * min(level, 1.) * smoothstep(.3, .8, lid) * exp(-below * below / (.03 * size * size));
     rest = mix(rest, skin, cover);
   }
   return rest;
@@ -197,8 +199,10 @@ vec4 bent(int i, float yield_, float u, float down, float open, float level) {
 // All are measured in widths of the mouth: how far a point lies behind the
 // smile corner (negative), above the upper lip and below the lower one. Only
 // the lips, their moustache and what they reveal come from the other paintings.
-float painted(float behind, float above, float below) {
-  return smoothstep(-.35, -.05, behind) * (1. - smoothstep(.3, .52, above)) * (1. - smoothstep(.45, 1., below));
+// They also cover the place where the resting mouth was, or its corner and its
+// upper lip would show behind a mouth that has drawn in.
+float painted(float behind, float above, float below, float back, float up) {
+  return smoothstep(back - .35, back - .05, behind) * (1. - smoothstep(up + .3, up + .52, above)) * (1. - smoothstep(.45, 1., below));
 }
 // Cheek, beard and jaw line stay the resting ones and give way less and less.
 float give(float behind) {
@@ -209,9 +213,13 @@ vec4 speak(vec4 rest, float level) {
   if (mask <= .05) return rest;
   float width = corner.y - corner.x, along = (q.x - jaw.x - corner.x) / width, u = clamp(along, 0., 1.);
   float down = q.y - jaw.y - curve(sill, u), open = gapAt(gap, u), size = abs(width);
-  float others = painted(along, -down / size, (down - open) / size) * (1. - weight.x);
+  float others = painted(along, -down / size, (down - open) / size, rested.x, rested.y) * (1. - weight.x);
+  // The far side of a beard stays where it is.
+  others *= 1. - strip * smoothstep(1.02, 1.2, along);
   vec4 skin = vec4(0.);
-  if (others < 1.) skin = bent(0, give(along), u, down, open, level) * (1. - others);
+  // A small mouth in profile still moves a whole jaw.
+  float jawline = give(along * size / max(size, .22 * jaw.z));
+  if (others < 1.) skin = bent(0, jawline, u, down, open, level) * (1. - others);
   if (others > 0.) for (int i = 1; i < 4; i++) {
     float w = i == 1 ? weight.y : i == 2 ? weight.z : weight.w;
     if (w > 0.) skin += bent(i, 1., u, down, open, level) * (w * others / (1. - weight.x));
