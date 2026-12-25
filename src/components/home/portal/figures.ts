@@ -67,8 +67,8 @@ export function createFigures({ gl, pick, buffer, bind }: Gl) {
     function bendTo(poses: Pose[], looks: Record<string, Mouth>) {
       bend(out, poses);
       for (const { rig, skull, hand } of people) {
-        const { jaw, lid, rest } = looks[rig.who];
-        rig.move(out, poses, jaw, lid, rest);
+        const { jaw, lid, rest, talking, round } = looks[rig.who];
+        rig.move(out, poses, jaw, lid, rest, talking, round);
         upload(skull, rig.out);
         if (hand && rig.hand) upload(hand, rig.hand.out);
       }
@@ -82,7 +82,7 @@ export function createFigures({ gl, pick, buffer, bind }: Gl) {
         if (!moved) rig.face.set(0, 0);
         show(skull, moved, { ...values, tex, sheetSize, ...rig.face.values }, "head");
         if (hand && head.hand) show(hand, moved, {
-          ...values, tex, sheetSize, base: head.hand.at, baseCell: head.hand.cell, lid: 0, drop: 0,
+          ...values, tex, sheetSize, base: head.hand.at, baseCell: head.hand.cell, lid: 0, drop: 0, talking: 0,
         }, "head");
       }
     }

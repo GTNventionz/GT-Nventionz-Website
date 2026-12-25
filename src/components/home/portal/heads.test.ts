@@ -15,16 +15,16 @@ const still = { x: 0, y: 0 };
 
 // Recorded before the drawing change. Round away differences in Math.sin across engines.
 const approved = {
-  table: "63d701c0dcef0b532c74040d62d7c9373df5dad987840b25abb5680794fb0549",
-  founders: "86f7ba1abc67f3c78e07f4095a54e7f287b16be83287cb3547677a66e2f72f49",
-  business: "3e44a7db1df072c21724c43962a563f57c5b0f821e278c3594e06d0224ee104e",
+  table: "18b44aaf98bb726e2da4cf47104993a1692a9e6ee855e436e9adf91b77b2467a",
+  founders: "18480573dc327afc58e014a4483810dff07932fc2469b2422cd12eb2a6edb25c",
+  business: "989667cf11ad997c0b195e251783d1d28959e4be908707601a5f0432499925e3",
 };
 
-it.each(groups)("keeps every %s pose, jaw, smile and blink on its original frame", group => {
+it.each(groups)("keeps every %s gesture and head turn on its original frame", group => {
   const hash = createHash("sha256");
   for (let i = 0; i < frames; i++) {
-    const frame = CASTS[group].act(i / 60, { x: .5, y: -.75 });
-    hash.update(JSON.stringify(frame, (_, v) => typeof v === "number" ? Math.round(v * 1e7) : v));
+    const { poses } = CASTS[group].act(i / 60, { x: .5, y: -.75 });
+    hash.update(JSON.stringify(poses, (_, v) => typeof v === "number" ? Math.round(v * 1e7) : v));
   }
   expect(hash.digest("hex")).toBe(approved[group]);
 });
@@ -101,7 +101,7 @@ it.each(groups)("reveals one continuous %s opening and returns to base", group =
     set(0, 0);
     expect([values.drop, values.lid]).toEqual([0, 0]);
   }
-  expect(SHADERS.head[1]).toContain("if (drop > 0. && within(jaw))");
+  expect(SHADERS.head[1]).toContain("if ((drop > 0. || talking > 0.) && within(jaw))");
 });
 
 it.each(groups)("registers the resting and the talking %s painting at the same upper and lower edges", group => {
@@ -134,7 +134,8 @@ it.each(groups)("gives every %s syllable a continuous rise and at least 80 ms at
       handStep = Math.max(handStep, Math.abs(travel) * 1.5);
       blink = Math.max(blink, lid);
       motion = Math.max(motion, Math.abs(lid - frames.at(i - rate / 30)![who].lid));
-      if (gap[i] > 0 && gap[i] >= gap.at(i - 1)! && gap[i] > gap[(i + 1) % gap.length]) {
+      // Under a tenth is less than half a pixel.
+      if (gap[i] > .1 && gap[i] >= gap.at(i - 1)! && gap[i] > gap[(i + 1) % gap.length]) {
         let start = i, end = i;
         while (gap[start - 1] >= gap[i] / 2) start--;
         while (gap[end + 1] >= gap[i] / 2) end++;

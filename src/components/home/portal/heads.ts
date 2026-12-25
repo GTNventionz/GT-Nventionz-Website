@@ -26,10 +26,12 @@ export function expression(head: Head) {
     ellipse: Float32Array.from(head.lids.flatMap(l => l.ellipse)),
     span: Float32Array.from(head.lids.flatMap(l => l.span)),
     lash: Float32Array.from(head.lids.flatMap(l => l.lash)),
-    count: { int: head.lids.length }, edge, lid: 0, drop: 0,
+    count: { int: head.lids.length }, edge, lid: 0, drop: 0, talking: 0, purse: 0,
   };
-  function set(jaw: number, lid: number) {
+  function set(jaw: number, lid: number, talking = 0, round = 0) {
     values.drop = opening(head, jaw);
+    values.talking = talking;
+    values.purse = round;
     values.lid = lid;
     for (let i = 0; i < head.lids.length; i++) {
       const { upper, lash } = head.lids[i];
@@ -108,8 +110,8 @@ export function portrait(who: string, head: Head, parts: PartData[], body: Grid,
     if (weight) pins.push({ i, weight, at: attachment(body, cols, x, y) });
   }
 
-  function move(body: Float32Array, poses: Pose[], jaw: number, lid: number, rest = 0) {
-    face.set(jaw, lid);
+  function move(body: Float32Array, poses: Pose[], jaw: number, lid: number, rest = 0, talking = 0, round = 0) {
+    face.set(jaw, lid, talking, round);
     const pose = poses[skull], turn = (pose.turn ?? 0) * rad;
     const lean = (poses[chest].turn ?? 0) * rad;
     const angle = turn + lean, c = Math.cos(angle), s = Math.sin(angle);

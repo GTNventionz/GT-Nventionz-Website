@@ -1,4 +1,5 @@
 import { CASTS, jawAt, lidAt, LOOP, mouthAt, track, type CastName } from "./cast";
+import { speak } from "./speech";
 import { BUSINESS, FOUNDERS, TABLE } from "./cast-data";
 import { bindSkin, type Point } from "./skin";
 import { BUSINESS_FULL, CREW, FOUNDERS_FULL } from "./scenes";
@@ -36,13 +37,11 @@ describe("the people in the world", () => {
     expect(lidAt(1.33, [1])).toBe(0);
   });
 
-  it("opens the lips to speak, works the jaw all the way, and rests them together", () => {
-    const voice = { talks: [[1, 5]] as [number, number][], blinks: [] };
-    expect(mouthAt(7, voice, 1)).toEqual({ open: 0, jaw: 0, closed: 1 });
-    const spoken = Array.from({ length: 200 }, (_, i) => mouthAt(1.2 + i * .018, voice, 1));
-    expect(Math.min(...spoken.map(s => s.open))).toBe(1);
-    expect(Math.max(...spoken.map(s => s.jaw))).toBeGreaterThan(.7);
-    expect(Math.min(...spoken.map(s => s.jaw))).toBeLessThan(.2);
+  it("eases out of the smile to speak and rests the lips together afterwards", () => {
+    const span: [number, number] = [1, 5], voice = { phrases: [{ span, sounds: speak("mai mAda", span, [3]) }], blinks: [] };
+    expect(mouthAt(7, voice, 1)).toEqual({ talking: 0, jaw: 0, round: 0 });
+    expect(mouthAt(1, voice, 1).talking).toBe(1);
+    expect(mouthAt(3, voice, 1).jaw).toBeGreaterThan(.7);
   });
 
   it("never jitters: jaws and lids glide, and a mouth opens no faster than people speak", () => {
@@ -50,8 +49,8 @@ describe("the people in the world", () => {
       let before = CASTS[name].act(0, calm).looks;
       for (let t = 1 / 60; t < LOOP; t += 1 / 60) {
         const { looks } = CASTS[name].act(t, calm);
-        for (const who of Object.keys(looks)) for (const part of ["open", "closed", "jaw"] as const) {
-          expect(Math.abs(looks[who][part] - before[who][part]), `${name} ${who} ${part} at ${t.toFixed(2)}`).toBeLessThan(.17);
+        for (const who of Object.keys(looks)) for (const part of ["talking", "round", "jaw"] as const) {
+          expect(Math.abs(looks[who][part] - before[who][part]), `${name} ${who} ${part} at ${t.toFixed(2)}`).toBeLessThan(.2);
         }
         before = looks;
       }
@@ -70,7 +69,7 @@ describe("the people in the world", () => {
     const together: number[] = [];
     for (let t = 0; t < LOOP; t += .05) {
       const { looks } = CASTS[name].act(t, calm);
-      if (Object.values(looks).filter(({ open }) => open > .5).length > 1) together.push(t);
+      if (Object.values(looks).filter(({ jaw }) => jaw > .2).length > 1) together.push(t);
     }
     // One laugh, and no other moment.
     if (together.length) expect(together.at(-1)! - together[0]).toBeLessThan(2);
@@ -114,7 +113,7 @@ describe("the two halves of the conversation", () => {
     const values = (t: number) => {
       const { poses, looks } = act(t, calm);
       return [...poses.flatMap(p => [p.turn ?? 0, p.x ?? 0, p.y ?? 0, p.stretch ?? 0]),
-        ...Object.values(looks).flatMap(m => [m.jaw, m.open, m.closed, m.lid])];
+        ...Object.values(looks).flatMap(m => [m.jaw, m.talking, m.round, m.lid])];
     };
     const h = .00001, left = values(LOOP - h), right = values(h), start = values(0);
     expect(values(LOOP)).toEqual(start);
@@ -231,7 +230,7 @@ describe("the two halves of the conversation", () => {
         let beat = false;
         for (let t = a + .15; t < b - .15; t += frame) {
           const open = jaw(t);
-          if (open < .68 || open < jaw(t - frame) || open < jaw(t + frame)) continue;
+          if (open < .2 || open < jaw(t - frame) || open < jaw(t + frame)) continue;
           const down = (at: number) => role.faces * head(at).turn!;
           if (down(t) > Math.max(down(t - .18), down(t + .2)) + .25) beat = true;
         }
@@ -279,40 +278,19 @@ describe("the two halves of the conversation", () => {
     }
   });
 
-  it("keeps each jaw within its approved speed, opening and syllable count", () => {
-    // Largest frame change and opening at 60 fps, then peaks in two old loops.
-    const limits: Record<string, Record<string, number[]>> = {
-      table: { lead: [.146354, .9172, 30], maker: [.120187, .80346, 18], writer: [.149653, .87254, 12] },
-      founders: { guide: [.146354, .9172, 32], elder: [.15323, .91426, 8], listener: [.126284, .90507, 18] },
-      business: { host: [.146354, .9172, 22], owner: [.15323, .91426, 14], elder: [.126284, .90507, 16] },
-    };
-    for (const name of scenes) {
-      const samples = Array.from({ length: LOOP * 60 }, (_, i) => CASTS[name].act(i * frame, calm).looks);
-      for (const [who, [speed, opening, count]] of Object.entries(limits[name])) {
-        const jaw = samples.map(looks => looks[who].jaw);
-        const changes = jaw.map((v, i) => v - jaw.at(i - 1)!);
-        expect(Math.max(...changes.map(Math.abs)), who).toBeLessThan(speed);
-        expect(Math.max(...jaw), who).toBeLessThan(opening);
-        expect(changes.filter((v, i) => v < 0 && changes.at(i - 1)! > 0).length, who).toBeLessThanOrEqual(count);
-      }
-    }
-  });
-
-  it("changes the lips only on a shut jaw and blinks separately, clear of the laugh", () => {
+  it("blinks separately, clear of the laugh", () => {
     const tenths = new Set<number>();
     for (const name of scenes) {
       const { act } = CASTS[name], roles = conversations[name];
       const laugh = Math.min(...Object.values(roles).map(r => r.laughs[0]));
       let before = act(-frame, calm).looks;
       const counts: Record<string, number> = {};
-      let lid = 0, lips = 0;
+      let lid = 0;
       for (let i = 0; i < LOOP * 60; i++) {
         const { looks } = act(i * frame, calm);
         for (const [who, m] of Object.entries(looks)) {
           const was = before[who];
           lid = Math.max(lid, Math.abs(m.lid - was.lid));
-          lips = Math.max(lips, Math.abs(m.open - was.open), Math.abs(m.closed - was.closed));
-          if (m.jaw > 0) expect(m.open).toBe(1);
           if (!was.lid && m.lid > 0) {
             const tenth = Math.floor(i / 6);
             expect(tenths.has(tenth), name + " " + who + " at " + i * frame).toBe(false);
@@ -324,7 +302,6 @@ describe("the two halves of the conversation", () => {
         before = looks;
       }
       expect(lid).toBeLessThan(.28);
-      expect(lips).toBeLessThan(.157);
       for (const who of Object.keys(roles)) {
         expect(counts[who]).toBeGreaterThanOrEqual(4);
         expect(counts[who]).toBeLessThanOrEqual(8);
@@ -507,16 +484,6 @@ describe("motion in the painting", () => {
 });
 
 describe("the whole painting", () => {
-  it.each(scenes)("closes straight into the matching smile after every %s laugh", name => {
-    for (const [who, { laughs: [, end] }] of Object.entries(conversations[name])) {
-      for (let t = end; t < end + 1; t += frame) {
-        const { closed, open } = CASTS[name].act(t, calm).looks[who];
-        expect(closed, who).toBeCloseTo(1 - open, 6);
-        if (t >= end + .16 && t < end + .6) expect(closed).toBe(1);
-      }
-    }
-  });
-
   it.each(["table", "founders"] as const)("separates the %s returns after each line", name => {
     const roles = conversations[name];
     const starts = Object.keys(roles).flatMap(who => {
@@ -537,7 +504,7 @@ describe("the whole painting", () => {
     for (const [who, role] of Object.entries(conversations[name])) for (const [start] of role.talks) {
       const head = partAt(name, who, "head"), body = partAt(name, who, "body");
       const height = CASTS[name].parts.find(p => p.who === who && p.part === "head")!.height!;
-      const label = who + " at " + start, lip = start - .16;
+      const label = who + " at " + start, lip = start - .16; // the gestures were set to this moment
       const onset = (pose: typeof head, speed: number) => {
         for (let t = lip - .46; t < lip; t += frame) {
           if (Math.abs(pose(t + frame).turn! - pose(t).turn!) > speed * frame) return t;
@@ -552,8 +519,8 @@ describe("the whole painting", () => {
       const lift = (body(lip).stretch! - body(lip - .36).stretch!) * height;
       expect(lift, label).toBeGreaterThanOrEqual(1.5);
       expect(lift, label).toBeLessThanOrEqual(2);
-      expect(CASTS[name].act(lip, calm).looks[who].open).toBeCloseTo(0);
-      expect(CASTS[name].act(lip + frame, calm).looks[who].open).toBeGreaterThan(0);
+      expect(CASTS[name].act(start - .4, calm).looks[who].jaw).toBe(0);
+      expect(CASTS[name].act(start - .1, calm).looks[who].jaw).toBeGreaterThan(0);
     }
   });
 

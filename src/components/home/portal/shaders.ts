@@ -102,7 +102,7 @@ void main() {
   head: [FIGURE, `${HEAD}
 in vec2 q;
 uniform sampler2D tex;
-uniform float alpha, lid, drop, warmth;
+uniform float alpha, lid, drop, warmth, talking, purse;
 uniform float depth;
 uniform vec2 sheetSize, lips, calmLips, calmChin;
 uniform vec4 calmGap;
@@ -206,7 +206,10 @@ vec4 speak(vec4 rest, float level) {
   float mask = readCell(jawMaskCell, jaw, q, 0.).r;
   if (mask <= .05) return rest;
   float amount = drop / depth, a = min(1., amount);
-  vec2 target = mix(lips, calmLips, a);
+  // The corners stay with the phrase, so the smile does not flash back on a
+  // closed lip. Round vowels draw them in and spread ones push them out.
+  vec2 target = mix(lips, calmLips, max(a, talking));
+  target.x += (target.y - target.x) * (.2 * max(purse, 0.) + .07 * min(purse, 0.));
   float u = clamp((q.x - jaw.x - target.x) / (target.y - target.x), 0., 1.);
   float down = q.y - jaw.y - curve(seam, u);
   if (down < -1.) return rest;
@@ -226,7 +229,7 @@ void main() {
   float level = clamp(log2(2. * length(dFdx(q))), 0., 2.);
   vec4 v = readCell(baseCell, base, q, level);
   if (lid > 0. && within(eyes)) v = blink(v, level);
-  if (drop > 0. && within(jaw)) v = speak(v, level);
+  if ((drop > 0. || talking > 0.) && within(jaw)) v = speak(v, level);
   o = v * alpha;
 }
 `],

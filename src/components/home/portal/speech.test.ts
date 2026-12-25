@@ -1,0 +1,87 @@
+import { expect, it } from "vitest";
+import { CASTS, LOOP } from "./cast";
+import { BUSINESS, FOUNDERS, TABLE, type Role } from "./cast-data";
+import { LINES } from "./speech";
+
+const scenes = { table: TABLE, founders: FOUNDERS, business: BUSINESS } as Record<"table" | "founders" | "business", Record<string, Role>>;
+const calm = { x: 0, y: 0 }, rate = 240;
+const phrases = Object.entries(scenes).flatMap(([scene, roles]) => Object.entries(roles).flatMap(([who, role]) =>
+  role.talks.map(([start, end], turn) => ({ id: `${scene}-${who}`, turn, start, end, line: LINES[`${scene}-${who}`][turn],
+    look: (t: number) => CASTS[scene as keyof typeof scenes].draw(t, calm).looks[who] }))));
+const jaws = ({ start, end, look }: typeof phrases[number]) =>
+  Array.from({ length: Math.round((end - start) * rate) }, (_, i) => look(start + i / rate).jaw);
+const alike = (a: number[], b: number[]) => {
+  const n = Math.min(a.length, b.length), mean = (v: number[]) => v.slice(0, n).reduce((x, y) => x + y, 0) / n;
+  const ma = mean(a), mb = mean(b);
+  let ab = 0, aa = 0, bb = 0;
+  for (let i = 0; i < n; i++) { ab += (a[i] - ma) * (b[i] - mb); aa += (a[i] - ma) ** 2; bb += (b[i] - mb) ** 2; }
+  return ab / Math.sqrt(aa * bb);
+};
+
+it("has words for every turn, at the pace people talk", () => {
+  for (const [id, lines] of Object.entries(LINES)) expect(phrases.filter(p => p.id === id).length, id).toBe(lines.length);
+  for (const { id, line, start, end } of phrases) {
+    const syllables = line.toLowerCase().match(/[aeiou]+/g)!.length;
+    expect(syllables / (end - start), `${id}: ${line}`).toBeGreaterThan(3.8);
+    expect(syllables / (end - start), `${id}: ${line}`).toBeLessThan(6.2);
+  }
+});
+
+it("shuts the lips for every m, b and p, and not for long", () => {
+  for (const phrase of phrases) {
+    const shut: number[] = [];
+    let run = 0;
+    for (const jaw of [...jaws(phrase), 1]) {
+      if (jaw === 0) run++;
+      else { if (run) shut.push(run / rate); run = 0; }
+    }
+    // Two of them close together share one closure.
+    const wanted = phrase.line.replaceAll(" ", "").match(/[mbp]+/g)?.length ?? 0;
+    expect(shut.length, `${phrase.id}: ${phrase.line}`).toBeGreaterThanOrEqual(wanted ? Math.max(1, wanted - 1) : 0);
+    if (!phrase.line.includes(",")) for (const s of shut) expect(s, phrase.line).toBeLessThan(.25);
+  }
+});
+
+it("never falls into a beat, and gives no two people the same one", () => {
+  const curves = phrases.map(jaws);
+  curves.forEach((jaw, i) => {
+    for (let lag = rate * .3; lag < jaw.length - rate * .7; lag += 6) {
+      expect(alike(jaw.slice(lag), jaw), `${phrases[i].line} after ${lag / rate} s`).toBeLessThan(.72);
+    }
+    for (let j = 0; j < i; j++) expect(alike(jaw, curves[j]), phrases[i].id + phrases[j].id).toBeLessThan(.8);
+  });
+});
+
+it("rounds the lips on some sounds and spreads them on others", () => {
+  for (const { id, look, start, end } of phrases.filter(p => p.end - p.start > 2)) {
+    const round = Array.from({ length: 200 }, (_, i) => look(start + (end - start) * i / 200).round);
+    expect(Math.max(...round), id).toBeGreaterThan(.25);
+    expect(Math.min(...round), id).toBeLessThan(-.12);
+  }
+});
+
+it("breathes before the first word, and shuts the lips before the smile comes back", () => {
+  for (const { id, look, start, end } of phrases) {
+    expect(look(start - .4).talking, id).toBe(0);
+    expect(look(start - .05).jaw, id).toBeGreaterThan(0);
+    expect(look(start - .05).jaw, id).toBeLessThan(.3);
+    expect(look(start).talking, id).toBe(1);
+    let still = end - .1;
+    while (look(still).jaw > 0) still += 1 / rate;
+    expect(still - end, id).toBeLessThan(.13);
+    expect(look(still).talking, id).toBeGreaterThan(.97);
+    let smile = still;
+    while (look(smile).talking > .02 && smile < end + 2) smile += 1 / rate;
+    expect(smile - still, id).toBeGreaterThan(.5);
+  }
+});
+
+it("does not blink at the same moment after every line", () => {
+  const after = phrases.flatMap(({ look, end }) => {
+    for (let t = end - .1; t < end + 1.4; t += 1 / 60) if (look(t).lid > .5) return [t - end];
+    return [];
+  });
+  const usual = after.sort((a, b) => a - b)[after.length >> 1];
+  expect(after.filter(t => Math.abs(t - usual) < .06).length).toBeLessThan(phrases.length / 2);
+  expect(LOOP).toBe(24);
+});

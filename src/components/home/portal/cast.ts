@@ -6,16 +6,19 @@ import {
 } from "./cast-data";
 import { HEADS, type Head } from "./heads-data";
 import type { Point, Pose } from "./skin";
+import { LINES, phraseAt, speak, type Phoneme } from "./speech";
 import { smooth } from "./timeline";
 
 export const LOOP = 24;
 const TAU = Math.PI * 2;
 const limits: Record<string, number> = { body: 1.6, head: 4.5, hair: 2.5, earring: 2.5, phone: 3, tablet: 3 };
 const wrap = (t: number) => ((t % LOOP) + LOOP) % LOOP;
-type Voice = { talks?: Span[]; laughs?: Span; blinks: number[]; chuckle?: number; volume?: number };
+type Phrase = { span: Span; sounds: Phoneme[] };
+type Voice = { phrases?: Phrase[]; laughs?: Span; blinks: number[]; chuckle?: number };
 type Look = { x: number; y: number };
-// Phrase and smile envelopes, jaw travel and eyelid closure, all 0 to 1.
-export type Mouth = { closed: number; open: number; jaw: number; lid: number; rest?: number };
+// The smile giving way to speech, jaw travel and eyelid closure, all 0 to 1.
+// Round lips count up to 1, spread ones down to -1.
+export type Mouth = { talking: number; jaw: number; round: number; lid: number; rest?: number };
 
 // A shared tangent through each passing key. The harmonic mean keeps the
 // curve between the two paintings, even on very unevenly spaced keys.
@@ -48,58 +51,42 @@ export function lidAt(t: number, blinks: number[]) {
   return around(t, t => Math.max(0, ...blinks.map(at => smooth((t - at) / .09) * (1 - smooth((t - at - .13) / .19)))));
 }
 
-// A jaw at work: about three syllables a second, some stressed and some
-// swallowed, always gliding from one to the next. Every rhythm fits the loop a
-// whole number of times, so nobody stumbles where it starts again.
+// The rhythm the gestures were set to. The mouths follow the words instead
+// (speech.ts), with their stressed vowels on the accents of this curve.
 export function jawAt(t: number, seed: number) {
   const syllable = .5 + .5 * Math.sin(TAU * 32 / 12 * t + 1.1 * Math.sin(TAU * 7 / 12 * t + seed) + seed * 2.1);
   const stress = .62 + .38 * Math.sin(TAU * 10 / 12 * t + seed * 1.7);
   return .1 + .82 * syllable ** 1.3 * stress;
 }
 
-// Phrases with only a breath between them, as one.
-const joined = (spans: Span[]) => [...spans].sort((a, b) => a[0] - b[0]).reduce<Span[]>((all, [a, b]) => {
-  const last = all.at(-1);
-  if (last && a - last[1] < .6) last[1] = Math.max(last[1], b);
-  else all.push([a, b]);
-  return all;
-}, []);
+function laughAt(t: number, { laughs, chuckle }: Voice, seed: number) {
+  if (!laughs) return 0;
+  const [from, to] = laughs;
+  return smooth((t - from) / .35) * smooth((to - t) / .45)
+    * (.66 + .12 * Math.sin(TAU * Math.abs(chuckle ?? 25 / 12) * (t - from) + seed));
+}
 
-function voicedJaw(t: number, voice: Voice, seed: number) {
-  const talks = voice.talks ?? [];
-  const speaking = around(t, t => Math.max(0, ...talks.map(([a, b]) => smooth((t - a) / .18) * smooth((b - t) / .18))));
-  const [from, to] = voice.laughs ?? [99, 99];
-  const laughing = around(t, t => smooth((t - from) / .35) * smooth((to - t) / .45)
-    * (.66 + .12 * Math.sin(TAU * Math.abs(voice.chuckle ?? 25 / 12) * (t - from) + seed)));
-  return Math.max(speaking * jawAt(t, seed) * (voice.volume ?? 1), laughing);
+export function mouthAt(t: number, voice: Voice, seed: number): Omit<Mouth, "lid"> {
+  let talking = 0, jaw = laughAt(t, voice, seed), round = 0;
+  for (const { span, sounds } of voice.phrases ?? []) {
+    const said = phraseAt(sounds, span, t);
+    talking = Math.max(talking, said.talking);
+    jaw = Math.max(jaw, said.open);
+    round += said.round;
+  }
+  return { talking, jaw, round };
 }
 
 // Sample on both sides of the requested time, even on a seek or a reversal.
-// A syllable carries the jaw for 120 ms. The knuckles barely feel it.
 function settle(t: number, voice: Voice, seed: number, mouth: Mouth, hand: boolean) {
   mouth.lid = (lidAt(t - .033, voice.blinks) + 2 * mouth.lid + lidAt(t + .033, voice.blinks)) / 4;
-  if (!mouth.open) return;
-  let sum = mouth.jaw;
-  for (let i = 1; i <= 3; i++) {
-    sum += voicedJaw(t - i * .02, voice, seed) + voicedJaw(t + i * .02, voice, seed);
-  }
-  mouth.jaw = sum / 7;
-  if (hand) {
-    for (let i = 4; i <= 10; i++) {
-      sum += voicedJaw(t - i * .02, voice, seed) + voicedJaw(t + i * .02, voice, seed);
-    }
-    mouth.rest = Math.min(sum / 21, mouth.jaw * 2);
-  }
-}
-
-// Prepare the phrase before its first syllable. Let the smile linger after a laugh.
-export function mouthAt(t: number, voice: Voice, seed: number): Omit<Mouth, "lid"> {
-  const talks = voice.talks ?? [], spans = joined(voice.laughs ? [...talks, voice.laughs] : talks);
-  const open = around(t, t => Math.max(0, ...spans.map(([a, b]) => smooth((t - a + .16) / .16) * smooth((b + .16 - t) / .16))));
-  const [from] = voice.laughs ?? [99];
-  const smiling = around(t, t => smooth((t - from + .5) / .5) * smooth((from + .35 - t) / .35));
-  const jaw = voicedJaw(t, voice, seed);
-  return { open, jaw, closed: (1 - open) * (1 - smiling) };
+  if (!hand) return;
+  // Knuckles under a chin barely feel a syllable, and never leave the chin:
+  // the average of the smallest openings nearby is never more than this one.
+  const near = Array.from({ length: 17 }, (_, i) => mouthAt(t + (i - 8) * .025, voice, seed).jaw);
+  let sum = 0;
+  for (let i = 4; i <= 12; i++) sum += Math.min(...near.slice(i - 4, i + 5));
+  mouth.rest = sum / 9;
 }
 
 // A shorter intake and a long release. Work backwards from the next crest
@@ -125,10 +112,10 @@ function accents([a, b]: Span, seed: number) {
   return beats.length ? beats : [best];
 }
 
-type Line = { who: string; start: number; end: number; beats: number[]; reach: number };
+type Line = { who: string; start: number; end: number; beats: number[]; reach: number; turn: number };
 function linesFor(roles: Record<string, Role>) {
   return Object.entries(roles).flatMap(([who, role], i) => role.talks.map(([start, end], j) => ({
-    who, start, end, beats: accents([start, end], i + 1), reach: [1, .77, .92][j],
+    who, start, end, beats: accents([start, end], i + 1), reach: [1, .77, .92][j], turn: j,
   }))).sort((a, b) => a.start - b.start).map((line, order) => ({ ...line, order }));
 }
 
@@ -146,8 +133,9 @@ function blinksFor(lines: Line[], roles: Record<string, Role>) {
     listeners.sort((a, b) => last(a) - last(b));
     add(listeners[0], start + .21);
     if (i === 0) add(listeners[1], start + .43);
-    add(who, end + .02);
-    if (i === 1) add(who, end + .41);
+    // Not with the last word. Each line leaves the eyes a different while.
+    add(who, end + [.5, .34, .57, .45, .65, .56, .64][i % 7]);
+    if (i === 1) add(who, end + .79);
   });
   return blinks;
 }
@@ -221,7 +209,12 @@ function spring(target: (t: number) => number, frequency: number) {
 function stage(picture: Point, data: PartData[], heads: Record<string, Head>, roles: Record<string, Role>) {
   const turns = roles === BUSINESS ? BUSINESS_TURNS : roles === TABLE ? TABLE_TURNS : FOUNDERS_TURNS;
   const lines = linesFor(roles), blinks = blinksFor(lines, roles);
-  const voices = Object.entries(roles).map(([who, role]) => ({ who, ...role, blinks: blinks[who] }));
+  const script = roles === BUSINESS ? "business" : roles === TABLE ? "table" : "founders";
+  const voices = Object.entries(roles).map(([who, { laughs, chuckle }]) => ({
+    who, laughs, chuckle, blinks: blinks[who],
+    phrases: lines.filter(line => line.who === who).map(({ start, end, beats, turn }): Phrase =>
+      ({ span: [start, end], sounds: speak(LINES[`${script}-${who}`][turn], [start, end], beats) })),
+  }));
   const find = (who: string, part: string) => data.find(d => d.who === who && d.part === part)!;
   const keyed = (d: PartData, t: number) => d.track ? track(d.track, t) : 0;
   const writing: Span[] = [[1.7, 3.22], [5.03, 6.14], [13.47, 14.76], [19.25, 21.21]];
