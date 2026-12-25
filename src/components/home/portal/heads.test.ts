@@ -39,7 +39,7 @@ function scalar(name: string) {
   return (...numbers: number[]): number => fn(mix, step, Math.max, clamp, ...numbers);
 }
 
-const coverage = scalar("lidCoverage"), lipShift = scalar("lipShift");
+const coverage = scalar("lidCoverage"), lipShift = scalar("lipShift"), painted = scalar("painted"), give = scalar("give");
 const curve = (h: ArrayLike<number>, t: number) => mix(h[0], h[2], t) + 4 * t * (1 - t) * (h[1] - (h[0] + h[2]) / 2);
 
 it.each(groups)("slides each %s lash by the same fraction and leaves the lens and brow alone", group => {
@@ -88,8 +88,8 @@ it.each(groups)("reveals one continuous %s opening and returns to base", group =
       previous = values.drop;
     }
     expect(step).toBeLessThan(.04);
-    expect(opening(head, .48)).toBeCloseTo(values.depth[0]);
-    expect(previous).toBeCloseTo(values.depth[1] * .7);
+    expect(opening(head, .48)).toBeCloseTo(values.depth);
+    expect(previous).toBeCloseTo(values.depth * 1.85);
     for (let i = 0; i < frames; i++) {
       const { jaw, lid } = cast.draw(i / 60, still).looks[who];
       set(jaw, lid);
@@ -104,16 +104,14 @@ it.each(groups)("reveals one continuous %s opening and returns to base", group =
   expect(SHADERS.head[1]).toContain("if (drop > 0. && within(jaw))");
 });
 
-it.each(groups)("registers both %s paintings at the same upper and lower edges", group => {
+it.each(groups)("registers the resting and the talking %s painting at the same upper and lower edges", group => {
   for (const head of Object.values(CASTS[group].heads)) {
     const { values, set } = expression(head);
     for (let frame = 1; frame <= 100; frame++) {
       set(frame / 100, 0);
-      const [calm, wide] = values.depth;
-      for (let j = 0; j < 4; j++) {
-        const a = head.talk.gap[j], b = head.open.gap[j];
-        const gap = mix(a * clamp(values.drop / calm), b, clamp((values.drop - calm) / (wide - calm)));
-        for (const source of [0, a, b]) {
+      for (const a of head.talk.gap) {
+        const gap = a * values.drop / values.depth;
+        for (const source of [0, a]) {
           expect(lipShift(0, gap, source)).toBeCloseTo(0);
           expect(gap + lipShift(gap, gap, source)).toBeCloseTo(source, 5);
         }
@@ -127,7 +125,7 @@ it.each(groups)("gives every %s syllable a continuous rise and at least 80 ms at
   const cast = CASTS[group], rate = 240;
   const frames = Array.from({ length: LOOP * rate }, (_, i) => cast.draw(i / rate, still).looks);
   for (const [who, head] of Object.entries(cast.heads)) {
-    const gap = frames.map(row => opening(head, row[who].jaw) / Math.max(...head.open.gap));
+    const gap = frames.map(row => opening(head, row[who].jaw) / Math.max(...head.talk.gap));
     let peaks = 0, step = 0, blink = 0, motion = 0, handStep = 0;
     for (let i = 0; i < gap.length; i++) {
       step = Math.max(step, Math.abs(gap[i] - gap.at(i - 1)!));
@@ -145,12 +143,29 @@ it.each(groups)("gives every %s syllable a continuous rise and at least 80 ms at
       }
     }
     expect(peaks).toBeGreaterThan(3);
-    expect(step).toBeLessThan(.02);
-    expect(Math.max(...gap)).toBeLessThanOrEqual(.7);
+    expect(step).toBeLessThan(.08); // of the talking gap, in 1/240 s: the same pixels as before
+    expect(Math.max(...gap)).toBeLessThanOrEqual(1.85);
     expect(blink).toBeGreaterThan(.95);
     expect(motion).toBeLessThan(.4);
     expect(handStep).toBeLessThan(.25);
   }
+});
+
+// Earring, ear, cheek and the back of the jaw once came from the talking
+// painting: they jumped each time a mouth opened wide.
+it("takes nothing but the mouth from the talking painting", () => {
+  for (const cast of [CASTS.table, CASTS.founders, CASTS.business]) for (const head of Object.values(cast.heads)) {
+    const [corner, front] = head.lips, width = front - corner;
+    for (let x = 0; x <= head.jaw[2]; x++) for (let y = 0; y <= head.jaw[3]; y++) {
+      const behind = (x - corner) / width, below = (y - head.seam[1]) / Math.abs(width);
+      if (behind < -.35 || below > 1) expect(painted(behind, below)).toBe(0);
+      if (behind < -1.9) expect(give(behind)).toBe(0);
+    }
+    expect(painted(.5, 0)).toBe(1);
+  }
+  // Her hoop hangs well behind the smile and must not even stretch.
+  const { jaw, lips: [corner, front] } = CASTS.table.heads.lead;
+  expect(give((424 - jaw[0] - corner) / (front - corner))).toBe(0);
 });
 
 // Outermost open lash pixels, measured in painting coordinates. Some are

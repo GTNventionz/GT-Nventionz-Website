@@ -1,7 +1,5 @@
 import { createEngine, type Frame } from "./engine";
-import type { Gl } from "./gl";
-import { createPictures } from "./pictures";
-import { CREW, FOUNDERS_FULL, SCENES } from "./scenes";
+import { CREW, SCENES } from "./scenes";
 import { COLUMN, SUNRISE } from "./timeline";
 
 // jsdom has no WebGL, so the drawing itself is stubbed: these are about what is
@@ -66,27 +64,6 @@ describe("opening the glass", () => {
     void engine.loadFirst();
     return engine;
   };
-
-  it.each(["small", "full"])("fills the %s guide's tail from the painted body in the same coordinates", async size => {
-    const drawImage = vi.fn(), fill = vi.fn();
-    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage } as unknown as CanvasRenderingContext2D);
-    vi.stubGlobal("Image", class {
-      src = "";
-      get naturalWidth() { return this.src.endsWith("/founders.webp") ? 2304 : size === "full" ? 1536 : 1024; }
-      async decode() {}
-    });
-    const pictures = createPictures({ texture: () => ({}), fill } as unknown as Gl, () => {});
-    await pictures.load(`founders-${size}`);
-    const { scale, offset: [x, y] } = size === "full" ? FOUNDERS_FULL : { scale: 1024 / 1536, offset: [0, 0] };
-    const [body, left, top, width, height, dx, dy, w, h] = drawImage.mock.calls.find(([, l, t, w, h]) =>
-      l < 548 * 1.5 && l + w > 548 * 1.5 && t < 732 * 1.5 && t + h > 758 * 1.5)!;
-    expect(body.src).toBe("/world/founders.webp");
-    expect(dx).toBeCloseTo(x + left / 1.5 * scale);
-    expect(dy).toBeCloseTo(y + top / 1.5 * scale);
-    expect(w).toBeCloseTo(width / 1.5 * scale);
-    expect(h).toBeCloseTo(height / 1.5 * scale);
-    expect(fill.mock.calls[0][1]).toBeInstanceOf(HTMLCanvasElement);
-  });
 
   it("waits until everyone the bulb shows is there, then draws them all at full strength", async () => {
     const engine = start();

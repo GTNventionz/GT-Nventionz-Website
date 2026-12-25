@@ -7,11 +7,10 @@ import { clamp, mix, smooth } from "./timeline";
 const rad = Math.PI / 180;
 
 export function opening(head: Head, jaw: number) {
-  // Ordinary speech reaches the calm painting at .48. Ease into the
-  // wider painting and leave the last 30 percent in reserve.
-  const talk = Math.max(...head.talk.gap), wide = Math.max(...head.open.gap);
-  const stress = clamp((jaw - .48) / .52);
-  return Math.min(.7 * wide, talk * jaw / .48 + stress * stress * (.7 * wide - talk / .48));
+  // Ordinary speech reaches the talking painting at .48. A stress or a laugh
+  // opens it a little further, never into a shout.
+  const talk = Math.max(...head.talk.gap), stress = clamp((jaw - .48) / .52);
+  return talk * (Math.min(1, jaw / .48) + .85 * stress * (2 - stress));
 }
 
 // The three heights specify a parabola through both corners and the middle.
@@ -21,10 +20,9 @@ export function expression(head: Head) {
   const values = {
     base: head.head, jaw: head.jaw, eyes: head.eyes, lips: head.lips, seam: head.seam, warmth: head.warmth ?? 0,
     calm: head.talk.upper, calmGap: head.talk.gap, calmLips: head.talk.lips, calmChin: head.talk.chin,
-    wide: head.open.upper, wideGap: head.open.gap, wideLips: head.open.lips, wideChin: head.open.chin,
-    depth: [Math.max(...head.talk.gap), Math.max(...head.open.gap)],
+    depth: Math.max(...head.talk.gap),
     baseCell: head.cells.base, shutCell: head.cells.shut, jawMaskCell: head.cells.jawMask,
-    talkCell: head.cells.talk, openCell: head.cells.open,
+    talkCell: head.cells.talk,
     ellipse: Float32Array.from(head.lids.flatMap(l => l.ellipse)),
     span: Float32Array.from(head.lids.flatMap(l => l.span)),
     lash: Float32Array.from(head.lids.flatMap(l => l.lash)),
