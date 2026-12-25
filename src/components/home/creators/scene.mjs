@@ -405,9 +405,9 @@ function flight(far,up,first,last,origin,drift,entry,exit=0,shorten=.39){
   if(up)path.reverse()
   return {far,up,path,bottom,axis:far?origin:0}
 }
-const descent=flight(false,false,-4,14,-.17,-.021,.29,-.285)
+const descent=flight(false,false,-4,19,-.17,-.021,.29,-.285)
 const climb=flight(false,true,-5,20,.73,-.023,.29,.315,.95)
-const left=flight(false,false,-4,14,-.25,-.016,.29,-.285)
+const left=flight(false,false,-4,19,-.25,-.016,.29,-.285)
 const inside=flight(false,true,-4,21,.65,-.022,.29,.315,.5)
 const plaza=flight(true,false,-5,20,1.06,-.027,-.105)
 const highRight=flight(true,true,-5,20,.26,-.022,.15)
@@ -1057,6 +1057,9 @@ export function createStairs({art,backdrop},detail=1){
 
   // The left turn is above the handrail, behind the leaves and pot.
   let door,steps,painting
+  // The big pot and its plant, traced from the plaza. People coming down go on
+  // behind them, along the same tread, until the founders' group hides them.
+  const plant='M497 488L493 470L492 457L499 455L500 450L497 445.5L491 445L485 449.5L488 446L493 444L498 444.5L498 441L492 437.5L485 438L481.5 441L484 437L489 435L496 436L497 433L492.5 433.5L489 430L484 431L486 428L489 426L485 422.2L478 421.6L470 423L474 419L481 416.5V405H530L540 412V433.5L537.5 430L533 426L527 426.5L521.5 429L528 428.5L533 430.5L535.5 432.7L529 432.6L523 433.4L518 435L514.5 439L517 437L521.5 436.6L526 439L528 442.7L523 439.5L518 439.2L514 443L511.5 446L514.5 445L518 446L520.2 448.8L515 447.8L511.5 450.5L509.5 454.5L519.5 455.5L520 458L518 470L514 488Z'
   function edges(world){
     if(painting===world)return
     painting=world
@@ -1064,7 +1067,8 @@ export function createStairs({art,backdrop},detail=1){
     door=new Path2D(`M${pillar} 415 V380 Q${pillar} 355 ${pillar-14} 340 H665 V415Z`)
     // The opening shows the gap between the curved balcony and the glass.
     // At the other end only the dense leaves and the pot cover the walker.
-    steps=new Path2D(`M523 483 L524 458 L525.25 449 L525.25 320
+    const edge=world>.5?`${plant} M430 488 V320`:'M523 483 L524 458 L525.25 449 L525.25 320'
+    steps=new Path2D(`${edge}
       H739 V455 Q${at(735,737)} 460 ${at(735,738)} 483
       Q${at(735,738)} 497 738 501 Q${at(747,749)} ${at(504,507)} ${at(762,749)} ${at(511,544)}
       Q681 ${at(524,544)} 652 ${at(534,544)} L550 545Z`)
@@ -1091,7 +1095,7 @@ export function createStairs({art,backdrop},detail=1){
     p.clearRect(x,y,w,h)
     p.save()
     const mask=pose.far?skyline:pose.door?door:steps
-    if(mask)p.clip(mask)
+    if(mask)p.clip(mask,'evenodd')
     if(pose.crest!==null){
       // Follow the top tread as it runs into the hedge on the right.
       const top=pose.crest
