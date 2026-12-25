@@ -31,7 +31,7 @@ export function expression(head: Head) {
   const rest = { lips: head.lips, upper: head.seam, gap: [0, 0, 0, 0], chin: [0, 0] };
   const paintings = [rest, closed, talk, round], depth = Math.max(...talk.gap);
   const values = {
-    base: head.head, jaw: head.jaw, eyes: head.eyes, warmth: head.warmth ?? 0, strip: head.strip ? 1 : 0,
+    base: head.head, jaw: head.jaw, eyes: head.eyes, warmth: head.warmth ?? 0, strip: head.strip ? 1 : 0, brim: head.brim ?? .3,
     lips: Float32Array.from(paintings.flatMap(p => p.lips)),
     upper: Float32Array.from(paintings.flatMap(p => p.upper)),
     gaps: Float32Array.from(paintings.flatMap(p => p.gap)),
@@ -59,7 +59,9 @@ export function expression(head: Head) {
     values.speaking = drop > 0 || talking > 0 ? 1 : 0;
     values.weight = weight;
     for (let i = 0; i < 2; i++) values.corner[i] = blend(p => p.lips, i);
-    values.corner[0] += (values.corner[1] - values.corner[0]) * .13 * Math.min(purse, 0) * talking;
+    // "Ee" spreads the corners and "ah" draws them in, on the same painting.
+    values.corner[0] += (values.corner[1] - values.corner[0]) * talking
+      * (.13 * Math.min(purse, 0) + .5 * Math.min(Math.max(purse, 0), .2) * (1 - place[3]));
     for (let i = 0; i < 3; i++) values.sill[i] = blend(p => p.upper, i);
     // How far the resting mouth lies behind and above this one, in its widths.
     const wide = values.corner[1] - values.corner[0];

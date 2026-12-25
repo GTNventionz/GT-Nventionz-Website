@@ -16,7 +16,7 @@ const wrap = (t: number) => ((t % LOOP) + LOOP) % LOOP;
 type Phrase = { span: Span; sounds: Phoneme[] };
 type Voice = { phrases?: Phrase[]; laughs?: Span; blinks: number[]; chuckle?: number; clear?: number };
 // The smaller the painted mouth, the more clearly it has to speak.
-const CLEAR: Record<string, number> = { "table-writer": 1.45, "table-lead": 1.15, "table-maker": 1.2, "founders-guide": 1.3, "founders-elder": 1.2 };
+const CLEAR: Record<string, number> = { "table-writer": 1.5, "table-lead": 1.15, "table-maker": 1.2, "founders-guide": 1.3, "founders-elder": 1.2 };
 type Look = { x: number; y: number };
 // The smile giving way to speech, jaw travel and eyelid closure, all 0 to 1.
 // Round lips count up to 1, spread ones down to -1.

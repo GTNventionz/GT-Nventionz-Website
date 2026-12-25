@@ -102,7 +102,7 @@ void main() {
   head: [FIGURE, `${HEAD}
 in vec2 q;
 uniform sampler2D tex;
-uniform float alpha, lid, warmth, speaking, strip;
+uniform float alpha, lid, warmth, speaking, strip, brim;
 uniform vec2 sheetSize, corner, chin, rested;
 uniform vec4 base, eyes, jaw, baseCell, shutCell, jawMaskCell, weight, gap;
 uniform int count;
@@ -202,7 +202,7 @@ vec4 bent(int i, float yield_, float u, float down, float open, float level) {
 // They also cover the place where the resting mouth was, or its corner and its
 // upper lip would show behind a mouth that has drawn in.
 float painted(float behind, float above, float below, float back, float up) {
-  return smoothstep(back - .35, back - .05, behind) * (1. - smoothstep(up + .3, up + .52, above)) * (1. - smoothstep(.45, 1., below));
+  return smoothstep(back - .35, back - .05, behind) * (1. - smoothstep(up, up + .22, above)) * (1. - smoothstep(.45, 1., below));
 }
 // Cheek, beard and jaw line stay the resting ones and give way less and less.
 float give(float behind) {
@@ -213,7 +213,7 @@ vec4 speak(vec4 rest, float level) {
   if (mask <= .05) return rest;
   float width = corner.y - corner.x, along = (q.x - jaw.x - corner.x) / width, u = clamp(along, 0., 1.);
   float down = q.y - jaw.y - curve(sill, u), open = gapAt(gap, u), size = abs(width);
-  float others = painted(along, -down / size, (down - open) / size, rested.x, rested.y) * (1. - weight.x);
+  float others = painted(along, -down / size, (down - open) / size, rested.x, rested.y + brim) * (1. - weight.x);
   // The far side of a beard stays where it is.
   others *= 1. - strip * smoothstep(1.02, 1.2, along);
   vec4 skin = vec4(0.);

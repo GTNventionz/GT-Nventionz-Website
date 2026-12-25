@@ -11,17 +11,17 @@ export const LINES: Record<string, string[]> = {
   "table-lead": [
     "sou wOt if da veri ferst qIng dei si, iz a wei tu bUk",
     "and den it wErks for dem",
-    "wi kIp it smol for da fErst manq, and wi let dem tEl as wot wi xud bild nEkst",
+    "wi kIp it smol for da fErst manq, and wi let dem tEl as eksakli wat tu bild nEkst",
   ],
   "table-maker": ["da bUking part iz Izi, aiv dan it bifor", "if wi muv it ap hIr, pipal wil faind it"],
-  "table-writer": ["and den da nEim xud bi xort tu sei", "ail rAit dat daun bifor wi faget"],
+  "table-writer": ["and den da nEim xud bi xort tu sei", "ail nOut it daun bifor wi muv on"],
   "founders-guide": [
-    "wen wi bigAn, it woz jast da tU av as, and a veri ould kAr in da yard",
+    "wen wi bigAn, wi wer ounli tU pipal, and a veri ould kAr in da yard",
     "and dei ol kEpt asking as for mor",
-    "sou wi put evri Order in da wan plEis, and nau bouq av as kan sI da houl dei",
+    "sou wi put evri Order in da wan plEis, and nau noubadi ever mIsiz wan",
   ],
   "founders-elder": ["ai rimEmber", "wi wer lAki"],
-  "founders-listener": ["bat did it wErk, or did yu hav tu xEinj it leita", "did yu ever wont tu kwIt, or did dat help yu"],
+  "founders-listener": ["bat did it wErk, or did yu hav tu xEinj it leita", "did yu ever wont tu kwIt, or did dat kam leita"],
   "business-host": [
     "sou wot yor kastoma sIz, iz jast wan veri smol bAtan, and dats Ol",
     "and wen yu ran aut av brEd, jast pres dis, its gOn of da peij in a sEkand or tu",
@@ -39,7 +39,7 @@ const SOUNDS: Record<string, Sound> = {
   t: [.05, -.1, .055, 1.4], d: [.07, -.1, .05, 1.4], n: [.08, -.1, .055, 1.4], s: [.06, -.25, .085, 2], z: [.06, -.25, .07, 2],
   l: [.22, 0, .055, .9], q: [.14, 0, .07, 1.2], r: [.16, .3, .06, 1], x: [.16, .55, .09, 1.8], j: [.16, .5, .08, 1.6],
   k: [.17, 0, .065, .8], g: [.17, 0, .055, .8], h: [.34, 0, .045, .3], y: [.2, -.4, .05, .8], w: [.08, 1, .075, 2.4],
-  a: [.68, 0, .085, 1], e: [.54, -.25, .08, 1], i: [.36, -.6, .075, 1.2], o: [.6, .55, .09, 1.2], u: [.2, .95, .08, 1.5],
+  a: [.68, .2, .085, 1.1], e: [.52, -.35, .08, 1.1], i: [.34, -.9, .075, 1.3], o: [.6, .55, .09, 1.2], u: [.2, .95, .08, 1.5],
   ",": [-.12, 0, .16, 1.4],
 };
 // Neighbours blur each other, so aim past the shapes to arrive at them.

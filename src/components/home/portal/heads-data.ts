@@ -13,6 +13,7 @@ export type Head = {
   join?: Point; // throat just below the jaw
   warmth?: number;
   strip?: boolean; // the far cheek shows beyond the lips
+  brim?: number; // the upper lip's height in widths of the mouth, where a moustache begins
   shift: Point; // translation per radian to keep the nose on its old arc
   lean?: Point; // compensate for the old shared chest motion
   back?: Point; // the host leaned much less on the return
@@ -46,7 +47,7 @@ export const HEADS = {
       },
     },
     maker: {
-      head: [1006, 59, 143.5, 165.5], shift: [-55, -25], strip: true, lean: [-110, -22],
+      head: [1006, 59, 143.5, 165.5], shift: [-55, -25], strip: true, brim: .1, lean: [-110, -22],
       eyes: [1020, 123, 36.5, 25.5], lids: [
         { ellipse: [1046.75, 140.25, 9, 7.5], span: [20, 33.4], upper: [16, 15.8, 19.5], lash: [17, 19.8, 20.5] },
         { ellipse: [1024, 129.5, 3.5, 6], span: [0.6, 6], upper: [6, 6.6, 7], lash: [9, 10, 10.4] },

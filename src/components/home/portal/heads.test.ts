@@ -159,12 +159,12 @@ it("takes nothing but the mouth from the other paintings", { timeout: 20_000 }, 
     const [corner, front] = head.lips, width = front - corner;
     for (let x = 0; x <= head.jaw[2]; x++) for (let y = 0; y <= head.jaw[3]; y++) {
       const behind = (x - corner) / width, below = (y - head.seam[1]) / Math.abs(width);
-      if (behind < -.35 || below > 1 || below < -.52) expect(painted(behind, -below, below, 0, 0)).toBe(0);
+      if (behind < -.35 || below > 1 || below < -.52) expect(painted(behind, -below, below, 0, .3)).toBe(0);
       if (behind < -1.9) expect(give(behind)).toBe(0);
     }
-    expect(painted(.5, 0, 0, 0, 0)).toBe(1);
+    expect(painted(.5, 0, 0, 0, .3)).toBe(1);
     // Drawn in by a third, it still covers the resting corner.
-    expect(painted(-.33, 0, 0, -.33, 0)).toBe(1);
+    expect(painted(-.33, 0, 0, -.33, .3)).toBe(1);
   }
   // Her hoop hangs well behind the smile and must not even stretch.
   const { jaw, lips: [corner, front] } = CASTS.table.heads.lead;
