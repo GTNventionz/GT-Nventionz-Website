@@ -82,7 +82,7 @@ export function createFigures({ gl, pick, buffer, bind }: Gl) {
         if (!moved) rig.face.set(0, 0);
         show(skull, moved, { ...values, tex, sheetSize, ...rig.face.values }, "head");
         if (hand && head.hand) show(hand, moved, {
-          ...values, tex, sheetSize, base: head.hand.at, baseCell: head.hand.cell, lid: 0, drop: 0, talking: 0,
+          ...values, tex, sheetSize, base: head.hand.at, baseCell: head.hand.cell, lid: 0, speaking: 0,
         }, "head");
       }
     }

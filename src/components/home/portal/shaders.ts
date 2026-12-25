@@ -102,15 +102,17 @@ void main() {
   head: [FIGURE, `${HEAD}
 in vec2 q;
 uniform sampler2D tex;
-uniform float alpha, lid, drop, warmth, talking, purse;
-uniform float depth;
-uniform vec2 sheetSize, lips, calmLips, calmChin;
-uniform vec4 calmGap;
-uniform vec4 base, eyes, jaw, baseCell, shutCell, talkCell, jawMaskCell;
+uniform float alpha, lid, warmth, speaking;
+uniform vec2 sheetSize, corner, chin;
+uniform vec4 base, eyes, jaw, baseCell, shutCell, jawMaskCell, weight, gap;
 uniform int count;
 uniform vec4 ellipse[2];
 uniform vec2 span[2];
-uniform vec3 edge[2], lash[2], seam, calm;
+uniform vec3 edge[2], lash[2], sill;
+// The four painted mouths: resting, closed, on "eh", on "oo".
+uniform vec2 lips[4], chins[4];
+uniform vec3 upper[4];
+uniform vec4 gaps[4], mouthCell[4];
 
 // Keep the footprint independent of the moving lip and lash. The sheet has
 // two repeated texels around each cell, then a clear gutter.
@@ -163,40 +165,40 @@ float lipShift(float down, float gap, float source) {
   float bend = source > gap ? clamp(source / max(gap, .001) - 1., 0., .85) : source > 0. ? 1. : 0.;
   return (source - gap) * mix(t, t * t, bend);
 }
-// Inverse warp of one complete painting. Align both edges before changing
-// paintings. Outside the smile the same displacement eases into the cheek.
-vec4 bent(vec4 cell, vec4 box, vec2 ends, vec3 upper, vec4 gaps, vec2 chin,
-          vec2 target, vec2 jawTravel, float u, float down, float gap, float level) {
-  float x = mix(target.x, target.y, u);
-  float nearLip = 1. - smoothstep(0., .7 * abs(lips.y - lips.x), abs(q.x - jaw.x - x));
+// One painted mouth, bent so that its corners, its upper lip and its opening
+// lie on those of this moment. Above the lips the same shift eases out before
+// the nose, below them into the chin, and beside them into the cheek.
+vec4 bent(int i, float yield_, float u, float down, float open, float level) {
+  float width = abs(corner.y - corner.x), x = mix(corner.x, corner.y, u);
+  float nearLip = 1. - smoothstep(0., .7 * width, abs(q.x - jaw.x - x));
+  float above = 1. - smoothstep(.12 * width, .5 * width, -down);
   // At the front, the top stays on the skull while the bottom rolls
   // back with the chin. Keep both silhouettes together during a change.
-  float lower = smoothstep(0., max(gap, .5), down);
-  float front = mix(0., ends.y - target.y, lower);
-  float dx = mix(ends.x - target.x, front, u);
-  float source = gapAt(gaps, u), offset = lipShift(down, gap, source);
-  float dy = curve(upper, u) - curve(seam, u) + offset;
-  float cheek = smoothstep(0., jaw.w * .34, down - gap);
-  vec2 shift = mix(vec2(dx, dy) * nearLip, chin - jawTravel, cheek);
-  vec2 p = q + shift;
+  float lower = smoothstep(0., max(open, .5), down);
+  float dx = mix(lips[i].x - corner.x, (lips[i].y - corner.y) * lower, u);
+  float source = gapAt(gaps[i], u), offset = lipShift(down, open, source);
+  float dy = curve(upper[i], u) - curve(sill, u) + offset;
+  float cheek = smoothstep(0., .4 * (jaw.w - sill.y), down - open);
+  vec2 p = q + mix(vec2(dx, dy) * nearLip * above, chins[i] - chin * yield_, cheek);
+  vec4 cell = mouthCell[i], box = i == 0 ? base : jaw;
   vec4 ink = readCell(cell, box, p, level);
   // When the gap is a pixel or less a single sample can miss the whole
   // tooth row. Integrate vertically through the same warp at that scale.
   float pixel = .5 * exp2(level);
-  if (source > gap && gap < 2. * pixel && down > -pixel && down < gap + pixel) {
+  if (source > open && open < 2. * pixel && down > -pixel && down < open + pixel) {
     float stepY = pixel / 3.;
-    float above = lipShift(down - stepY, gap, source) - offset - stepY;
-    float below = lipShift(down + stepY, gap, source) - offset + stepY;
-    vec4 pair = readCell(cell, box, p + vec2(0., above), level) + readCell(cell, box, p + vec2(0., below), level);
-    ink = mix((ink + pair) / 3., ink, smoothstep(pixel, 2. * pixel, gap));
+    float over = lipShift(down - stepY, open, source) - offset - stepY;
+    float below = lipShift(down + stepY, open, source) - offset + stepY;
+    vec4 pair = readCell(cell, box, p + vec2(0., over), level) + readCell(cell, box, p + vec2(0., below), level);
+    ink = mix((ink + pair) / 3., ink, smoothstep(pixel, 2. * pixel, open));
   }
   return ink;
 }
-// Both are measured in widths of the mouth: how far a point lies behind the
-// smile corner (negative) and below the lower lip. Only the lips and what they
-// reveal come from the talking painting.
-float painted(float behind, float below) {
-  return smoothstep(-.35, -.05, behind) * (1. - smoothstep(.45, 1., below));
+// All are measured in widths of the mouth: how far a point lies behind the
+// smile corner (negative), above the upper lip and below the lower one. Only
+// the lips, their moustache and what they reveal come from the other paintings.
+float painted(float behind, float above, float below) {
+  return smoothstep(-.35, -.05, behind) * (1. - smoothstep(.3, .52, above)) * (1. - smoothstep(.45, 1., below));
 }
 // Cheek, beard and jaw line stay the resting ones and give way less and less.
 float give(float behind) {
@@ -205,21 +207,16 @@ float give(float behind) {
 vec4 speak(vec4 rest, float level) {
   float mask = readCell(jawMaskCell, jaw, q, 0.).r;
   if (mask <= .05) return rest;
-  float amount = drop / depth, a = min(1., amount);
-  // The corners stay with the phrase, so the smile does not flash back on a
-  // closed lip. Round vowels draw them in and spread ones push them out.
-  vec2 target = mix(lips, calmLips, max(a, talking));
-  target.x += (target.y - target.x) * (.2 * max(purse, 0.) + .07 * min(purse, 0.));
-  float u = clamp((q.x - jaw.x - target.x) / (target.y - target.x), 0., 1.);
-  float down = q.y - jaw.y - curve(seam, u);
-  if (down < -1.) return rest;
-  float gap = gapAt(calmGap, u) * amount;
-  vec2 chin = vec2(calmChin.x * a, .48 * drop);
-  float width = lips.y - lips.x, behind = (q.x - jaw.x - lips.x) / width;
-  float start = smoothstep(0., .28, a) * painted(behind, (down - gap) / abs(width));
-  vec4 skin = bent(baseCell, base, lips, seam, vec4(0.), vec2(0.), target, chin * give(behind), u, down, gap, level);
-  if (start > 0.) skin = mix(skin, bent(talkCell, jaw, calmLips, calm, calmGap, calmChin, target, chin, u, down, gap, level), start);
-  return mix(rest, skin, smoothstep(-1., 0., down) * smoothstep(.05, .72, mask));
+  float width = corner.y - corner.x, along = (q.x - jaw.x - corner.x) / width, u = clamp(along, 0., 1.);
+  float down = q.y - jaw.y - curve(sill, u), open = gapAt(gap, u), size = abs(width);
+  float others = painted(along, -down / size, (down - open) / size) * (1. - weight.x);
+  vec4 skin = vec4(0.);
+  if (others < 1.) skin = bent(0, give(along), u, down, open, level) * (1. - others);
+  if (others > 0.) for (int i = 1; i < 4; i++) {
+    float w = i == 1 ? weight.y : i == 2 ? weight.z : weight.w;
+    if (w > 0.) skin += bent(i, 1., u, down, open, level) * (w * others / (1. - weight.x));
+  }
+  return mix(rest, skin, smoothstep(.05, .72, mask));
 }
 bool within(vec4 box) {
   vec2 p = q - box.xy;
@@ -229,7 +226,7 @@ void main() {
   float level = clamp(log2(2. * length(dFdx(q))), 0., 2.);
   vec4 v = readCell(baseCell, base, q, level);
   if (lid > 0. && within(eyes)) v = blink(v, level);
-  if ((drop > 0. || talking > 0.) && within(jaw)) v = speak(v, level);
+  if (speaking > 0. && within(jaw)) v = speak(v, level);
   o = v * alpha;
 }
 `],

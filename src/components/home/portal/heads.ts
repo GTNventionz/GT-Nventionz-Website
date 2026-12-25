@@ -13,25 +13,48 @@ export function opening(head: Head, jaw: number) {
   return talk * (Math.min(1, jaw / .48) + .85 * stress * (2 - stress));
 }
 
+// How much of each painted mouth to show: resting, closed, on "eh", on "oo".
+// A closed lip in the middle of a sentence is the relaxed one, not the smile.
+export function mouths(amount: number, talking: number, round: number) {
+  const oo = talking * smooth((round - .3) / .25) * smooth(amount / .22);
+  const eh = (1 - oo) * smooth(amount / .32), shut = 1 - oo - eh;
+  return [shut * (1 - talking), shut * talking, eh, oo];
+}
+
 // The three heights specify a parabola through both corners and the middle.
 // Interpolating all three gives the same closure everywhere along either eye.
 export function expression(head: Head) {
-  const edge = new Float32Array(6);
+  const edge = new Float32Array(6), { talk, closed, round } = head;
+  const rest = { lips: head.lips, upper: head.seam, gap: [0, 0, 0, 0], chin: [0, 0] };
+  const paintings = [rest, closed, talk, round], depth = Math.max(...talk.gap);
+  const loud = depth / Math.max(...round.gap);
   const values = {
-    base: head.head, jaw: head.jaw, eyes: head.eyes, lips: head.lips, seam: head.seam, warmth: head.warmth ?? 0,
-    calm: head.talk.upper, calmGap: head.talk.gap, calmLips: head.talk.lips, calmChin: head.talk.chin,
-    depth: Math.max(...head.talk.gap),
+    base: head.head, jaw: head.jaw, eyes: head.eyes, warmth: head.warmth ?? 0,
+    lips: Float32Array.from(paintings.flatMap(p => p.lips)),
+    upper: Float32Array.from(paintings.flatMap(p => p.upper)),
+    gaps: Float32Array.from(paintings.flatMap(p => p.gap)),
+    chins: Float32Array.from(paintings.flatMap(p => p.chin)),
     baseCell: head.cells.base, shutCell: head.cells.shut, jawMaskCell: head.cells.jawMask,
-    talkCell: head.cells.talk,
+    mouthCell: Float32Array.from([head.cells.base, head.cells.closed, head.cells.talk, head.cells.round].flat()),
     ellipse: Float32Array.from(head.lids.flatMap(l => l.ellipse)),
     span: Float32Array.from(head.lids.flatMap(l => l.span)),
     lash: Float32Array.from(head.lids.flatMap(l => l.lash)),
-    count: { int: head.lids.length }, edge, lid: 0, drop: 0, talking: 0, purse: 0,
+    count: { int: head.lids.length }, edge, lid: 0,
+    // The mouth of this moment, between its neighbours in shape and in place.
+    speaking: 0, drop: 0, weight: [1, 0, 0, 0], corner: [0, 0], sill: [0, 0, 0], gap: [0, 0, 0, 0], chin: [0, 0],
   };
-  function set(jaw: number, lid: number, talking = 0, round = 0) {
-    values.drop = opening(head, jaw);
-    values.talking = talking;
-    values.purse = round;
+  function set(jaw: number, lid: number, talking = 0, purse = 0) {
+    const drop = opening(head, jaw), amount = drop / depth, weight = mouths(amount, talking, purse);
+    const blend = (pick: (p: typeof rest | typeof talk) => readonly number[], i: number) =>
+      paintings.reduce((sum, p, k) => sum + weight[k] * pick(p)[i], 0);
+    values.drop = drop;
+    values.speaking = drop > 0 || talking > 0 ? 1 : 0;
+    values.weight = weight;
+    for (let i = 0; i < 2; i++) values.corner[i] = blend(p => p.lips, i);
+    values.corner[0] += (values.corner[1] - values.corner[0]) * .07 * Math.min(purse, 0) * talking;
+    for (let i = 0; i < 3; i++) values.sill[i] = blend(p => p.upper, i);
+    for (let i = 0; i < 4; i++) values.gap[i] = amount * mix(talk.gap[i], round.gap[i] * loud, weight[3]);
+    values.chin = [talk.chin[0] * Math.min(1, amount), .48 * drop];
     values.lid = lid;
     for (let i = 0; i < head.lids.length; i++) {
       const { upper, lash } = head.lids[i];

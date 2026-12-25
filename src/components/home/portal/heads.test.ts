@@ -88,8 +88,8 @@ it.each(groups)("reveals one continuous %s opening and returns to base", group =
       previous = values.drop;
     }
     expect(step).toBeLessThan(.04);
-    expect(opening(head, .48)).toBeCloseTo(values.depth);
-    expect(previous).toBeCloseTo(values.depth * 1.85);
+    expect(opening(head, .48)).toBeCloseTo(Math.max(...head.talk.gap));
+    expect(previous).toBeCloseTo(Math.max(...head.talk.gap) * 1.85);
     for (let i = 0; i < frames; i++) {
       const { jaw, lid } = cast.draw(i / 60, still).looks[who];
       set(jaw, lid);
@@ -110,7 +110,7 @@ it.each(groups)("registers the resting and the talking %s painting at the same u
     for (let frame = 1; frame <= 100; frame++) {
       set(frame / 100, 0);
       for (const a of head.talk.gap) {
-        const gap = a * values.drop / values.depth;
+        const gap = a * values.drop / Math.max(...head.talk.gap);
         for (const source of [0, a]) {
           expect(lipShift(0, gap, source)).toBeCloseTo(0);
           expect(gap + lipShift(gap, gap, source)).toBeCloseTo(source, 5);
