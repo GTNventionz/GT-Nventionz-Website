@@ -377,24 +377,23 @@ function through(values,s){
 // Every step of a route is one footprint: where it lands and which way it points.
 // A walker faces along the line between the footprints before and after, so a
 // turn takes as many steps as its curve and nobody has to cross their legs.
-function route(steps,{far=false,up=false,bottom=15,axis=0}){
+function route(steps,up,bottom){
   const path=steps.map(({s,X},i)=>{
     const a=steps[Math.max(0,i-1)], b=steps[Math.min(steps.length-1,i+1)]
-    const turn=Math.atan2((b.X-a.X)/(b===a?1:2),depth*Math.abs(b.s-a.s)/2)
-    return {s,X,turn,shoe:turn}
+    return {s,X,turn:Math.atan2(b.X-a.X,depth*Math.abs(b.s-a.s))}
   })
-  return {far,up,path,bottom,axis}
+  return {far:false,up,path,bottom,axis:0}
 }
 const STRIDE=.285
 // Out of the doorway, round onto the first step, down and to the left, and off
 // along the twelfth tread. There a head is lower than every leaf of the plant,
-// so the pot hides the whole walker at once.
+// and passes behind the rim of the pot.
 function descend(shift){
   const lane=[.13,.20,.22,.20,.15,.09,.03,-.03,-.08,-.13,-.18,-.24,-.33], steps=[]
   for(let i=5;i;i--)steps.push({s:0,X:-.12-STRIDE*(i-1)+shift})
   lane.forEach((X,s)=>steps.push({s,X:X+shift}))
-  for(let i=0;i<8;i++)steps.push({s:12,X:-.54-STRIDE*i+shift})
-  return route(steps,{bottom:12})
+  for(let i=0;i<7;i++)steps.push({s:12,X:-.54-STRIDE*i+shift})
+  return route(steps,false,12)
 }
 // In along the lowest tread, round onto the climb, and off through the doorway.
 function climb(shift,first){
@@ -402,14 +401,14 @@ function climb(shift,first){
   for(let i=first;i;i--)steps.push({s:13,X:.95+.315*i+shift})
   for(let s=13;s>=0;s--)steps.push({s,X:lane[s]+shift})
   for(let i=0;i<6;i++)steps.push({s:0,X:-.13-STRIDE*i+shift})
-  return route(steps,{up:true,bottom:13})
+  return route(steps,true,13)
 }
 function distant(up,origin,drift,entry){
   const steps=[]
   for(let j=up?-5:-6;j<=(up?21:20);j++)steps.push({s:j,X:origin+drift*j+entry*Math.min(0,j)})
   const path=steps.map(({s,X})=>{
     const dx=drift+(s<0?entry:0), turn=Math.atan2(up?-dx:dx,depth)
-    return {s,X,turn,shoe:turn}
+    return {s,X,turn}
   })
   if(up)path.reverse()
   return {far:true,up,path,bottom:9,axis:origin}
@@ -418,7 +417,7 @@ const plaza=distant(false,1.06,-.027,-.105)
 const highRight=distant(true,.26,-.022,.15)
 const highLeft=distant(true,.10,-.017,.14)
 
-// Stagger the crossings so a whole figure stays above the foreground group.
+// Stagger the crossings so somebody is always in the open above the foreground group.
 const walkers=[
   {route:descend(0),pace:1.86,start:0,lean:-1.6,swing:23,stride:.058},
   {route:climb(0,7),pace:1.61,start:7.7,lean:10.4,swing:14,stride:.062},
@@ -495,10 +494,10 @@ export function stairPose(id,seconds,world=0,arch=3.6*world){
     const stance=side===(i%2?1:-1), k=stance?i:i-1
     const v=stance?0:clamp((u-delay)/(1-delay)), lift=Math.sin(pi*v)**2
     const from=step(k), end=step(k+2), run=ramp(v,0,1)
-    const lane=p=>p.X+side*stride*Math.cos(p.shoe)
+    const lane=p=>p.X+side*stride*Math.cos(p.turn)
     const X=lerp(lane(from),lane(end),run), s=lerp(from.s,end.s,run)
     const pivot=ramp(v,!up?0:far?.09:.12,up?1:.9)
-    const turn=lerp(from.shoe,end.shoe,pivot)
+    const turn=lerp(from.turn,end.turn,pivot)
     // Carry the toe over the lip before setting the sole flat.
     const clearance=climbing?.043*Math.sin(pi*clamp((v-.5)*2))**2:0
     const floor=edge(s), z=level(s)+.043*lift+clearance
@@ -533,8 +532,6 @@ export function stairPose(id,seconds,world=0,arch=3.6*world){
   const bob=from===to?.031:!far?.003:b.s===0?.016:0
   let z=level(s)+(far?.498:lerp(.494,.498,flat))+bob*shift*shift+flat*.006*cycle**6
   if(descending)z-=.004*Math.sin(pi*clamp(u/.28))**2
-  // Straighten over the short step out of the climb.
-  if(!far&&up&&a.s===0&&b.s===0&&a.turn>0)z+=.016*Math.sin(pi*clamp(u/.6))**2
   const thigh=.245, shin=.246
   for(const f of shoes){
     const dx=f.ankle.X-X-f.side*.052*Math.cos(hips), ds=(f.ankle.s-s)*depth
@@ -1052,29 +1049,24 @@ export function createStairs({art,backdrop},detail=1){
     c.restore()
   })
 
-  // The left turn is above the handrail, behind the leaves and pot.
-  let door,steps,painting
+  // The opening's painting and the plaza's draw the same railing, pot and pillar a
+  // little differently, so each has its own outlines.
+  const plaza=detail>1
   // The big pot and its plant, traced from the plaza. People coming down go on
   // behind them, along the same tread, until the founders' group hides them.
-  const plant='M497 487.4L493 470L492 457L499 455L500 450L497 445.5L491 445L485 449.5L488 446L493 444L498 444.5L498 441L492 437.5L485 438L481.5 441L484 437L489 435L496 436L497 433L492.5 433.5L489 430L484 431L486 428L489 426L485 422.2L478 421.6L470 423L474 419L481 416.5V405H510L514 402.5L521 401L528 401.2L533 404L529.5 406.5L534.7 407.8L539.5 411.8L534 411.2L528 413.2L523 416.8L521 420L524 421.2L529.3 420.6L534.7 421.2L538.8 423.3L540 427V433.5L537.5 430L533 426L527 426.5L521.5 429L528 428.5L533 430.5L535.5 432.7L529 432.6L523 433.4L518 435L514.5 439L517 437L521.5 436.6L526 439L528 442.7L523 439.5L518 439.2L514 443L511.5 446L514.5 445L518 446L520.2 448.8L515 447.8L511.5 450.5L509.5 454.5L519.5 455.5L520 458L518 470L514 487.4Z'
+  const plant='M497 487.4L493 470L492 457L499 455L500 450L497 445.5L491 445L485 449.5L488 446L493 444L498 444.5L498 441L492 437.5L485 438L481.5 441L484 437L489 435L496 436L497 433L492.5 433.5L489 430L484 431L486 428L489 426L485 422.2L478 421.6L470 423L474 419L481 416.5V405H510L514 402.5L521 401L528 401.2L533 404L529.5 406.5L534.7 407.8L539.5 411.8L534 411.2L528 413.2L523 416.8L521 420L524 421.2L529.3 420.6L534.7 421.2L538.8 423.3L540 427V433.5L537.5 430L533 426L527 426.5L521.5 429L528 428.5L533 430.5L535.5 432.7L529 432.6L523 433.4L518 435L514.5 439L517 437L521.5 436.6L526 439L528 442.7L523 439.5L518 439.2L514 443L511.5 446L514.5 445L518 446L520.2 448.8L515 447.8L511.5 450.5L509.5 454.5L519.5 455.5L520 458L519.3 470L518 475L515.8 484L515 487.4Z'
   // In the opening picture everything left of the plant stays hidden, behind the
   // pot and the man at the table. This is the plant's right edge, and what shows
   // of the stairs between the posts of the railing.
-  const posts='M524.6 488.6H534.4V526.5L524.6 525ZM538 490.4L542.2 491.6V527.6L538 527Z'
+  const posts='M526 488.6H534.4V526.5L526 525.2ZM538 490.4L542.2 491.6V527.6L538 527Z'
   // The same railing in the plaza. Its left half is drawn over the stairs with the group.
-  const plazaPosts='M516 492.6H522.4V526.4L516 526ZM525.8 494H534.3V528L525.8 527ZM538.2 494.6L542.4 495V528.6L538.2 528.2Z'
-  const leaves='M524 485.4L524 459.5L523.5 458L519.5 457.8L516.7 455.8L517 452L520.5 448.8L524.5 450.8L522.5 447.6L527.8 447.8L524 445L520.5 445.3L517 448.5L517.2 444L520.4 440.3L524 439.2L528.5 441L533.3 444.5L529.5 438.4L524 436.5L519.5 437.3L517 439.5L520 434.5L526.7 433.3L535 433L542.5 433.6L543.8 429L543.5 424L538.5 421.2L533 421.4L526.7 422L521.5 423.2L519.5 420L523 417.6L529.5 413.6L533 411.5L538.5 411L544 412.3L538.5 407.8L533 407L530 408L535 404.3L529.5 402L523 403.3L517.6 408L516 402V320'
-  function edges(world){
-    if(painting===world)return
-    painting=world
-    const at=(a,b)=>lerp(a,b,world), pillar=at(584.5,582.5)
-    door=new Path2D(`M${pillar} 424 V380 Q${pillar} 355 ${pillar-14} 340 H665 V424Z`)
-    const edge=world>.5?`${plazaPosts}${plant} M430 487.4 V320`:posts+leaves
-    steps=new Path2D(`${edge}
-      H739 V455 Q${at(735,737)} 460 ${at(735,738)} 483
-      Q${at(735,738)} 497 738 501 Q${at(747,749)} ${at(504,507)} ${at(762,749)} ${at(511,544)}
-      Q681 ${at(524,544)} 652 ${at(534,544)} L550 545 ${world>.5?'V498 L548.4 496 L551 492.8 L549 491.2 L545 489.6 L540 488 L535 487 L530 486.2 L524 487':'V492.8 L545 490.4 L540 488 L532 486'}Z`)
-  }
+  const plazaPosts='M512 492.6H522.4V526.4L512 526ZM525.8 491.5H534.3V528L525.8 527ZM538.2 492L542.4 492.8V528.6L538.2 528.2Z'
+  const leaves='M524 484.5L524 459.5L523.5 458L519.5 457.8L516.7 455.8L517 452L520.5 448.8L524.5 450.8L522.5 447.6L527.8 447.8L524 445L520.5 445.3L517 448.5L517.2 444L520.4 440.3L524 439.2L528.5 441L533.3 444.5L529.5 438.4L524 436.5L519.5 437.3L517 439.5L520 434.5L526.7 433.3L535 433L542.5 433.6L543.8 429L543.5 424L538.5 421.2L533 421.4L526.7 422L521.5 423.2L519.5 420L523 417.6L529.5 413.6L533 411.5L538.5 411L544 412.3L538.5 407.8L533 407L530 408L535 404.3L529.5 402L523 403.3L517.6 408L516 402V320'
+  const pillar=plaza?582.5:584.5
+  const door=new Path2D(`M${pillar} 424 V380 Q${pillar} 355 ${pillar-14} 340 H665 V424Z`)
+  const steps=new Path2D(plaza?
+    `${plazaPosts}${plant} M430 487.4 V320 H739 V455 Q737 460 738 483 Q738 497 738 501 Q749 507 749 544 Q681 544 652 544 L550 545 V498 L548.4 496 L551 492.8 L549 491.2 L545 489.6 L540 488 L535 487 L530 486.2 L524 487.4Z`:
+    `${posts}${leaves} H739 V455 Q735 460 735 483 Q735 497 738 501 Q747 504 762 511 Q681 524 652 534 L550 545 V492.8 L545 488.2 L540 486.8 L532 485 L524 484.5Z`)
   // In the world the balcony group is drawn over the stairs by the engine.
   const skyline=detail>1?null:new Path2D(
     'M790 270 H934 V388 L916 379 Q898 371 901 347 Q898 319 870 337 L869 350 L866 360 Q857 346 841 351 Q833 342 790 339Z')
@@ -1134,7 +1126,6 @@ export function createStairs({art,backdrop},detail=1){
 
   let last,blend,renderer
   function prepare(t,world){
-    edges(world)
     for(let i=0;i<people.length;i++){
       const person=people[i], pose=person.pose=stairPose(person.id,t,world)
       if(!pose)continue

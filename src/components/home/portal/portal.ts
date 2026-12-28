@@ -2,7 +2,7 @@
 // and leave with it, and the opening's bulb hands over to the drawn one without
 // a seam. The page keeps its native scroll throughout.
 import type { hoverAt } from "../creators/hover";
-import type { Walk } from "../creators/studio";
+import type { Turn, Walk } from "../creators/studio";
 import { createEngine, type Engine, type Frame } from "./engine";
 import {
   BEATS, clamp, END, FIRST_ON_PHONE, HANDOVER, isWalk, lift, mix, nearestStop, placeAt, presence, ramp, reach, smooth, stopAfter, stopBefore,
@@ -21,7 +21,7 @@ type Parts = {
   released: () => void; // the page draws its own bulb again
   hover: () => ReturnType<typeof hoverAt>;
   paused: () => boolean;
-  walkers: (at: number, blend: number, halted: boolean, rush: boolean) => Walk;
+  walkers: (at: number, blend: number, halted: boolean, turn: Turn) => Walk;
   atWork: (drawing: boolean) => void; // the painting in the glass is on show, or not
 };
 
@@ -29,7 +29,6 @@ const MOTION = "(prefers-reduced-motion: reduce)";
 const NARROW = "(max-width: 740px) and (max-aspect-ratio: 3/2), (max-aspect-ratio: 10/11)"; // words under the picture; a phone on its side has them beside it
 const SETTLE = 1750; // ms after the opening for its last light to land
 const PATIENCE = 3000; // ms to wait for lost graphics to come back
-const RUSH = .12; // stops a second: faster than this through the glass, nobody sees the small people in it hold still
 const HURRY = 2.5; // screens the story may lag behind the scroll before it dips across
 
 export function startPortal(parts: Parts) {
@@ -39,7 +38,7 @@ export function startPortal(parts: Parts) {
   let engine: Engine | null = null, gone = false, flat = false, seen = true;
   let p = 0, time = 0, last = 0, frame = 0, on = false, waited = false, current = 0, lamp = 0, lampTo = 0;
   let openedAt = hero.hasAttribute("data-creators-intro") ? 0 : -1e9, top = 0;
-  let shownLast = false; // the painting was live on the last frame
+  let turn: Turn = "both", live = false; // the painting was on show in the last frame
   let resting = 0, screen = 0; // where the scroll is in the story, and how tall one screen of it was
   let handed = { motes: 0, time: 0 }; // the lights carry on from where the opening left them
   let boxes: { left: number; top: number; right: number; bottom: number }[] = [], shown = "", loaded = 0;
@@ -125,7 +124,8 @@ export function startPortal(parts: Parts) {
     hero.dataset.portal = "";
   }
   function release() {
-    on = false;
+    on = live = false;
+    parts.atWork(true); // the page draws its own bulb
     delete hero.dataset.portal;
     wear(false);
     parts.released();
@@ -140,7 +140,7 @@ export function startPortal(parts: Parts) {
     take();
     // Follow the bulb until its move into place has ended.
     if (on && at - openedAt < SETTLE) measure();
-    const { to, dip } = target(), behind = Math.abs(to - p), was = p;
+    const { to, dip } = target(), behind = Math.abs(to - p);
     if (still) p = to;
     else if (veiled) wake();
     else if (dip || behind > (waited ? 1.2 : HURRY)) dipTo();
@@ -150,11 +150,14 @@ export function startPortal(parts: Parts) {
     lamp += (lampTo - lamp) * (1 - Math.exp(-dt * 7));
     const { dusk, shown: hush } = words();
     if (on && engine) {
-      const inGlass = p <= HANDOVER[1], rush = shownLast && inGlass && p > .012 && !halted && Math.abs(p - was) / dt > RUSH;
-      shownLast = inGlass;
+      // On the way through the glass there is a painting and a world to draw. The people
+      // in the bulb are painted on one frame and copied on the next, so neither is late.
+      const inGlass = p <= HANDOVER[1];
+      turn = !live || !inGlass || halted || p <= .012 ? "both" : turn === "copy" ? "paint" : "copy";
+      live = inGlass;
       const edge = !stacked.matches && boxes[0] ? boxes[0].right : -1;
       const next: Frame = {
-        walkers: parts.walkers(at, smooth(ramp(p, HANDOVER)), halted, rush), rush,
+        walkers: parts.walkers(at, smooth(ramp(p, HANDOVER)), halted, turn), hold: turn === "paint",
         p, time, dt: halted ? 0 : dt, hover: parts.hover(), motes: { time: handed.motes + time - handed.time, edge },
         quiet: boxes[current], hush, top, still, dusk, lamp,
       };
@@ -162,7 +165,7 @@ export function startPortal(parts: Parts) {
       if (!halted) engine.pace(real);
       if (!key || key !== shown) engine.draw(next);
       shown = key;
-      parts.atWork(inGlass && !rush);
+      parts.atWork(inGlass);
     }
     if (seen && !document.hidden && (!halted || Math.abs(to - p) > .0003 || !on || Math.abs(lampTo - lamp) > .01)) wake();
     else last = 0;

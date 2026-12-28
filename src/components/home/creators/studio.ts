@@ -5,6 +5,8 @@ export const artwork = "/hero/creators/studio.webp";
 export const INTRO_PACE = 1.25;
 type Draw = ReturnType<typeof createScene>;
 export type Walk = { time: number; world: number };
+// Painting the bulb and copying it to the graphics card can take turns, a frame each.
+export type Turn = "both" | "paint" | "copy";
 // The sun peaks at 0.48 + 3.57 s. Move only after the light has reached it.
 const SLIDE_AT = 4.28;
 
@@ -56,11 +58,13 @@ export function startStudio(
   // the walkers moving while the other canvas rests.
   let walkTime = 0, lastWalk = 0, world = 0;
   let walk: Walk = { time: 0, world }, painted = walk;
-  function advance(at: number, halted: boolean) {
+  let led = 0; // until then the portal says when to paint
+  function advance(at: number, halted: boolean, exact = false) {
     if (!halted && lastWalk) walkTime += (at - lastWalk) / 1000;
     lastWalk = halted ? 0 : at;
-    const time = Math.floor(walkTime * 30) / 30;
-    if (time !== walk.time || (halted && world !== walk.world)) walk = { time, world };
+    // Thirty poses a second are enough. A turn in the glass is one of them already.
+    const time = exact ? walkTime : Math.floor(walkTime * 30) / 30;
+    if (exact || time > walk.time || (halted && world !== walk.world)) walk = { time: Math.max(time, walk.time), world };
   }
   function paint() {
     if (!context || !image) return;
@@ -102,7 +106,7 @@ export function startStudio(
       // Only the opening is quickened; the people's loop keeps its own time.
       elapsed += dt * (skipped || elapsed >= SLIDE_AT ? 1 : INTRO_PACE);
       if (!paused) advance(now, reduced.matches);
-      paint();
+      if (now > led) paint();
       if (!skipped && previous < SLIDE_AT && elapsed >= SLIDE_AT) slide();
     }
     schedule();
@@ -177,12 +181,17 @@ export function startStudio(
   });
   schedule();
   return {
-    walkers(at: number, blend: number, halted: boolean, rush = false) {
-      // While you rush through the glass the painting rests, so the walkers stop
-      // the clock too and only slide over to their places in the world.
-      world = rush ? Math.round(blend * 8) / 8 : blend;
-      advance(at, halted || rush);
-      if (world === 1 || rush) return walk;
+    walkers(at: number, blend: number, halted: boolean, turn: Turn = "both") {
+      world = blend;
+      advance(at, halted, turn === "paint");
+      if (world === 1) return walk;
+      if (turn !== "both") {
+        led = at + 100;
+        const shown = painted;
+        if (turn === "paint") paint();
+        return shown;
+      }
+      led = 0;
       // On the first frame back the studio has no scheduled frame yet.
       // Otherwise match the pixels being uploaded, whichever callback ran first.
       if ((paused || !active) && painted !== walk) paint();

@@ -48,7 +48,7 @@ export type Frame = {
   hush: number;
   top: number; // the header's lower edge, px
   still: boolean;
-  rush: boolean; // on the way through the glass: the painting holds its last picture
+  hold: boolean; // the painting is being painted in this frame, copy it in the next
   dusk: { amount: number; side: "left" | "right"; edge: number }; // behind the words, out to that fraction of the width
   lamp: number; // a balcony lights up: -1 the founders', 1 the businesses'
 };
@@ -609,9 +609,9 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
   // Copying a canvas to the graphics card is dear, so once the opening has
   // settled only the part of the painting where people move is copied.
   const busy = [200, 264, 872, 580], crop = document.createElement("canvas"), cropped = crop.getContext("2d", { alpha: false });
-  let whole = 0; // how many more times the whole of it goes over
-  function copyPainting(all: boolean) {
-    if (all || !cropped || whole > 0) { whole--; g!.fill(art, painting, { clear: false }); return; }
+  let whole = 0; // seconds for which all of it still goes over
+  function copyPainting(all: boolean, dt: number) {
+    if (all || !cropped || whole > 0) { whole -= dt; g!.fill(art, painting, { clear: false }); return; }
     const k = painting.width / ART, [x, y] = [Math.floor(busy[0] * k), Math.floor(busy[1] * k)], [w, h] = [Math.ceil(busy[2] * k), Math.ceil(busy[3] * k)];
     if (crop.width !== w || crop.height !== h) { crop.width = w; crop.height = h; }
     cropped.drawImage(painting, x, y, w, h, 0, 0, w, h);
@@ -644,8 +644,8 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
     turn++;
     // Past the hand-over only the painted rim still shows, and that never moves:
     // a glance now and then is enough, for a page that opened part-way down.
-    if ((frame.p <= HANDOVER[1] && !frame.rush) || (frame.p < GLASS[1] && turn % 30 === 0 && frame.p > HANDOVER[1])) {
-      copyPainting(frame.still || copied !== painting.width);
+    if ((frame.p <= HANDOVER[1] && !frame.hold) || (frame.p < GLASS[1] && turn % 30 === 0 && frame.p > HANDOVER[1])) {
+      copyPainting(frame.still || copied !== painting.width, frame.dt);
       copied = painting.width;
     }
     gl.viewport(0, 0, canvas.width, canvas.height);
@@ -690,7 +690,7 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
       if (near) { pointer.toX = x; pointer.toY = y; }
       pointer.toNear = near ? 1 : 0;
     },
-    dim() { glitter = detail = 0; whole = 120; }, // the glitter and the fine detail fade in again after the opening
+    dim() { glitter = detail = 0; whole = 2; }, // the glitter and the fine detail fade in again after the opening
     // Draw fewer pixels, as few as seven in ten each way, while this computer cannot keep up.
     pace(dt: number) {
       const next = pace.next(dt);

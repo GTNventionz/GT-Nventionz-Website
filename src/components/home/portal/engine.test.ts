@@ -37,7 +37,7 @@ const PEOPLE = [...SCENES[0].layers.map(layer => layer.picture), "table-heads", 
 const frame = (p: number): Frame => ({
   walkers: { time: 1, world: 1 },
   p, time: 1, dt: 1 / 60, hover: { y: 0, tilt: 0, poolX: 1, poolY: 1, poolLight: 1 }, motes: { time: 0, edge: 0 },
-  hush: 0, top: 88, still: false, rush: false, dusk: { amount: 0, side: "left", edge: .4 }, lamp: 0,
+  hush: 0, top: 88, still: false, hold: false, dusk: { amount: 0, side: "left", edge: .4 }, lamp: 0,
 });
 
 describe("opening the glass", () => {
@@ -97,7 +97,7 @@ describe("opening the glass", () => {
     engine.stop();
   });
 
-  it("copies only where the painting moves, and nothing while you rush through the glass", () => {
+  it("copies only where the painting moves, and nothing in the frames that paint it", () => {
     const painting = Object.assign(document.createElement("canvas"), { width: 1880, height: 1880 });
     painting.dataset.painting = "1";
     const engine = createEngine(document.createElement("canvas"), painting, () => {})!;
@@ -108,10 +108,13 @@ describe("opening the glass", () => {
     engine.draw(frame(.05));
     expect(whole).toHaveBeenCalledTimes(1);
     expect(part).toHaveBeenCalledTimes(2);
-    for (let p = .06; p < .17; p += .02) engine.draw({ ...frame(p), rush: true });
-    expect(part).toHaveBeenCalledTimes(2);
-    engine.draw(frame(.1)); // slower again
-    expect(part).toHaveBeenCalledTimes(3);
+    for (const p of [.06, .1, .15]) {
+      const before = part.mock.calls.length;
+      engine.draw({ ...frame(p), hold: true });
+      expect(part).toHaveBeenCalledTimes(before);
+      engine.draw(frame(p + .01));
+      expect(part).toHaveBeenCalledTimes(before + 1);
+    }
     painting.width = painting.height = 1254;
     engine.draw(frame(.1)); // another size needs all of it
     expect(whole).toHaveBeenCalledTimes(2);

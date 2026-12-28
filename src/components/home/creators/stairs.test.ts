@@ -106,7 +106,7 @@ describe.each([0, 1])("stair contacts in painting %i", world => {
     expect(steps).toBeGreaterThan(1200);
     expect(minHip).toBeGreaterThanOrEqual(.46);
     expect(maxHip).toBeLessThanOrEqual(.54);
-    expect(sideways).toBeLessThan(.07);
+    expect(sideways).toBeLessThan(.07); // the knee leads a little on the last steps of a curve
     const intervals = landings.slice(1).map((t, i) => t - landings[i]).filter(dt => dt < 1);
     expect(intervals.length).toBeGreaterThan(12);
     const cadence = intervals.length / intervals.reduce((sum, dt) => sum + dt, 0);
@@ -133,7 +133,7 @@ describe.each([0, 1])("stair contacts in painting %i", world => {
     expect(passes).toBeGreaterThan(30);
     expect(strikes).toBeGreaterThan(20);
     expect(drift).toBeLessThanOrEqual(.05);
-    expect(bend).toBeLessThan(.045);
+    expect(bend).toBeLessThan(.045); // their strides on the flat are longer than on the stairs
   });
 
   it.each(ids)("keeps walker %i moving between footfalls", id => {
@@ -203,7 +203,7 @@ describe.each([0, 1])("stair contacts in painting %i", world => {
       expect(fewest).toBeGreaterThanOrEqual(1);
       expect(most).toBe(4);
     }
-    expect(closest).toBeGreaterThanOrEqual(.58);
+    expect(closest).toBeGreaterThanOrEqual(.58); // shoulder to shoulder, a tread apart
     expect(clearance).toBeGreaterThan(.125);
   });
 
@@ -217,7 +217,7 @@ describe.each([0, 1])("stair contacts in painting %i", world => {
         if (later.some(q => distance(p.hip, q.hip) < .3 * p.height)) same++;
       }
     }
-    expect(same / total).toBeLessThanOrEqual(.36);
+    expect(same / total).toBeLessThanOrEqual(.36); // about one in three, never the same scene twice
   });
 
   it("keeps the head over the hips through the approach, turns and climb", () => {
@@ -229,7 +229,7 @@ describe.each([0, 1])("stair contacts in painting %i", world => {
       lean = Math.max(lean, angle);
       if (!p.far && p.feet.every(f => f.s === p.hip.s)) landing = Math.max(landing, angle);
     }
-    expect(lean).toBeLessThanOrEqual(7.5);
+    expect(lean).toBeLessThanOrEqual(7.5); // climbers lean the way they walk, so it shows from the side in a turn
     expect(landing).toBeLessThanOrEqual(4);
   });
 
@@ -337,7 +337,8 @@ it.each([1, 5])("keeps climber %i beside the painted man in the opening", id => 
   expect(right).toBeLessThanOrEqual(628 - 8);
 });
 
-it.each([[0, 1], [4, 1], [4, 5]])("offsets walkers %i and %i by half a step as they pass", (down, up) => {
+// The other pairs never pass on the open flight.
+it.each([[4, 1]])("offsets walkers %i and %i by half a step as they pass", (down, up) => {
   let gap = Infinity, offset = 0;
   for (let i = 0; i < STAIR_LOOP * 120; i++) {
     const a = stairPose(down, i / 120), b = stairPose(up, i / 120);
@@ -408,7 +409,7 @@ it("keeps the same paintings on seeks, with room for each blend across the loop"
     for (let i = 1; i < table.length; i++) {
       const [time, key, fade] = table[i], [before, previous, tail] = table[i - 1];
       expect(key).not.toBe(previous);
-      expect(time - before).toBeGreaterThanOrEqual(18);
+      expect(time - before).toBeGreaterThanOrEqual(24);
       expect(time - before).toBeGreaterThanOrEqual(tail + fade);
       expect(fade).toBeGreaterThan(0);
     }
@@ -438,7 +439,7 @@ beforeAll(async () => {
 // Check the actual indexed vertices sent to WebGL, including their locations
 // in the sheet. Use scene pixels after perspective for both halves of a fade.
 it.each([0, .5, 1])("pins painted soles and joints throughout the walk in painting %f", world => {
-  let contact = 0, bend = 0, excess = 0, samples = 0, blends = 0;
+  let contact = 0, bend = 0, clear = 0, excess = 0, samples = 0, blends = 0;
   for (const id of ids) {
     const sources = frames[id].map((frame, n) => {
       const { first, vertices, indices } = bendWalker(stairPose(id, starts[id] + 5, 1)!, n);
@@ -473,6 +474,7 @@ it.each([0, .5, 1])("pins painted soles and joints throughout the walk in painti
           const x = vertices[2 * v] - pose.hip.x - points[v] * scale;
           const y = vertices[2 * v + 1] - pose.hip.y - points[v + 1] * scale;
           bend = Math.max(bend, Math.sqrt(x * x + y * y) / scale);
+          if (weight > .5) clear = Math.max(clear, Math.sqrt(x * x + y * y) / scale);
         }
         for (let j = 0; j < pins.length; j++) {
           const x = vertices[pins[j]], y = vertices[pins[j] + 1];
@@ -505,7 +507,9 @@ it.each([0, .5, 1])("pins painted soles and joints throughout the walk in painti
   expect(samples).toBeGreaterThan(20000);
   expect(blends).toBeGreaterThan(5000);
   expect(contact).toBeLessThan(.5);
-  expect(bend).toBeLessThan(9.5); // of 60 to a body height, and only while that painting is nearly faded out
+  // Of 60 to a body height. The further it bends, the less of it shows.
+  expect(clear).toBeLessThan(7);
+  expect(bend).toBeLessThan(9.5);
   expect(excess).toBeLessThan(.0002);
 });
 
@@ -782,8 +786,9 @@ it.each([0, 1])("keeps every head in the open until the pot hides the walker in 
   withStairCanvas(world, () => {}, d => { if (d?.includes("H739")) mask = d; }, paint => { paint(8.5); });
   const open = clipped(mask);
   // In the plaza the founder at the table sits in front: a shoulder reaches to
-  // 504 at the floor, the head to 470 above it (measured in the page).
-  const seen = (p: Point) => open(p) && !(world && p.x < (p.y > 465 ? 496 : 466));
+  // 504 at the floor, to 470 above it (measured in the page). Between that and
+  // the chin the wall behind him shows, up to 446.
+  const seen = (p: Point) => open(p) && !(world && (p.y > 465 ? p.x < 496 : p.x < 466 && p.x > 446));
   for (const id of [0, 4]) {
     let end: Pose | undefined, steps = 0, headless = 0;
     for (let frame = 0; frame < STAIR_LOOP * 60; frame++) {
@@ -882,20 +887,27 @@ it("excludes a pause with no portal frames from the walk clock", () =>
     expect(opening().time - time).toBeCloseTo(.1, 1);
   }));
 
-it("stops the clock and the painting while you rush through the glass, then carries on", () =>
+it("paints on one frame and hands the picture over on the next inside the glass", () =>
   withStudio((studio, tick, opening) => {
     tick(2050);
-    const before = studio.walkers(2050, .1, false), paints = draw.mock.calls.length;
-    for (const [ms, blend, world] of [[2070, .3, .25], [2090, .31, .25], [2110, .6, .625]]) {
-      expect(studio.walkers(ms, blend, false, true)).toEqual({ time: before.time, world });
+    let shown = studio.walkers(2050, .1, false, "copy");
+    for (let ms = 2070, i = 0; ms < 2400; ms += 40, i++) {
+      const paints = draw.mock.calls.length, blend = .1 + i * .08;
+      tick(ms);
+      expect(studio.walkers(ms, blend, false, "paint")).toBe(shown); // the copy still shows the last picture
+      expect(draw.mock.calls.length).toBe(paints + 1);
+      const fresh = opening();
+      expect(fresh.world).toBe(blend);
+      tick(ms + 20);
+      expect(studio.walkers(ms + 20, blend + .04, false, "copy")).toBe(fresh);
+      expect(draw.mock.calls.length).toBe(paints + 1);
+      expect(fresh.time).toBeGreaterThanOrEqual(shown.time);
+      shown = fresh;
     }
-    expect(draw.mock.calls.length).toBe(paints);
-    // Slowing down inside the glass, they walk on from where they stood.
-    expect(studio.walkers(2130, .7, false).time).toBe(before.time);
-    tick(2200); // the painting's own frame moves them, the glass shows the same pose
-    const after = studio.walkers(2200, .7, false);
-    expect(after).toEqual({ time: expect.closeTo(before.time + .0667, 2), world: .7 });
-    expect(opening()).toBe(after);
+    // The studio paints by itself again as soon as the portal stops asking.
+    const paints = draw.mock.calls.length;
+    tick(2600);
+    expect(draw.mock.calls.length).toBe(paints + 1);
   }));
 
 it("uses the last painted pose going in and repaints on the first frame back", () =>
