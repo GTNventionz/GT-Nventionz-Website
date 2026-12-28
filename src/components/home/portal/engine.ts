@@ -48,6 +48,7 @@ export type Frame = {
   hush: number;
   top: number; // the header's lower edge, px
   still: boolean;
+  rush: boolean; // on the way through the glass: the painting holds its last picture
   dusk: { amount: number; side: "left" | "right"; edge: number }; // behind the words, out to that fraction of the width
   lamp: number; // a balcony lights up: -1 the founders', 1 the businesses'
 };
@@ -453,6 +454,25 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
       });
     }
     air(petals);
+    // The first use of a drawing takes the graphics card a moment. Take those
+    // moments one by one while the bulb rests, not all at once on the way in.
+    if (p === 0 && rehearsed < 4 && !now.still && glitter > .9 && plateOf(0)) {
+      const step = rehearsed++, faint = 1e-4;
+      if (step === 0) drawCrew(view.s);
+      else if (step === 1) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, behind);
+        gl.viewport(0, 0, canvas.width, canvas.height);
+        drawScene(0, view, { walk: walked(0, p), enter: 0 });
+        curtain(at, s0, 1);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      } else if (step === 2) {
+        blend.over();
+        sheet("glass", { ...pose, world: behindTexture, rim: picture("rim"), show: 0, crisp: 0, flash: 0 });
+      } else {
+        lights.petals({ width, height, quiet: now.quiet, hush: now.hush }, now.time, faint);
+        air(faint);
+      }
+    }
   }
   // The world stands far behind the glass, so it hardly grows at all. While the
   // painting hands over to it, it stays locked to the glass.
@@ -586,7 +606,21 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
     });
   }
 
-  let glitter = 0, detail = 0, gone = false, turn = 0;
+  // Copying a canvas to the graphics card is dear, so once the opening has
+  // settled only the part of the painting where people move is copied.
+  const busy = [200, 264, 872, 580], crop = document.createElement("canvas"), cropped = crop.getContext("2d", { alpha: false });
+  let whole = 0; // how many more times the whole of it goes over
+  function copyPainting(all: boolean) {
+    if (all || !cropped || whole > 0) { whole--; g!.fill(art, painting, { clear: false }); return; }
+    const k = painting.width / ART, [x, y] = [Math.floor(busy[0] * k), Math.floor(busy[1] * k)], [w, h] = [Math.ceil(busy[2] * k), Math.ceil(busy[3] * k)];
+    if (crop.width !== w || crop.height !== h) { crop.width = w; crop.height = h; }
+    cropped.drawImage(painting, x, y, w, h, 0, 0, w, h);
+    gl.bindTexture(gl.TEXTURE_2D, art);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, crop);
+  }
+
+  let glitter = 0, detail = 0, gone = false, turn = 0, copied = 0, rehearsed = 0;
   // Everything the pointer moves follows it softly.
   function follow({ dt, still }: Frame) {
     const ease = 1 - Math.exp(-dt * 7), look = still ? 0 : 1 - Math.exp(-dt * 3.6), was = [pointer.x, pointer.y];
@@ -610,7 +644,10 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
     turn++;
     // Past the hand-over only the painted rim still shows, and that never moves:
     // a glance now and then is enough, for a page that opened part-way down.
-    if (frame.p <= HANDOVER[1] || (frame.p < GLASS[1] && turn % 30 === 0)) g!.fill(art, painting, { clear: false });
+    if ((frame.p <= HANDOVER[1] && !frame.rush) || (frame.p < GLASS[1] && turn % 30 === 0 && frame.p > HANDOVER[1])) {
+      copyPainting(frame.still || copied !== painting.width);
+      copied = painting.width;
+    }
     gl.viewport(0, 0, canvas.width, canvas.height);
     if (frame.p < GLASS[1]) outside(frame.p);
     else world(frame.p);
@@ -653,7 +690,7 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
       if (near) { pointer.toX = x; pointer.toY = y; }
       pointer.toNear = near ? 1 : 0;
     },
-    dim() { glitter = detail = 0; }, // the glitter and the fine detail fade in again after the opening
+    dim() { glitter = detail = 0; whole = 120; }, // the glitter and the fine detail fade in again after the opening
     // Draw fewer pixels, as few as seven in ten each way, while this computer cannot keep up.
     pace(dt: number) {
       const next = pace.next(dt);

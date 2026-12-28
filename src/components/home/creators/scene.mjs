@@ -390,18 +390,18 @@ const STRIDE=.285
 // along the twelfth tread. There a head is lower than every leaf of the plant,
 // so the pot hides the whole walker at once.
 function descend(shift){
-  const lane=[.07,.17,.19,.16,.11,.055,0,-.05,-.10,-.15,-.20,-.28,-.42], steps=[]
-  for(let i=5;i;i--)steps.push({s:0,X:-.15-STRIDE*(i-1)+shift})
+  const lane=[.13,.20,.22,.20,.15,.09,.03,-.03,-.08,-.13,-.18,-.24,-.33], steps=[]
+  for(let i=5;i;i--)steps.push({s:0,X:-.12-STRIDE*(i-1)+shift})
   lane.forEach((X,s)=>steps.push({s,X:X+shift}))
-  for(let i=0;i<8;i++)steps.push({s:12,X:-.67-STRIDE*i+shift})
+  for(let i=0;i<8;i++)steps.push({s:12,X:-.54-STRIDE*i+shift})
   return route(steps,{bottom:12})
 }
 // In along the lowest tread, round onto the climb, and off through the doorway.
 function climb(shift,first){
-  const lane=[.08,.24,.36,.45,.51,.55,.585,.605,.62,.635,.66,.71,.81,.99], steps=[]
-  for(let i=first;i;i--)steps.push({s:13,X:.99+.315*i+shift})
+  const lane=[.15,.32,.43,.50,.54,.57,.595,.615,.635,.655,.69,.745,.83,.95], steps=[]
+  for(let i=first;i;i--)steps.push({s:13,X:.95+.315*i+shift})
   for(let s=13;s>=0;s--)steps.push({s,X:lane[s]+shift})
-  for(let i=0;i<6;i++)steps.push({s:0,X:-.15-STRIDE*i+shift})
+  for(let i=0;i<6;i++)steps.push({s:0,X:-.13-STRIDE*i+shift})
   return route(steps,{up:true,bottom:13})
 }
 function distant(up,origin,drift,entry){
@@ -420,12 +420,12 @@ const highLeft=distant(true,.10,-.017,.14)
 
 // Stagger the crossings so a whole figure stays above the foreground group.
 const walkers=[
-  {route:descend(0),pace:1.86,start:0,lean:-1.6,swing:23,stride:.051},
-  {route:climb(0,7),pace:1.61,start:8,lean:10.4,swing:14,stride:.056},
+  {route:descend(0),pace:1.86,start:0,lean:-1.6,swing:23,stride:.058},
+  {route:climb(0,7),pace:1.61,start:8,lean:10.4,swing:14,stride:.062},
   {route:plaza,pace:1.47,start:0,lean:-.7,swing:20,stride:.047},
   {route:highRight,pace:1.29,start:8.12,lean:9.2,swing:16,stride:.053},
-  {route:descend(-.05),pace:1.8,start:11,lean:-1,swing:20,stride:.048},
-  {route:climb(-.04,8),pace:1.64,start:18.7,lean:9.6,swing:16,stride:.052},
+  {route:descend(-.05),pace:1.8,start:11,lean:-1,swing:20,stride:.057},
+  {route:climb(-.04,8),pace:1.64,start:18.7,lean:9.6,swing:16,stride:.060},
   {route:highLeft,pace:1.28,start:.42,lean:10.1,swing:15,stride:.051}
 ]
 
@@ -588,7 +588,9 @@ export function stairPose(id,seconds,world=0,arch=3.6*world){
     const fall=steady*u+(end-start-steady)*ramp(u,.37,1)
     dip=(start+fall-hip.y)/height+.461
   }
-  const shoulder={...move(hip,up?0:chest,reach,roll,.326*Math.cos(tilt)-.015*effort-dip),turn:chest,lean:tilt}
+  // Climbers lean the way they walk, without the swing of the shoulders.
+  const ahead=up?far?0:bearing:chest
+  const shoulder={...move(hip,ahead,reach,roll,.326*Math.cos(tilt)-.015*effort-dip),turn:chest,lean:tilt}
   const arms=[]
   for(const side of [-1,1]){
     const push=side*Math.cos(pi*(phase-.08))
@@ -599,10 +601,11 @@ export function stairPose(id,seconds,world=0,arch=3.6*world){
     const wrist=move(elbow,chest,.14*Math.sin(curl),-side*(.01+.034*push),-.14*Math.cos(curl))
     arms.push({side,shoulder:joint,elbow,wrist})
   }
-  const head={...move(shoulder,up?0:facing,up?.028*effort:.014,.4*roll,.135-.014*effort),turn:facing,pitch:up?.1:.26}
+  const head={...move(shoulder,up?ahead:facing,up?.028*effort:.014,.4*roll,.135-.014*effort),turn:facing,pitch:up?.1:.26}
   // Let the shadow clear the hedge before releasing its clip.
   const crest=far&&s<0?edge(0)+4*ramp(s,-.6,0):null
-  const door=!far&&a.s===0&&b.s===0
+  // The pillar covers a walker until the last foot leaves the landing, and from the first that lands on it.
+  const door=!far&&(up?b.s:a.s)===0
   return {id,beat,up,far,pace,ground,height,hip,feet,chest:shoulder,arms,head,crest,door}
 }
 
@@ -1073,7 +1076,7 @@ export function createStairs({art,backdrop},detail=1){
     if(painting===world)return
     painting=world
     const at=(a,b)=>lerp(a,b,world), pillar=at(584.5,582.5)
-    door=new Path2D(`M${pillar} 415 V380 Q${pillar} 355 ${pillar-14} 340 H665 V415Z`)
+    door=new Path2D(`M${pillar} 424 V380 Q${pillar} 355 ${pillar-14} 340 H665 V424Z`)
     const edge=world>.5?`${plant} M430 545 V320`:posts+leaves
     steps=new Path2D(`${edge}
       H739 V455 Q${at(735,737)} 460 ${at(735,738)} 483

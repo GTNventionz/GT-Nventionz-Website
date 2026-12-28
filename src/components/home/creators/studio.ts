@@ -177,10 +177,12 @@ export function startStudio(
   });
   schedule();
   return {
-    walkers(at: number, blend: number, halted: boolean) {
-      world = blend;
-      advance(at, halted);
-      if (world === 1) return walk;
+    walkers(at: number, blend: number, halted: boolean, rush = false) {
+      // While you rush through the glass the painting rests, so the walkers stop
+      // the clock too and only slide over to their places in the world.
+      world = rush ? Math.round(blend * 8) / 8 : blend;
+      advance(at, halted || rush);
+      if (world === 1 || rush) return walk;
       // On the first frame back the studio has no scheduled frame yet.
       // Otherwise match the pixels being uploaded, whichever callback ran first.
       if ((paused || !active) && painted !== walk) paint();

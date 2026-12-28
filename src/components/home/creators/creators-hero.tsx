@@ -208,7 +208,7 @@ export function CreatorsHero({ beats }: { beats: Beat[] }) {
       portal = startPortal({
         hero: section, track: rail, canvas: view, painting: bulb, glass, float, shade: dim, beats: panels,
         motes: () => column?.time() ?? 0, released: () => column?.wake(), hover: () => hover, paused: () => pausedNow.current,
-        walkers: (at, blend, halted) => player.current!.walkers(at, blend, halted),
+        walkers: (at, blend, halted, rush) => player.current!.walkers(at, blend, halted, rush),
         // Nobody sees the painting once you are inside, so it can rest.
         atWork: drawing => {
           if (drawing === painting.current) return;

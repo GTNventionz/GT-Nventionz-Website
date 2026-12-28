@@ -36,7 +36,7 @@ const PEOPLE = [...SCENES[0].layers.map(layer => layer.picture), "table-heads", 
 const frame = (p: number): Frame => ({
   walkers: { time: 1, world: 1 },
   p, time: 1, dt: 1 / 60, hover: { y: 0, tilt: 0, poolX: 1, poolY: 1, poolLight: 1 }, motes: { time: 0, edge: 0 },
-  hush: 0, top: 88, still: false, dusk: { amount: 0, side: "left", edge: .4 }, lamp: 0,
+  hush: 0, top: 88, still: false, rush: false, dusk: { amount: 0, side: "left", edge: .4 }, lamp: 0,
 });
 
 describe("opening the glass", () => {
