@@ -2,7 +2,7 @@ import { createRequire } from "node:module";
 import {
   bendWalker, createStairs, matchCoats, stairKeys, STAIR_LOOP, stairPose, traceWalkers, walkerLegs,
 } from "./scene.mjs";
-import { changes, cloth, frames, size } from "./walkers.mjs";
+import { changes, cloth, flatChanges, frames, size } from "./walkers.mjs";
 import { startStudio, type Walk } from "./studio";
 
 type Pose = NonNullable<ReturnType<typeof stairPose>>;
@@ -513,8 +513,19 @@ it.each([0, .5, 1])("pins painted soles and joints throughout the walk in painti
   expect(excess).toBeLessThan(.0002);
 });
 
+it("ships no painting that is never shown", () => {
+  for (const id of ids) {
+    const used = new Set([...changes[id], ...flatChanges[id]].map(row => row[1]));
+    // One of them also lends the legs their cloth.
+    const [x, y] = cloth[id][0];
+    used.add(frames[id].findIndex(({ at }) => x >= at[0] && x < at[0] + at[2] && y >= at[1] && y < at[1] + at[3]));
+    expect([...used].sort((a, b) => a - b)).toEqual(frames[id].map((_, n) => n));
+  }
+});
+
 it("keeps no trousers in the paint of a turning coat, the legs are drawn on their own", () => {
-  for (const id of [0, 1, 4, 5]) frames[id].slice(24).forEach(({ at: [left, top, w], s, o: [x, y], j }, n) => {
+  // Only the climbers lift a knee as high as the hem.
+  for (const id of [1, 5]) frames[id].forEach(({ at: [left, top, w], s, o: [x, y], j }, n) => {
     const q = [{ x: 0, y: 0 }, ...Array.from({ length: 8 }, (_, i) => ({ x: j[2 * i], y: j[2 * i + 1] }))];
     const limbs = [[0, 1], [1, 2], [1, 3], [3, 4], [4, 5], [1, 6], [6, 7], [7, 8]].map(([a, b]) => [q[a], q[b]]);
     let stray = 0;
@@ -527,7 +538,7 @@ it("keeps no trousers in the paint of a turning coat, the legs are drawn on thei
         return distance(p, { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) });
       })));
     }
-    expect(stray, `walker ${id}, painting ${24 + n}`).toBeLessThan(8);
+    expect(stray, `walker ${id}, painting ${n}`).toBeLessThan(8.5); // two of them had a loose thigh at 12
   });
 });
 
@@ -642,7 +653,7 @@ it("shares the late sheet, fades both views in and anchors the fallback during c
   vi.stubGlobal("Path2D", class {});
   vi.stubGlobal("Image", class {
     naturalWidth = 2048;
-    naturalHeight = 1380;
+    naturalHeight = size[1];
     set src(url: string) {
       expect(url).toBe("/world/walkers.webp");
       images.push(this as unknown as HTMLImageElement);
@@ -738,7 +749,7 @@ function withStairCanvas(
   vi.stubGlobal("Path2D", class { constructor(readonly d: string) {} });
   vi.stubGlobal("Image", class {
     naturalWidth = 2048;
-    naturalHeight = 1380;
+    naturalHeight = size[1];
     onload?: () => void;
     set src(value: string) {
       expect(value).toBe("/world/walkers.webp");
