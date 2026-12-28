@@ -509,6 +509,24 @@ it.each([0, .5, 1])("pins painted soles and joints throughout the walk in painti
   expect(excess).toBeLessThan(.0002);
 });
 
+it("keeps no trousers in the paint of a turning coat, the legs are drawn on their own", () => {
+  for (const id of [0, 1, 4, 5]) frames[id].slice(24).forEach(({ at: [left, top, w], s, o: [x, y], j }, n) => {
+    const q = [{ x: 0, y: 0 }, ...Array.from({ length: 8 }, (_, i) => ({ x: j[2 * i], y: j[2 * i + 1] }))];
+    const limbs = [[0, 1], [1, 2], [1, 3], [3, 4], [4, 5], [1, 6], [6, 7], [7, 8]].map(([a, b]) => [q[a], q[b]]);
+    let stray = 0;
+    for (let v = 0; v < y + 2 * s; v++) for (let u = 0; u < w; u++) {
+      if (sheet[4 * ((top + v) * size[0] + left + u) + 3] < 128) continue;
+      const p = { x: (u + .5 - x) / s, y: (v + .5 - y) / s };
+      if (p.y < -12) continue; // from the waist down
+      stray = Math.max(stray, Math.min(...limbs.map(([a, b]) => {
+        const t = Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / (distance(a, b) ** 2 || 1)));
+        return distance(p, { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) });
+      })));
+    }
+    expect(stray, `walker ${id}, painting ${24 + n}`).toBeLessThan(8);
+  });
+});
+
 it("keeps the painted width perpendicular to each straight thigh and shin", () => {
   // Measure the actual opaque runs in the source, independently of the
   // mesh widths. Each cell represents 150 texels per body height.
@@ -862,6 +880,22 @@ it("excludes a pause with no portal frames from the walk clock", () =>
     expect(opening().time).toBe(time);
     tick(12100);
     expect(opening().time - time).toBeCloseTo(.1, 1);
+  }));
+
+it("stops the clock and the painting while you rush through the glass, then carries on", () =>
+  withStudio((studio, tick, opening) => {
+    tick(2050);
+    const before = studio.walkers(2050, .1, false), paints = draw.mock.calls.length;
+    for (const [ms, blend, world] of [[2070, .3, .25], [2090, .31, .25], [2110, .6, .625]]) {
+      expect(studio.walkers(ms, blend, false, true)).toEqual({ time: before.time, world });
+    }
+    expect(draw.mock.calls.length).toBe(paints);
+    // Slowing down inside the glass, they walk on from where they stood.
+    expect(studio.walkers(2130, .7, false).time).toBe(before.time);
+    tick(2200); // the painting's own frame moves them, the glass shows the same pose
+    const after = studio.walkers(2200, .7, false);
+    expect(after).toEqual({ time: expect.closeTo(before.time + .0667, 2), world: .7 });
+    expect(opening()).toBe(after);
   }));
 
 it("uses the last painted pose going in and repaints on the first frame back", () =>

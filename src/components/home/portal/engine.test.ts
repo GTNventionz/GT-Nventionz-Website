@@ -5,15 +5,16 @@ import { COLUMN, SUNRISE } from "./timeline";
 // jsdom has no WebGL, so the drawing itself is stubbed: these are about what is
 // there to be drawn, and when. Each picture arrives only when the test says so.
 const shown = vi.hoisted(() => [] as { tex?: unknown; alpha?: number; shadow?: number }[]);
-const { sheet, path, walk, drawPeople, bendTo } = vi.hoisted(() => ({
-  sheet: vi.fn(), path: vi.fn(), walk: vi.fn(), drawPeople: vi.fn(), bendTo: vi.fn(),
+const { sheet, path, walk, drawPeople, bendTo, whole, part } = vi.hoisted(() => ({
+  whole: vi.fn(), part: vi.fn(), sheet: vi.fn(), path: vi.fn(), walk: vi.fn(), drawPeople: vi.fn(), bendTo: vi.fn(),
 }));
 vi.mock("./gl", () => ({
   createGl: () => ({
-    gl: new Proxy({}, { get: (_, key) => key === "createFramebuffer" ? () => ({}) : typeof key === "string" && /^[A-Z_0-9]+$/.test(key) ? 1 : () => null }),
+    gl: new Proxy({}, { get: (_, key) => key === "createFramebuffer" ? () => ({}) : key === "texSubImage2D" ? part : typeof key === "string" && /^[A-Z_0-9]+$/.test(key) ? 1 : () => null }),
     compile() {}, sheet, pick() {}, bind() {}, buffer: () => ({}), texture: () => ({}), blend: { off() {}, over() {}, add() {}, screen() {} },
     fill(texture: { of?: string }, image: { src?: string; dataset?: DOMStringMap }) {
       texture.of = image.src ?? image.dataset?.picture;
+      if (image instanceof HTMLCanvasElement && image.dataset.painting) whole();
     },
   }),
 }));
@@ -93,6 +94,29 @@ describe("opening the glass", () => {
     engine.draw({ ...frame(.6), walkers: { time: 19, world: 1 } });
     engine.draw({ ...frame(.12), walkers: { time: 25.75, world: .7 } });
     expect(walk).toHaveBeenLastCalledWith(expect.anything(), 25.75, .7);
+    engine.stop();
+  });
+
+  it("copies only where the painting moves, and nothing while you rush through the glass", () => {
+    const painting = Object.assign(document.createElement("canvas"), { width: 1880, height: 1880 });
+    painting.dataset.painting = "1";
+    const engine = createEngine(document.createElement("canvas"), painting, () => {})!;
+    engine.resize(1440, 900, { x: 700, y: 100, size: 700 });
+    engine.draw(frame(0));
+    expect(whole).toHaveBeenCalledTimes(1);
+    engine.draw(frame(0));
+    engine.draw(frame(.05));
+    expect(whole).toHaveBeenCalledTimes(1);
+    expect(part).toHaveBeenCalledTimes(2);
+    for (let p = .06; p < .17; p += .02) engine.draw({ ...frame(p), rush: true });
+    expect(part).toHaveBeenCalledTimes(2);
+    engine.draw(frame(.1)); // slower again
+    expect(part).toHaveBeenCalledTimes(3);
+    painting.width = painting.height = 1254;
+    engine.draw(frame(.1)); // another size needs all of it
+    expect(whole).toHaveBeenCalledTimes(2);
+    engine.draw({ ...frame(0), still: true });
+    expect(whole).toHaveBeenCalledTimes(3);
     engine.stop();
   });
 
