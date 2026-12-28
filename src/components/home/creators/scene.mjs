@@ -420,10 +420,10 @@ const highLeft=distant(true,.10,-.017,.14)
 // Stagger the crossings so somebody is always in the open above the foreground group.
 const walkers=[
   {route:descend(0),pace:1.86,start:0,lean:-1.6,swing:23,stride:.058},
-  {route:climb(0,7),pace:1.61,start:7.7,lean:10.4,swing:14,stride:.062},
+  {route:climb(-.01,8),pace:1.61,start:7.15,lean:10.4,swing:14,stride:.062},
   {route:plaza,pace:1.47,start:0,lean:-.7,swing:20,stride:.047},
   {route:highRight,pace:1.29,start:8.12,lean:9.2,swing:16,stride:.053},
-  {route:descend(-.05),pace:1.8,start:10.6,lean:-1,swing:20,stride:.057},
+  {route:descend(-.07),pace:1.8,start:10.6,lean:-1,swing:20,stride:.057},
   {route:climb(-.04,8),pace:1.64,start:18.2,lean:9.6,swing:16,stride:.060},
   {route:highLeft,pace:1.28,start:.42,lean:10.1,swing:15,stride:.051}
 ]
