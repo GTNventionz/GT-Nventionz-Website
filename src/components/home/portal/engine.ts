@@ -610,12 +610,18 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
   // settled only the part of the painting where people move is copied.
   const busy = [200, 264, 872, 580], crop = document.createElement("canvas"), cropped = crop.getContext("2d", { alpha: false });
   let whole = 0; // seconds for which all of it still goes over
+  let ahead = false; // the moving part is already cut out
+  const corner = () => busy.slice(0, 2).map(at => Math.floor(at * painting.width / ART));
+  function cutOut() {
+    const [x, y] = corner(), [w, h] = busy.slice(2).map(size => Math.ceil(size * painting.width / ART));
+    if (crop.width !== w || crop.height !== h) { crop.width = w; crop.height = h; }
+    cropped!.drawImage(painting, x, y, w, h, 0, 0, w, h);
+  }
   function copyPainting(all: boolean, { p, dt }: Frame) {
     // Someone who scrolls in early has skipped the opening's last light: once is enough.
     if (all || !cropped || whole > 0) { whole = p > .05 ? 0 : whole - dt; g!.fill(art, painting, { clear: false }); return; }
-    const k = painting.width / ART, [x, y] = [Math.floor(busy[0] * k), Math.floor(busy[1] * k)], [w, h] = [Math.ceil(busy[2] * k), Math.ceil(busy[3] * k)];
-    if (crop.width !== w || crop.height !== h) { crop.width = w; crop.height = h; }
-    cropped.drawImage(painting, x, y, w, h, 0, 0, w, h);
+    if (!ahead) cutOut();
+    const [x, y] = corner();
     gl.bindTexture(gl.TEXTURE_2D, art);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, crop);
@@ -649,6 +655,9 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
       copyPainting(frame.still || copied !== painting.width, frame);
       copied = painting.width;
     }
+    // Cut it out right after it is painted. Safari stumbles when it has to be cut and sent at once.
+    ahead = frame.hold && !!cropped && whole <= 0 && copied === painting.width;
+    if (ahead) cutOut();
     gl.viewport(0, 0, canvas.width, canvas.height);
     if (frame.p < GLASS[1]) outside(frame.p);
     else world(frame.p);

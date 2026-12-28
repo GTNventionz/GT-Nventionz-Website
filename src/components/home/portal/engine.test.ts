@@ -5,8 +5,8 @@ import { COLUMN, SUNRISE } from "./timeline";
 // jsdom has no WebGL, so the drawing itself is stubbed: these are about what is
 // there to be drawn, and when. Each picture arrives only when the test says so.
 const shown = vi.hoisted(() => [] as { tex?: unknown; alpha?: number; shadow?: number }[]);
-const { sheet, path, walk, drawPeople, bendTo, whole, part } = vi.hoisted(() => ({
-  whole: vi.fn(), part: vi.fn(), sheet: vi.fn(), path: vi.fn(), walk: vi.fn(), drawPeople: vi.fn(), bendTo: vi.fn(),
+const { sheet, path, walk, drawPeople, bendTo, whole, part, cut } = vi.hoisted(() => ({
+  whole: vi.fn(), part: vi.fn(), cut: vi.fn(), sheet: vi.fn(), path: vi.fn(), walk: vi.fn(), drawPeople: vi.fn(), bendTo: vi.fn(),
 }));
 vi.mock("./gl", () => ({
   createGl: () => ({
@@ -49,7 +49,7 @@ describe("opening the glass", () => {
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(function (this: HTMLCanvasElement) {
       return {
         setTransform() {}, clearRect() {},
-        drawImage: (image: HTMLImageElement) => { this.dataset.picture ??= image.src; },
+        drawImage: (image: HTMLImageElement) => { this.dataset.picture ??= image.src; if (image.dataset?.painting) cut(); },
       } as unknown as CanvasRenderingContext2D;
     });
     vi.stubGlobal("Image", class {
@@ -110,10 +110,13 @@ describe("opening the glass", () => {
     expect(part).toHaveBeenCalledTimes(2);
     for (const p of [.06, .1, .15]) {
       const before = part.mock.calls.length;
+      cut.mockClear();
       engine.draw({ ...frame(p), hold: true });
       expect(part).toHaveBeenCalledTimes(before);
+      expect(cut).toHaveBeenCalledTimes(1);
       engine.draw(frame(p + .01));
       expect(part).toHaveBeenCalledTimes(before + 1);
+      expect(cut).toHaveBeenCalledTimes(1); // the piece cut out in the frame before
     }
     painting.width = painting.height = 1254;
     engine.draw(frame(.1)); // another size needs all of it

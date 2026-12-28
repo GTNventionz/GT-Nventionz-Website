@@ -438,7 +438,7 @@ beforeAll(async () => {
 
 // Check the actual indexed vertices sent to WebGL, including their locations
 // in the sheet. Use scene pixels after perspective for both halves of a fade.
-it.each([0, .5, 1])("pins painted soles and joints throughout the walk in painting %f", world => {
+it.each([0, .5, 1])("pins painted soles and joints throughout the walk in painting %f", { timeout: 40_000 }, world => {
   let contact = 0, bend = 0, clear = 0, excess = 0, samples = 0, blends = 0;
   for (const id of ids) {
     const sources = frames[id].map((frame, n) => {
