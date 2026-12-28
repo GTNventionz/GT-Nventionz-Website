@@ -785,6 +785,18 @@ it.each([0, 1])("keeps every head in the open until the pot hides the walker in 
   }
 });
 
+it("takes the plaza's far walker down behind the man with the phone, not between two faces", () => {
+  let samples = 0, left = Infinity;
+  for (let i = 0; i < STAIR_LOOP * 60; i++) {
+    const p = stairPose(2, i / 60, 1);
+    if (!p || p.head.y < 333) continue; // level with the top of his hair
+    left = Math.min(left, ...joints(p).map(q => q.x));
+    samples++;
+  }
+  expect(samples).toBeGreaterThan(200);
+  expect(left).toBeGreaterThan(896); // the gap between the faces ends at 894, where his hair starts
+});
+
 it("draws the open far flight without the opening’s garden wall", () => {
   let farPatch = false, patches = 0, clips = 0;
   withStairCanvas(1, x => {
