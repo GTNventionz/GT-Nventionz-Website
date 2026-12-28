@@ -57,7 +57,7 @@ export function startStudio(
   // Both animation callbacks receive the same timestamp. Either can keep
   // the walkers moving while the other canvas rests.
   let walkTime = 0, lastWalk = 0, world = 0;
-  let walk: Walk = { time: 0, world }, painted = walk;
+  let walk: Walk = { time: 0, world }, painted = walk, copied = walk;
   let led = 0; // until then the portal says when to paint
   function advance(at: number, halted: boolean, exact = false) {
     if (!halted && lastWalk) walkTime += (at - lastWalk) / 1000;
@@ -186,18 +186,18 @@ export function startStudio(
       advance(at, halted, turn === "paint");
       if (world === 1) return walk;
       if (turn !== "both") {
-        led = at + 100;
-        const shown = painted;
-        if (turn === "paint") paint();
-        return shown;
+        led = at + 400;
+        if (turn === "copy") copied = painted;
+        else paint();
+        return copied;
       }
       led = 0;
       // On the first frame back the studio has no scheduled frame yet.
       // Otherwise match the pixels being uploaded, whichever callback ran first.
       if ((paused || !active) && painted !== walk) paint();
-      return painted;
+      return copied = painted;
     },
-    pause(value: boolean) { paused = value; lastWalk = 0; resume(); },
+    pause(value: boolean) { paused = value; lastWalk = led = 0; resume(); },
     replay() {
       // Rewind the same decoded artwork and cast, including the logo fill.
       water = elapsed = 0;

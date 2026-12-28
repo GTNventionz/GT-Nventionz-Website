@@ -610,8 +610,9 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
   // settled only the part of the painting where people move is copied.
   const busy = [200, 264, 872, 580], crop = document.createElement("canvas"), cropped = crop.getContext("2d", { alpha: false });
   let whole = 0; // seconds for which all of it still goes over
-  function copyPainting(all: boolean, dt: number) {
-    if (all || !cropped || whole > 0) { whole -= dt; g!.fill(art, painting, { clear: false }); return; }
+  function copyPainting(all: boolean, { p, dt }: Frame) {
+    // Someone who scrolls in early has skipped the opening's last light: once is enough.
+    if (all || !cropped || whole > 0) { whole = p > .05 ? 0 : whole - dt; g!.fill(art, painting, { clear: false }); return; }
     const k = painting.width / ART, [x, y] = [Math.floor(busy[0] * k), Math.floor(busy[1] * k)], [w, h] = [Math.ceil(busy[2] * k), Math.ceil(busy[3] * k)];
     if (crop.width !== w || crop.height !== h) { crop.width = w; crop.height = h; }
     cropped.drawImage(painting, x, y, w, h, 0, 0, w, h);
@@ -645,7 +646,7 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
     // Past the hand-over only the painted rim still shows, and that never moves:
     // a glance now and then is enough, for a page that opened part-way down.
     if ((frame.p <= HANDOVER[1] && !frame.hold) || (frame.p < GLASS[1] && turn % 30 === 0 && frame.p > HANDOVER[1])) {
-      copyPainting(frame.still || copied !== painting.width, frame.dt);
+      copyPainting(frame.still || copied !== painting.width, frame);
       copied = painting.width;
     }
     gl.viewport(0, 0, canvas.width, canvas.height);

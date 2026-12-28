@@ -915,9 +915,12 @@ it("paints on one frame and hands the picture over on the next inside the glass"
       expect(fresh.time).toBeGreaterThanOrEqual(shown.time);
       shown = fresh;
     }
+    // After a hitch the studio paints first. The world still shows what the bulb shows.
+    tick(3000);
+    expect(studio.walkers(3000, .8, false, "paint")).toBe(shown);
     // The studio paints by itself again as soon as the portal stops asking.
     const paints = draw.mock.calls.length;
-    tick(2600);
+    tick(3500);
     expect(draw.mock.calls.length).toBe(paints + 1);
   }));
 

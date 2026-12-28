@@ -120,6 +120,14 @@ describe("opening the glass", () => {
     expect(whole).toHaveBeenCalledTimes(2);
     engine.draw({ ...frame(0), still: true });
     expect(whole).toHaveBeenCalledTimes(3);
+    // After the opening all of it goes over for two seconds, or once if you scroll straight in.
+    engine.dim();
+    engine.draw(frame(0));
+    engine.draw(frame(.02));
+    engine.draw(frame(.1));
+    expect(whole).toHaveBeenCalledTimes(6);
+    engine.draw(frame(.12));
+    expect(whole).toHaveBeenCalledTimes(6);
     engine.stop();
   });
 

@@ -39,6 +39,7 @@ export function startPortal(parts: Parts) {
   let p = 0, time = 0, last = 0, frame = 0, on = false, waited = false, current = 0, lamp = 0, lampTo = 0;
   let openedAt = hero.hasAttribute("data-creators-intro") ? 0 : -1e9, top = 0;
   let turn: Turn = "both", live = false; // the painting was on show in the last frame
+  let quickest = 1 / 60; // the shortest frame of late: a screen held at 30 a second has time for both
   let resting = 0, screen = 0; // where the scroll is in the story, and how tall one screen of it was
   let handed = { motes: 0, time: 0 }; // the lights carry on from where the opening left them
   let boxes: { left: number; top: number; right: number; bottom: number }[] = [], shown = "", loaded = 0;
@@ -153,7 +154,8 @@ export function startPortal(parts: Parts) {
       // On the way through the glass there is a painting and a world to draw. The people
       // in the bulb are painted on one frame and copied on the next, so neither is late.
       const inGlass = p <= HANDOVER[1];
-      turn = !live || !inGlass || halted || p <= .012 ? "both" : turn === "copy" ? "paint" : "copy";
+      quickest = Math.min(real, quickest + .0005);
+      turn = !live || !inGlass || halted || p <= .012 || quickest > .027 ? "both" : turn === "copy" ? "paint" : "copy";
       live = inGlass;
       const edge = !stacked.matches && boxes[0] ? boxes[0].right : -1;
       const next: Frame = {
