@@ -374,53 +374,58 @@ function through(values,s){
 }
 
 // X is measured in body heights, s in treads. Only the landings run across the picture.
-function flight(far,up,first,last,origin,drift,entry,exit=0,shorten=.39){
-  // Keep the previous footprint even on the first frame of the approach.
-  const path=[], bottom=up?13:9
-  for(let j=first-(up?0:1);j<=last+(up?1:0);j++){
-    const s=far?j:Math.max(0,Math.min(bottom,j))
-    const across=entry*Math.min(0,j)+exit*Math.max(0,j-bottom)
-    // Give the turn its own space between the pillar and the first riser.
-    const landing=far?0:up?-.28*ramp(s,7,1):j===2?.04:0
-    let X=origin+drift*s+across+landing
-    const dx=drift+(j<0?entry:j>bottom?exit:0)
-    const ds=far||j===s?depth:0
-    // Plant the outside foot first so the legs don't cross in the turn.
-    if(!far){
-      if(!up&&j<=0)X=j<0?.50+across:.165
-      if(!up&&j===1)X=-.09
-      // Shorten the step into the turn without moving the stair lane.
-      if(up&&j<0)X+=entry*.5*ramp(j,-4,-1)
-      // Bring the last flat footprint under its own hip before the climb.
-      if(j>bottom)X-=exit*shorten
-      // Bring the trailing heel inside the pot as the shoulders pass it.
-      if(!up&&j>bottom+1)X=lerp(X,-1.266+exit*(j-bottom-4),clamp((j-bottom-1)/3))
-    }
-    let turn=Math.atan2(up?-dx:dx,ds)
-    if(!far&&!up&&j===-1)turn=.52
-    if(!far&&!up&&j===2)turn=-.25
-    const shoe=!far&&up&&j===bottom+1?-.82:turn
-    path.push({s,X,turn,shoe})
-  }
-  if(up)path.reverse()
-  return {far,up,path,bottom,axis:far?origin:0}
+// Every step of a route is one footprint: where it lands and which way it points.
+// A walker faces along the line between the footprints before and after, so a
+// turn takes as many steps as its curve and nobody has to cross their legs.
+function route(steps,{far=false,up=false,bottom=15,axis=0}){
+  const path=steps.map(({s,X},i)=>{
+    const a=steps[Math.max(0,i-1)], b=steps[Math.min(steps.length-1,i+1)]
+    const turn=Math.atan2((b.X-a.X)/(b===a?1:2),depth*Math.abs(b.s-a.s)/2)
+    return {s,X,turn,shoe:turn}
+  })
+  return {far,up,path,bottom,axis}
 }
-const descent=flight(false,false,-4,22,-.17,-.021,.29,-.285)
-const climb=flight(false,true,-5,20,.73,-.023,.29,.315,.95)
-const left=flight(false,false,-4,22,-.25,-.016,.29,-.285)
-const inside=flight(false,true,-4,21,.65,-.022,.29,.315,.5)
-const plaza=flight(true,false,-5,20,1.06,-.027,-.105)
-const highRight=flight(true,true,-5,20,.26,-.022,.15)
-const highLeft=flight(true,true,-5,20,.10,-.017,.14)
+const STRIDE=.285
+// Out of the doorway, round onto the first step, down and to the left, and off
+// along the twelfth tread. There a head is lower than every leaf of the plant,
+// so the pot hides the whole walker at once.
+function descend(shift){
+  const lane=[.07,.17,.19,.16,.11,.055,0,-.05,-.10,-.15,-.20,-.28,-.42], steps=[]
+  for(let i=5;i;i--)steps.push({s:0,X:-.15-STRIDE*(i-1)+shift})
+  lane.forEach((X,s)=>steps.push({s,X:X+shift}))
+  for(let i=0;i<8;i++)steps.push({s:12,X:-.67-STRIDE*i+shift})
+  return route(steps,{bottom:12})
+}
+// In along the lowest tread, round onto the climb, and off through the doorway.
+function climb(shift,first){
+  const lane=[.08,.24,.36,.45,.51,.55,.585,.605,.62,.635,.66,.71,.81,.99], steps=[]
+  for(let i=first;i;i--)steps.push({s:13,X:.99+.315*i+shift})
+  for(let s=13;s>=0;s--)steps.push({s,X:lane[s]+shift})
+  for(let i=0;i<6;i++)steps.push({s:0,X:-.15-STRIDE*i+shift})
+  return route(steps,{up:true,bottom:13})
+}
+function distant(up,origin,drift,entry){
+  const steps=[]
+  for(let j=up?-5:-6;j<=(up?21:20);j++)steps.push({s:j,X:origin+drift*j+entry*Math.min(0,j)})
+  const path=steps.map(({s,X})=>{
+    const dx=drift+(s<0?entry:0), turn=Math.atan2(up?-dx:dx,depth)
+    return {s,X,turn,shoe:turn}
+  })
+  if(up)path.reverse()
+  return {far:true,up,path,bottom:9,axis:origin}
+}
+const plaza=distant(false,1.06,-.027,-.105)
+const highRight=distant(true,.26,-.022,.15)
+const highLeft=distant(true,.10,-.017,.14)
 
 // Stagger the crossings so a whole figure stays above the foreground group.
 const walkers=[
-  {route:descent,pace:2,start:0,lean:-1.6,swing:23,stride:.051},
-  {route:climb,pace:1.61,start:12.6,lean:10.4,swing:14,stride:.056},
+  {route:descend(0),pace:1.86,start:0,lean:-1.6,swing:23,stride:.051},
+  {route:climb(0,7),pace:1.61,start:8,lean:10.4,swing:14,stride:.056},
   {route:plaza,pace:1.47,start:0,lean:-.7,swing:20,stride:.047},
   {route:highRight,pace:1.29,start:8.12,lean:9.2,swing:16,stride:.053},
-  {route:left,pace:1.94,start:10.8,lean:-1,swing:20,stride:.048},
-  {route:inside,pace:1.64,start:3.1,lean:9.6,swing:16,stride:.052},
+  {route:descend(-.05),pace:1.8,start:11,lean:-1,swing:20,stride:.048},
+  {route:climb(-.04,8),pace:1.64,start:18.7,lean:9.6,swing:16,stride:.052},
   {route:highLeft,pace:1.28,start:.42,lean:10.1,swing:15,stride:.051}
 ]
 
@@ -456,7 +461,8 @@ export function stairPose(id,seconds,world=0,arch=3.6*world){
     const center=through(farMiddle,Math.max(0,Math.min(15,s)))+axis*stairHeight(far,edge(s),up?s:0)+lane
     const tree=up?Math.max(Math.min(858,846+5.2*s),center+14*ramp(s,11.8,7.9)):
       Math.max(865.5+9*ramp(s,0,-3.6),center+10*ramp(s,6.55,8.5)*ramp(s,15,11))
-    return lerp(tree,center,world)
+    // On the plaza the way down leads behind the man with the phone, not between two faces.
+    return lerp(tree,center+(up?0:10+16*ramp(s,0,9)),world)
   }
   // z is absolute elevation. Solve y = edge(s) - h * stairHeight(y) once.
   function project(X,s,z,center=middle(s)){
@@ -475,7 +481,7 @@ export function stairPose(id,seconds,world=0,arch=3.6*world){
   }
   const cycle=Math.cos(pi*phase), shift=Math.sin(pi*phase)
   const climbing=up&&a.s>b.s&&b.s>0
-  const turning=!far&&up&&b.s===bottom&&step(i+2).s<bottom
+  const turning=false
   const firstRise=turning&&next.s<bottom
   // Look into the turn seven frames before toe-off. The shoulders follow.
   const toeOff=.055, delay=climbing?.035:toeOff
@@ -702,8 +708,8 @@ function pin(points,indices,x,y){
 const rows=56, cols=10
 export function traceWalkers(rgba){
   for(const set of paintings)for(const key of set){
-    const {at:[left,top,w],o,k}=key.frame, p=source(key)
-    const bottom=p.hip.y*k+o[1]+hem[p.id]*p.height*k/60
+    const {at:[left,top,w],o,s}=key.frame
+    const bottom=o[1]+hem[key.id]*s
     const edges=key.edges=new Float32Array(2*(rows+1))
     for(let r=0;r<=rows;r++){
       const y=Math.max(2,Math.floor(bottom*r/rows))
@@ -718,24 +724,24 @@ export function traceWalkers(rgba){
   }
 }
 
-function mesh(p,frame,edges){
-  const {at:[left,top,w],k,o}=frame, s=p.height*k/60
-  const ox=p.hip.x*k+o[0], oy=p.hip.y*k+o[1]
-  const q=joints(p,[]).map(j=>({x:(j.x-p.hip.x)*60/p.height,y:(j.y-p.hip.y)*60/p.height}))
+function mesh({id,frame,edges}){
+  const {at:[left,top,w],s,o:[ox,oy]}=frame, low=hem[id]
+  const q=[{x:0,y:0}]
+  for(let i=0;i<frame.j.length;i+=2)q.push({x:frame.j[i],y:frame.j[i+1]})
   // A few hidden wrists sit just beyond the cropped paint.
   const x0=Math.min(-ox/s,...q.map(j=>j.x)), x1=Math.max((w-ox)/s,...q.map(j=>j.x))
-  const y0=Math.min(-oy/s,...q.map(j=>j.y)), y1=Math.max(hem[p.id],...q.map(j=>j.y))
+  const y0=Math.min(-oy/s,...q.map(j=>j.y)), y1=Math.max(low,...q.map(j=>j.y))
   const points=[], indices=[]
   for(let r=0;r<=rows;r++){
     const l=edges?(edges[2*r]-ox)/s:x0, h=edges?(edges[2*r+1]-ox)/s:x1
     for(let c=0;c<=cols;c++){
       const i=points.length/2, j=i+cols+1
       const x=c===0?x0-1:c===cols?x1+1:lerp(l,h,(c-1)/(cols-2))
-      points.push(x,lerp(y0,hem[p.id],r/rows))
+      points.push(x,lerp(y0,low,r/rows))
       if(c<cols&&r<rows)indices.push(i,i+1,j,j,i+1,j+1)
     }
   }
-  if(y1>hem[p.id]){
+  if(y1>low){
     const i=points.length/2
     points.push(x0-1,y1+1,x1+1,y1+1)
     for(let c=0;c<cols;c++)indices.push(i-cols-1+c,i-cols+c,i)
@@ -748,19 +754,15 @@ function mesh(p,frame,edges){
     const x=points[i*2], y=points[i*2+1]
     vertices[4*i+2]=left+ox+s*x
     vertices[4*i+3]=top+oy+s*y
-    if(i<first)skin(x,y,q,p.up,weights,8*i)
+    if(i<first)skin(x,y,q,walkers[id].route.up,weights,8*i)
   }
-  return {bottom:top+oy+s*hem[p.id],points:Float32Array.from(points),indices:Uint16Array.from(indices),vertices,first,weights}
+  return {bottom:top+oy+s*low,points:Float32Array.from(points),indices:Uint16Array.from(indices),vertices,first,weights}
 }
 
-const paintings=frames.map((set,id)=>set.map(frame=>({frame,id,pose:null,mesh:null})))
+const paintings=frames.map((set,id)=>set.map(frame=>({frame,id,mesh:null})))
 const target=[], dx=new Float32Array(9), dy=new Float32Array(9)
-function source(key){
-  return key.pose??=stairPose(key.id,key.frame.t,1,0) // as it was painted
-}
-
 function bind(key){
-  return key.mesh??=mesh(source(key),key.frame,key.edges)
+  return key.mesh??=mesh(key)
 }
 
 // Use spare time after loading. A seek can still bind its own key immediately.
@@ -1031,12 +1033,12 @@ function walkerSheet(){
 }
 
 function flatWalker(c,p,n,image){
-  const key=paintings[p.id][n], {at,k,o}=key.frame, from=source(key)
-  const i=p.feet[0].planted?0:1, foot=p.feet[i], anchor=from.feet[i]
-  const scale=p.height/(k*from.height)
+  const {at,s,o,f}=frames[p.id][n]
+  const i=p.feet[0].planted?0:1, foot=p.feet[i]
+  const scale=p.height/(60*s)
   if(p.far)c.filter=p.height<28?'saturate(42%)':'saturate(64%)'
   c.drawImage(image,at[0],at[1],at[2],at[3],
-    foot.x-(anchor.x*k+o[0])*scale,foot.y-(anchor.y*k+o[1])*scale,at[2]*scale,at[3]*scale)
+    foot.x-(o[0]+f[2*i]*s)*scale,foot.y-(o[1]+f[2*i+1]*s)*scale,at[2]*scale,at[3]*scale)
   if(p.far)c.filter='none'
 }
 
@@ -1062,22 +1064,21 @@ export function createStairs({art,backdrop},detail=1){
   // The big pot and its plant, traced from the plaza. People coming down go on
   // behind them, along the same tread, until the founders' group hides them.
   const plant='M497 488L493 470L492 457L499 455L500 450L497 445.5L491 445L485 449.5L488 446L493 444L498 444.5L498 441L492 437.5L485 438L481.5 441L484 437L489 435L496 436L497 433L492.5 433.5L489 430L484 431L486 428L489 426L485 422.2L478 421.6L470 423L474 419L481 416.5V405H510L514 402.5L521 401L528 401.2L533 404L529.5 406.5L534.7 407.8L539.5 411.8L534 411.2L528 413.2L523 416.8L521 420L524 421.2L529.3 420.6L534.7 421.2L538.8 423.3L540 427V433.5L537.5 430L533 426L527 426.5L521.5 429L528 428.5L533 430.5L535.5 432.7L529 432.6L523 433.4L518 435L514.5 439L517 437L521.5 436.6L526 439L528 442.7L523 439.5L518 439.2L514 443L511.5 446L514.5 445L518 446L520.2 448.8L515 447.8L511.5 450.5L509.5 454.5L519.5 455.5L520 458L518 470L514 488Z'
-  // In the opening picture the seated man is part of the painting, so people
-  // show only between the leaves, and in the gaps between them and him.
-  const gaps='M479.5 423.5L488 422.7L494 424.2L498 428L500.5 433.5L501.5 437L499 435.3L496 434L492 435L489.3 437.6L488.6 443.2L480 439.6L475 436.6L471.6 434.6L472.2 431.6L476 428.4L479 424.5Z'+
-    'M490 440.8L492.6 438.8L496.5 438.8L500 441.2L502.6 444.6L499.5 444.4L500.4 447.6L503.4 452L504.6 457L502.4 457.6L500.6 454.4L498 450.2L494.4 446.3L489.6 443.6Z'+
-    'M521.5 428.6L527 426.6L533 426.2L537 429.4L539.4 432.8L535 431.8L532 430L527 428.6Z'
-  const leaves='M522.2 488L524 459.5L523.5 458L519.5 457.8L516.7 455.8L517 452L520.5 448.8L524.5 450.8L522.5 447.6L527.8 447.8L524 445L520.5 445.3L517 448.5L517.2 444L520.4 440.3L524 439.2L528.5 441L533.3 444.5L529.5 438.4L524 436.5L519.5 437.3L517 439.5L520 434.5L526.7 433.3L535 433L542.5 433.6L543.8 429L543.5 424L538.5 421.2L533 421.4L526.7 422L521.5 423.2L519.5 420L523 417.6L529.5 413.6L533 411.5L538.5 411L544 412.3L538.5 407.8L533 407L530 408L535 404.3L529.5 402L523 403.3L517.6 408L516 402V320'
+  // In the opening picture everything left of the plant stays hidden, behind the
+  // pot and the man at the table. This is the plant's right edge, and what shows
+  // of the stairs between the posts of the railing.
+  const posts='M524.6 488.6H534.4V526.5L524.6 525ZM538 490.4L542.2 491.6V527.6L538 527Z'
+  const leaves='M524 485.4L524 459.5L523.5 458L519.5 457.8L516.7 455.8L517 452L520.5 448.8L524.5 450.8L522.5 447.6L527.8 447.8L524 445L520.5 445.3L517 448.5L517.2 444L520.4 440.3L524 439.2L528.5 441L533.3 444.5L529.5 438.4L524 436.5L519.5 437.3L517 439.5L520 434.5L526.7 433.3L535 433L542.5 433.6L543.8 429L543.5 424L538.5 421.2L533 421.4L526.7 422L521.5 423.2L519.5 420L523 417.6L529.5 413.6L533 411.5L538.5 411L544 412.3L538.5 407.8L533 407L530 408L535 404.3L529.5 402L523 403.3L517.6 408L516 402V320'
   function edges(world){
     if(painting===world)return
     painting=world
     const at=(a,b)=>lerp(a,b,world), pillar=at(584.5,582.5)
     door=new Path2D(`M${pillar} 415 V380 Q${pillar} 355 ${pillar-14} 340 H665 V415Z`)
-    const edge=world>.5?`${plant} M430 488 V320`:gaps+leaves
+    const edge=world>.5?`${plant} M430 545 V320`:posts+leaves
     steps=new Path2D(`${edge}
       H739 V455 Q${at(735,737)} 460 ${at(735,738)} 483
       Q${at(735,738)} 497 738 501 Q${at(747,749)} ${at(504,507)} ${at(762,749)} ${at(511,544)}
-      Q681 ${at(524,544)} 652 ${at(534,544)} L550 545Z`)
+      Q681 ${at(524,544)} 652 ${at(534,544)} L550 545${world>.5?'':' V492.8 L545 490.4 L540 488 L532 486'}Z`)
   }
   // In the world the balcony group is drawn over the stairs by the engine.
   const skyline=detail>1?null:new Path2D(
