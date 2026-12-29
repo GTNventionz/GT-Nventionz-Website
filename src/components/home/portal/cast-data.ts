@@ -117,7 +117,7 @@ export const BUSINESS_AIMS: Record<string, Record<string, Point>> = {
 export const BUSINESS_NODS: Record<string, Point[]> = {
   host: [[6.75, .8], [8.75, .6], [13.3, .7], [15.4, .8]],
   owner: [[6.3, .8], [15.3, .7], [22.72, .7]],
-  elder: [[3.5, .6], [8.6, .9], [13.05, .7], [21.95, 1], [22.8, .7]],
+  elder: [[8.6, .9], [13.05, .7], [21.95, 1], [22.8, .7]],
 };
 
 // Peak time and size of each hand beat. Palms turn in degrees, dips are in pixels.
