@@ -1,9 +1,8 @@
 # GT Nventionz logo usage
 
 - Canonical geometry: `public/brand/gt-nventionz-logo-source.svg`
-- Full-colour logo (the site uses these): the bulb is gold, everything else is one colour
-  - Porcelain Cobalt canvas: `gt-nventionz-logo-gold-on-light.svg`. Bulb `#FCC50D`, a deeper gold that holds up on a light ground; GT, skyline and NVENTIONZ black
-  - Midnight Cobalt canvas, and over pictures: `gt-nventionz-logo-gold-on-dark.svg` (no ground of its own). Bulb the brand gold `#FFD21A`; GT `#0A0A0A`; skyline and NVENTIONZ white
+- Midnight Cobalt canvas, and over pictures: `gt-nventionz-logo-gold-on-dark.svg` (no ground of its own). Bulb the brand yellow `#FFD21A`; GT `#0A0A0A`; skyline and NVENTIONZ white
+- Porcelain Cobalt canvas: the one-colour black `gt-nventionz-logo-light.svg` for now; a gold version for light grounds is still being designed
 - One-colour logo, where gold can't be printed or shown (single-ink print, embossing, a one-colour stamp): `gt-nventionz-logo-light.svg` (black) and `gt-nventionz-logo-white.svg` (white)
 - Minimum rendered height: 56 CSS pixels
 - Clear space: keep at least 25% of the rendered logo height free on every side

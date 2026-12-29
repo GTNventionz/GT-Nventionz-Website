@@ -14,7 +14,7 @@ export function Logo({ className = "", preloadTheme }: LogoProps) {
       className={`relative inline-block aspect-[92/68] ${className}`}
     >
       <Image
-        src="/brand/gt-nventionz-logo-gold-on-light.svg"
+        src="/brand/gt-nventionz-logo-light.svg"
         alt=""
         aria-hidden="true"
         fill

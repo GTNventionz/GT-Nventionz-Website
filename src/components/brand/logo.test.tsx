@@ -20,7 +20,7 @@ describe("Logo", () => {
     },
   );
 
-  it("shows the gold-bulb logo for each ground", () => {
+  it("shows the black logo on light and the gold-bulb logo on dark", () => {
     render(<Logo />);
 
     const sources = Array.from(
@@ -28,7 +28,7 @@ describe("Logo", () => {
     ).map((image) => image.getAttribute("src") ?? "");
 
     expect(sources).toHaveLength(2);
-    expect(sources[0]).toContain("gt-nventionz-logo-gold-on-light.svg");
+    expect(sources[0]).toContain("gt-nventionz-logo-light.svg");
     expect(sources[1]).toContain("gt-nventionz-logo-gold-on-dark.svg");
   });
 });
