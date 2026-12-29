@@ -20,7 +20,7 @@ const still = { x: 0, y: 0 };
 const approved = {
   table: "18b44aaf98bb726e2da4cf47104993a1692a9e6ee855e436e9adf91b77b2467a",
   founders: "18480573dc327afc58e014a4483810dff07932fc2469b2422cd12eb2a6edb25c",
-  business: "e2cf992910184e5b4eb219d5d82b9d631168bc2bc43d1321e6c3ebff1de34cd1",
+  business: "e07cf8b556d1576c399e514f86657820dc9b1711a927f015730cab86d30d2196",
 };
 
 it.each(groups)("keeps every %s gesture and head turn on its original frame", group => {
@@ -547,8 +547,15 @@ it("brings the touch, the page, the hand, the eyes and the necks to the screen",
   }
   // Body, screen, one arm, three necks, three heads and the older man's hand.
   expect(sent).toHaveLength(10);
-  const rest = show(8);
+  const rest = show(6.2);
   expect(rest.arms.map(c => c.values.baseCell)).toEqual([ARM.poses[0].cell]);
   expect(rest.phone!.values.kept).toBe(1);
-  expect(show(14).phone).toBeUndefined();
+  expect(show(14.6).phone).toBeUndefined();
+  // While she talks one turned head stands in for his face and his neck.
+  const { host } = heads, facing = () => host.turned!.findIndex(({ cell }) => calls.some(c => c.values.baseCell === cell));
+  show(8.5);
+  expect(facing()).toBe(host.turned!.length - 1);
+  expect(calls.some(c => c.values.baseCell === host.cells.base || c.values.baseCell === host.neck.cell)).toBe(false);
+  show(6);
+  expect(facing()).toBe(-1);
 });

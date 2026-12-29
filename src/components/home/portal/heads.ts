@@ -31,7 +31,8 @@ export function expression(head: Head) {
   const edge = new Float32Array(6), { talk, closed, round } = head;
   const rest = { lips: head.lips, upper: head.seam, gap: [0, 0, 0, 0], chin: [0, 0] };
   const paintings = [rest, closed, talk, round], depth = Math.max(...talk.gap);
-  const looks = head.gaze?.looks ?? {}, [first] = Object.keys(looks);
+  // Whoever he has to turn his head to is not among the looks of the painted eyes.
+  const looks = head.gaze?.looks ?? {}, [first] = Object.keys(looks), known = (name: string) => name in looks ? name : first;
   const values = {
     base: head.head, jaw: head.jaw, eyes: head.eyes, warmth: head.warmth ?? 0, strip: head.strip ? 1 : 0, brim: head.brim ?? .3,
     lips: Float32Array.from(paintings.flatMap(p => p.lips)),
@@ -55,6 +56,7 @@ export function expression(head: Head) {
     looks[to].iris.forEach((at, i) => at.forEach((v, n) => { values.travel[2 * i + n] = v - looks[from].iris[i][n]; }));
   }
   function set(jaw: number, lid: number, talking = 0, purse = 0, gaze: Glance = { from: first, to: first, turn: 1 }) {
+    gaze = { ...gaze, from: known(gaze.from), to: known(gaze.to) };
     if (head.gaze) look(gaze);
     const drop = opening(head, jaw), amount = drop / depth, weight = mouths(amount, talking, purse);
     const place = mouths(amount, talking, purse, true);
@@ -159,6 +161,7 @@ export function portrait(who: string, head: Head, parts: PartData[], body: Grid,
   const pins: { i: number; weight: number; at: ReturnType<typeof attachment> }[] = [];
   const locks: number[] = [];
   const face = expression(head), neck = throat(head.neck, body, cols);
+  const turned = (head.turned ?? []).map(at => throat({ ...at, collar: head.neck.collar }, body, cols));
   const hand = head.hand && support(head.hand, body, cols);
   for (let i = 0; i < points.length; i += 2) {
     const x = points[i], y = points[i + 1];
@@ -169,13 +172,14 @@ export function portrait(who: string, head: Head, parts: PartData[], body: Grid,
     if (weight) pins.push({ i, weight, at: attachment(body, cols, x, y) });
   }
 
-  function move(body: Float32Array, poses: Pose[], jaw: number, lid: number, rest = 0, talking = 0, round = 0, gaze?: Glance) {
+  function move(body: Float32Array, poses: Pose[], jaw: number, lid: number, rest = 0, talking = 0, round = 0, gaze?: Glance, facing = 0) {
     face.set(jaw, lid, talking, round, gaze);
     const pose = poses[skull], turn = (pose.turn ?? 0) * rad;
     const lean = (poses[chest].turn ?? 0) * rad;
     const angle = turn + lean, c = Math.cos(angle), s = Math.sin(angle);
     const x = joint(body, 0) + (pose.x ?? 0), y = joint(body, 1) + (pose.y ?? 0);
     const carry = (u: number, v: number): [number, number] => [x + (u - px) * c - (v - py) * s, y + (u - px) * s + (v - py) * c];
+    if (facing) { turned[facing - 1].move(body, carry); return; }
     neck.move(body, carry);
     for (let i = 0; i < points.length; i += 2) {
       const a = points[i] - px, b = points[i + 1] - py;
@@ -198,5 +202,5 @@ export function portrait(who: string, head: Head, parts: PartData[], body: Grid,
       out[i + 1] = mix(out[i + 1], at(body, 1), weight);
     }
   }
-  return { who, mesh, columns, uv: points, out, face, neck, hand, move };
+  return { who, mesh, columns, uv: points, out, face, neck, turned, hand, move };
 }

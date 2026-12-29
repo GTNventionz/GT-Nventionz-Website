@@ -21,7 +21,7 @@ const CLEAR: Record<string, number> = { "table-writer": 1.5, "table-lead": 1.15,
 type Look = { x: number; y: number };
 // The smile giving way to speech, jaw travel and eyelid closure, all 0 to 1.
 // Round lips count up to 1, spread ones down to -1.
-export type Mouth = { talking: number; jaw: number; round: number; lid: number; rest?: number; gaze?: Glance };
+export type Mouth = { talking: number; jaw: number; round: number; lid: number; rest?: number; gaze?: Glance; turned?: number };
 // The eyes on their way from one thing to the next: 0 still there, 1 arrived.
 export type Glance = { from: string; to: string; turn: number };
 
@@ -61,6 +61,13 @@ const JUMP = .07;
 export function gazeAt(gazes: Gaze[], t: number): Glance {
   const i = gazes.findLastIndex(([at]) => at <= t), [at, to] = gazes.at(i)!, [, from] = gazes.at((i < 0 ? gazes.length - 1 : i) - 1)!;
   return { from, to, turn: smooth((t - at + (i < 0 ? LOOP : 0)) / JUMP) };
+}
+
+// A head that turns all the way to somebody, 0 to 1. Its paintings bring their own eyes.
+const FACING = .5;
+export function turnedTo(gazes: Gaze[], target: string, t: number) {
+  const { from, to } = gazeAt(gazes, t), at = gazes.findLast(([start]) => start <= t)?.[0] ?? gazes.at(-1)![0] - LOOP, moved = smooth((t - at) / FACING);
+  return to === target ? moved : from === target ? 1 - moved : 0;
 }
 
 // The eyes lead. The chest and the head set out after them and take their time.
@@ -394,6 +401,7 @@ function stage(picture: Point, data: PartData[], heads: Record<string, Head>, ro
     voices.forEach((voice, i) => {
       looks[voice.who] = { ...mouthAt(t, voice, i + 1), lid: lidAt(t, voice.blinks) };
       if (roles === BUSINESS) looks[voice.who].gaze = gazeAt(BUSINESS_GAZES[voice.who], t);
+      if (heads[voice.who].turned) looks[voice.who].turned = turnedTo(BUSINESS_GAZES[voice.who], "owner", t);
     });
     if (strength !== 1) poses.forEach((pose, i) => {
       const limit = limits[data[i].part] ?? 6;

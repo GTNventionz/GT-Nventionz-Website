@@ -584,7 +584,8 @@ describe("the eyes of the people with the phone", () => {
       const { from, to } = eyes(t)[who].gaze!, speaker = talking(t), label = who + " at " + t.toFixed(2);
       for (const target of [from, to]) {
         expect([...people.filter(id => id !== who), "phone"], label).toContain(target);
-        expect(CASTS.business.heads[who].gaze!.looks[target], label).toBeDefined();
+        // To the woman beside him the host turns his whole head.
+        if (who !== "host" || target !== "owner") expect(CASTS.business.heads[who].gaze!.looks[target], label).toBeDefined();
       }
       if (speaker && speaker !== who) expect([speaker, "phone"], label + " listens to " + speaker).toContain(to);
     }
@@ -598,7 +599,6 @@ describe("the eyes of the people with the phone", () => {
       expect(iris(head, "phone")[1]).toBeGreaterThan(iris(head, look)[1]);
       expect(head.gaze!.looks.phone.upper[0][1]).toBeGreaterThan(head.gaze!.looks[look].upper[0][1]);
     }
-    // She stands behind his cheek. Eyes that turned her way looked out of the picture.
     expect(Object.keys(host.gaze!.looks)).toEqual(["elder", "phone"]);
     expect(iris(owner, "host")[1]).toBeLessThan(iris(owner, "elder")[1] - 3); // he is the taller one
     expect(iris(elder, "owner")[1]).toBeGreaterThan(iris(elder, "host")[1]);
@@ -636,6 +636,20 @@ describe("the eyes of the people with the phone", () => {
       for (const target of Object.keys(aims)) if (target !== "phone") expect(down("phone"), who + " " + target).toBeGreaterThan(down(target));
       for (const [t] of BUSINESS_NODS[who]) expect(faces * (head(t).turn! - head(t - .24).turn!), who + " nods at " + t).toBeGreaterThan(.2);
     }
+  });
+
+  it("meet the woman's while she talks, because the host turns his head to her with his mouth closed", () => {
+    const steps = CASTS.business.heads.host.turned!.length, at = (t: number) => eyes(t).host;
+    for (const [from, to] of BUSINESS.owner.talks) for (let t = from + .25; t < to - .3; t += .05) expect(at(t).turned, String(t)).toBe(1);
+    let before = 0;
+    for (let i = 0; i < LOOP * 60; i++) {
+      const { turned, jaw, talking } = at(i / 60), facing = Math.round(turned! * steps);
+      expect(Math.abs(facing - before), "one painting after the other at " + i / 60).toBeLessThan(2);
+      // Those paintings have no other mouth.
+      if (facing) expect([jaw < .02, talking], "silent at " + i / 60).toEqual([true, 0]);
+      before = facing;
+    }
+    for (const who of ["owner", "elder"]) expect(eyes(8.5)[who].turned).toBeUndefined();
   });
 
   it("stay open while they listen", () => {

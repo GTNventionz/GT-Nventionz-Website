@@ -90,14 +90,13 @@ export const FOUNDERS_TURNS: Record<string, Turn[]> = {
 
 // Who looks at whom in the business scene, and from when. A listener looks at
 // whoever is talking, and everyone looks at the phone when it is touched. The
-// host goes first and the others follow him, never all at once. His head is
-// painted turned away from the woman: eyes that try to reach her meet nobody,
-// so he listens to her with his eyes on the phone.
+// host goes first and the others follow him, never all at once. To the
+// woman beside him he turns his whole head: eyes alone cannot reach her.
 export type Gaze = [at: number, target: string];
 export const BUSINESS_GAZES: Record<string, Gaze[]> = {
   host: [
-    [1.55, "phone"], [2.72, "elder"], [3.42, "phone"], [5.2, "elder"], [7.62, "phone"], [9.55, "elder"], [11.95, "phone"],
-    [14.02, "elder"], [17.3, "phone"], [18.6, "elder"], [19.57, "phone"], [20.75, "elder"], [22.2, "phone"], [23.05, "elder"],
+    [1.55, "phone"], [2.72, "elder"], [3.42, "phone"], [5.2, "elder"], [7.5, "owner"], [8.95, "elder"], [11.85, "owner"],
+    [13.9, "elder"], [17.3, "phone"], [18.6, "elder"], [19.57, "phone"], [20.75, "elder"], [22.2, "phone"], [23.05, "elder"],
   ],
   owner: [
     [1.72, "phone"], [2.95, "host"], [3.75, "phone"], [5.5, "elder"], [7.15, "host"], [9.8, "elder"], [11.45, "host"], [14.22, "elder"],
@@ -110,7 +109,7 @@ export const BUSINESS_GAZES: Record<string, Gaze[]> = {
 };
 // How far the chest and the head go along with the eyes, in degrees.
 export const BUSINESS_AIMS: Record<string, Record<string, Point>> = {
-  host: { elder: [.62, .8], phone: [.95, 1.85] },
+  host: { elder: [.62, .8], phone: [.95, 1.85], owner: [.25, .8] },
   owner: { host: [.5, -1.1], elder: [.75, .5], phone: [.95, 2.1] },
   elder: { host: [-.5, -.1], owner: [-.72, -.9], phone: [-.9, -1.9] },
 };
@@ -230,5 +229,5 @@ export const CREATORS_PARTS: PartData[] = [
 export const BLINKS: Record<string, Record<string, number[]>> = {
   table: { lead: [2.84, 5.88, 8.38, 13.14, 18.23, 20.52, 23.8], maker: [1.22, 5.77, 8.22, 13.64, 17.98, 22.02], writer: [.81, 4.6, 7.93, 13.3, 16.36, 19.12] },
   founders: { guide: [1.11, 4.21, 7.14, 9.56, 12.46, 16.14, 19.47], elder: [.66, 3.42, 6.11, 8.39, 11.28, 13.99, 18.39, 20.64], listener: [3.02, 5.97, 9.01, 11.54, 17.07, 20.33, 23.02] },
-  business: { host: [3.35, 7.55, 12.63, 16.23, 19.5, 22.13], owner: [1.65, 7.08, 11.38, 14.15, 19.68, 22.78], elder: [3.83, 6.55, 11.08, 14.79, 17.55, 22.28] },
+  business: { host: [3.35, 16.23, 19.5, 22.13], owner: [1.65, 7.08, 11.38, 14.15, 19.68, 22.78], elder: [3.83, 6.55, 11.08, 14.79, 17.55, 22.28] },
 };

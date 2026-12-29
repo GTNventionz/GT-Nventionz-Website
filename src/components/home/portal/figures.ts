@@ -63,7 +63,8 @@ export function createFigures({ gl, pick, buffer, bind }: Gl) {
       const skull = piece(rig.mesh, rig.uv, place);
       const neck = piece(rig.neck.mesh, rig.neck.mesh.points, place);
       const hand = rig.hand && piece(rig.hand.mesh, rig.hand.mesh.points, place);
-      return { rig, neck, skull, hand, head };
+      const turned = rig.turned.map(({ mesh }) => piece(mesh, mesh.points, place));
+      return { rig, neck, skull, turned, hand, head, facing: 0 };
     });
     // The host's arm and the screen he touches are pieces too.
     const palm = parts.findIndex(p => p.part === "palm"), chest = parts.findIndex(p => p.who === parts[palm]?.who && p.part === "body");
@@ -82,9 +83,11 @@ export function createFigures({ gl, pick, buffer, bind }: Gl) {
         const { sheet, arm } = arms[poseAt(demo.reach)];
         upload(sheet, arm.out);
       }
-      for (const { rig, neck, skull, hand } of people) {
-        const { jaw, lid, rest, talking, round, gaze } = looks[rig.who];
-        rig.move(out, poses, jaw, lid, rest, talking, round, gaze);
+      for (const person of people) {
+        const { rig, neck, skull, turned, hand } = person, { jaw, lid, rest, talking, round, gaze, turned: side = 0 } = looks[rig.who];
+        person.facing = Math.round(side * turned.length);
+        rig.move(out, poses, jaw, lid, rest, talking, round, gaze, person.facing);
+        if (person.facing) { upload(turned[person.facing - 1], rig.turned[person.facing - 1].out); continue; }
         upload(neck, rig.neck.out);
         upload(skull, rig.out);
         if (hand && rig.hand) upload(hand, rig.hand.out);
@@ -101,7 +104,8 @@ export function createFigures({ gl, pick, buffer, bind }: Gl) {
       if (screen && moved && shown && (shown.slide || shown.reach > .7)) show(screen, true, { ...values, ...shown, press: ARM.press, button: ARM.button }, "phone");
       const pose = moved && shown ? poseAt(shown.reach) : 0;
       if (host) plain(arms[pose].sheet, ARM.poses[pose].at, ARM.poses[pose].cell);
-      for (const { rig, neck, skull, hand, head } of people) {
+      for (const { rig, neck, skull, turned, hand, head, facing } of people) {
+        if (moved && facing) { const { at, cell } = head.turned![facing - 1]; plain(turned[facing - 1], at, cell); continue; }
         if (!moved) rig.face.set(0, 0);
         plain(neck, head.neck.at, head.neck.cell);
         show(skull, moved, { ...values, tex, sheetSize, ...rig.face.values }, "head");
