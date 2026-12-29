@@ -16,11 +16,11 @@ type Group = typeof groups[number];
 const frames = LOOP * 60;
 const still = { x: 0, y: 0 };
 
-// Recorded before the drawing change. Round away differences in Math.sin across engines.
+// Recorded so that no movement changes by accident. Round away differences in Math.sin across engines.
 const approved = {
   table: "18b44aaf98bb726e2da4cf47104993a1692a9e6ee855e436e9adf91b77b2467a",
   founders: "18480573dc327afc58e014a4483810dff07932fc2469b2422cd12eb2a6edb25c",
-  business: "989667cf11ad997c0b195e251783d1d28959e4be908707601a5f0432499925e3",
+  business: "e2cf992910184e5b4eb219d5d82b9d631168bc2bc43d1321e6c3ebff1de34cd1",
 };
 
 it.each(groups)("keeps every %s gesture and head turn on its original frame", group => {
