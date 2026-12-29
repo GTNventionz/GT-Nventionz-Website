@@ -51,7 +51,7 @@ function paint(look: Look, rest: (c: CanvasRenderingContext2D) => void) {
 
 // The app's next two pages: a loaf that is in stock, and the same loaf kept for
 // you. The green tick is drawn on the second one as it appears (shaders.ts).
-function pages() {
+export function pages() {
   const page = (rest: (c: CanvasRenderingContext2D, say: (words: string, y: number, size: number, colour: string, x?: number) => void) => void) => {
     const canvas = document.createElement("canvas");
     canvas.width = W / 2;
@@ -97,14 +97,14 @@ function pages() {
     stock: page((c, say) => {
       block(c, 60, 180, W - 120, 610, "#fdeccb", 60);
       loaf(c);
-      block(c, 128, 875, 76, 76, "#2a9d4a", 38);
-      say("In stock", 917, 158, "#1c2333", 560);
+      block(c, 78, 871, 84, 84, "#2a9d4a", 42);
+      say("In stock", 917, 186, "#1c2333", 560);
       block(c, 60, 1035, W - 120, 225, "#3f70ea");
-      say("Reserve", 1152, 128, "#ffffff");
+      say("Reserve", 1152, 168, "#ffffff");
       for (const y of [1330, 1430]) block(c, 60, y, W - (y > 1400 ? 380 : 120), 52, "#d5d9e6", 26);
     }),
     reserved: page((c, say) => {
-      say("Reserved", 1115, 176, "#1c2333");
+      say("Reserved", 1115, 192, "#1c2333");
       block(c, 230, 1265, W - 460, 52, "#d5d9e6", 26);
       block(c, 330, 1365, W - 660, 52, "#d5d9e6", 26);
     }),

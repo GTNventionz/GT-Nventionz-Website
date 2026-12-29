@@ -90,12 +90,14 @@ export const FOUNDERS_TURNS: Record<string, Turn[]> = {
 
 // Who looks at whom in the business scene, and from when. A listener looks at
 // whoever is talking, and everyone looks at the phone when it is touched. The
-// host goes first and the others follow him, never all at once.
+// host goes first and the others follow him, never all at once. His head is
+// painted turned away from the woman: eyes that try to reach her meet nobody,
+// so he listens to her with his eyes on the phone.
 export type Gaze = [at: number, target: string];
 export const BUSINESS_GAZES: Record<string, Gaze[]> = {
   host: [
-    [1.55, "phone"], [2.72, "elder"], [3.42, "phone"], [5.2, "elder"], [7.62, "owner"], [9.55, "elder"], [11.95, "owner"],
-    [14.02, "elder"], [17.3, "phone"], [18.6, "elder"], [19.57, "phone"], [20.75, "elder"], [22.2, "owner"], [23.05, "elder"],
+    [1.55, "phone"], [2.72, "elder"], [3.42, "phone"], [5.2, "elder"], [7.62, "phone"], [9.55, "elder"], [11.95, "phone"],
+    [14.02, "elder"], [17.3, "phone"], [18.6, "elder"], [19.57, "phone"], [20.75, "elder"], [22.2, "phone"], [23.05, "elder"],
   ],
   owner: [
     [1.72, "phone"], [2.95, "host"], [3.75, "phone"], [5.5, "elder"], [7.15, "host"], [9.8, "elder"], [11.45, "host"], [14.22, "elder"],
@@ -106,10 +108,9 @@ export const BUSINESS_GAZES: Record<string, Gaze[]> = {
     [14.86, "phone"], [15.62, "host"], [17.62, "phone"], [19.02, "host"], [19.9, "phone"], [21.4, "host"], [22.35, "owner"], [23.13, "host"],
   ],
 };
-// How far the chest and the head go along with the eyes, in degrees. The host
-// is the tallest: he bows to the woman beside him.
+// How far the chest and the head go along with the eyes, in degrees.
 export const BUSINESS_AIMS: Record<string, Record<string, Point>> = {
-  host: { elder: [.62, .8], phone: [.95, 1.85], owner: [-.45, 1.75] },
+  host: { elder: [.62, .8], phone: [.95, 1.85] },
   owner: { host: [.5, -1.1], elder: [.75, .5], phone: [.95, 2.1] },
   elder: { host: [-.5, -.1], owner: [-.72, -.9], phone: [-.9, -1.9] },
 };

@@ -280,12 +280,12 @@ void main() {
   const vec2 SIZE = vec2(1., 2.11);
   vec2 p = q * SIZE; soft = .7 * length(fwidth(p));
   vec4 c = vec4(0.);
-  // The next page comes in from the right and leaves the same way.
+  // The next page comes in from the right. In the end it empties, and the first one is there again.
   float x = q.x - 1. + slide;
   if (slide > 0.) {
     over(c, vec3(.05, .06, .12), .3 * exp(min(x, 0.) * 11.) * step(x, 0.) * (1. - slide));
     vec2 at = vec2(clamp(x, 0., 1.), q.y);
-    // The words of one page go before the next ones come.
+    // What is on one page goes before the next comes.
     const vec3 BLANK = vec3(.945, .949, .973);
     vec3 page = kept < .4 ? mix(texture(stock, at).rgb, BLANK, kept / .4) : mix(BLANK, texture(reserved, at).rgb, kept / .6 - .667);
     if (kept > 0.) {
@@ -297,11 +297,12 @@ void main() {
       if (first > 0.) page = mix(page, vec3(1.), line(d, a, mix(a, b, max(first, .01)), .027));
       if (second > 0.) page = mix(page, vec3(1.), line(d, b, mix(b, e, max(second, .01)), .027));
     }
+    page = mix(page, BLANK, smoothstep(0., .5, fade));
     over(c, page * .97, smoothstep(-soft, soft, x));
-    c *= 1. - fade;
+    c *= 1. - smoothstep(.5, 1., fade);
   }
   // The button goes down under the finger, and a ring spreads from there.
-  float blue = block(p, button.xy, button.zw, .046) * (1. - kept);
+  float blue = block(p, button.xy, button.zw, .046) * (1. - smoothstep(0., .4, kept));
   over(c, vec3(.02, .05, .25), .26 * touch * blue);
   if (ring > 0.) {
     float far = length(p - press);

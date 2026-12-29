@@ -158,7 +158,7 @@ function emphasis(t: number, { start, beats }: Line) {
 }
 
 // Each move begins where the last one ended. The head catches up, passes
-// the chest a little and settles. The host takes longer to lean over the phone.
+// the chest a little and settles.
 function turnAt(keys: Turn[], t: number, head: boolean, passHead = false) {
   t = wrap(t - keys[0][0]) + keys[0][0];
   let from = keys.at(-1)![head ? 3 : 2];
@@ -167,7 +167,7 @@ function turnAt(keys: Turn[], t: number, head: boolean, passHead = false) {
     if (elapsed <= 0) break;
     const to = head ? gaze : chest;
     const travel = head ? headTime ?? Math.max(.35, duration - .12) : duration;
-    const overshoot = head && passHead && duration < 1 && Math.abs(to - from) > .65;
+    const overshoot = head && passHead && Math.abs(to - from) > .65;
     if (elapsed < travel + (overshoot ? .18 : 0)) {
       const pass = overshoot ? .46 * Math.sign(to - from) * pulse(elapsed, travel, .26, .18) : 0;
       return from + (to - from) * smooth(elapsed / travel) + pass;
@@ -213,7 +213,7 @@ function stage(picture: Point, data: PartData[], heads: Record<string, Head>, ro
   const lines = linesFor(roles);
   const script = roles === BUSINESS ? "business" : roles === TABLE ? "table" : "founders";
   const voices = Object.entries(roles).map(([who, { laughs, chuckle }]) => ({
-    who, laughs, chuckle, blinks: BLINKS[script][who], clear: CLEAR[`${script}-${who}`], narrow: roles === BUSINESS ? .06 : .17,
+    who, laughs, chuckle, blinks: BLINKS[script][who], clear: CLEAR[`${script}-${who}`], narrow: roles === BUSINESS ? .06 : undefined,
     phrases: lines.filter(line => line.who === who).map(({ start, end, beats, turn }): Phrase =>
       ({ span: [start, end], sounds: speak(LINES[`${script}-${who}`][turn], [start, end], beats) })),
   }));

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { createRequire } from "node:module";
 import { CASTS, LOOP } from "./cast";
 import { ARM, TAPS } from "./demo";
 import { createFigures } from "./figures";
@@ -9,6 +10,7 @@ import { SHADERS } from "./shaders";
 import { bindSkin, distance, grid, type Point } from "./skin";
 import { clamp, mix, smooth } from "./timeline";
 
+const fromNext = createRequire(createRequire(import.meta.url).resolve("next"));
 const groups = ["table", "founders", "business"] as const;
 type Group = typeof groups[number];
 const frames = LOOP * 60;
@@ -486,6 +488,40 @@ it("moves the painted eyes from one look to the next, with their lids", () => {
     }
   }
   expect(SHADERS.head[1]).toContain("if (seeing > 0. && within(eyeBox)) v = look(v, level);");
+});
+
+// The numbers say where each painted pair of eyes points. The picture has to agree.
+it("has an iris painted where each look says it is", async () => {
+  const { data, info } = await fromNext("sharp")("public/world/business-heads.webp").removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const light = (x: number, y: number) => { const k = (Math.round(y) * info.width + Math.round(x)) * info.channels; return (data[k] + data[k + 1] + data[k + 2]) / 3; };
+  for (const [who, { gaze, head, cells: { base } }] of Object.entries(CASTS.business.heads)) for (const [name, { cell, iris }] of Object.entries(gaze!.looks)) {
+    const label = `${who} to ${name}`, on = (sheet: number[], box: number[], p: number[]) => p.map((v, n) => sheet[n] + (v - box[n]) * sheet[n + 2] / box[n + 2]);
+    // It lies over the face at rest: along its edge the two are the same painting.
+    const [x0, y0, w, h] = gaze!.at, edge: number[] = [];
+    for (let i = 2; i < w - 2; i++) for (const y of [y0 + 1.5, y0 + h - 1.5]) edge.push(Math.abs(light(...on(cell, gaze!.at, [x0 + i, y]) as Point) - light(...on(base, head, [x0 + i, y]) as Point)));
+    expect(edge.reduce((a, b) => a + b) / edge.length, label).toBeLessThan(6);
+    for (const [x, y] of iris) {
+      const [cx, cy] = on(cell, gaze!.at, [x, y]);
+      let ink = 0, dx = 0, dy = 0, white = 0;
+      for (let j = -10; j <= 10; j++) for (let i = -10; i <= 10; i++) if (i * i + j * j <= 100) {
+        const here = light(cx + i, cy + j), dark = Math.max(0, 80 - here);
+        [ink, dx, dy, white] = [ink + dark, dx + i * dark, dy + j * dark, Math.max(white, here)];
+      }
+      expect(light(cx, cy), label).toBeLessThan(75);
+      expect(white, label).toBeGreaterThan(110);
+      expect(Math.hypot(dx, dy) / ink, label).toBeLessThan(4.5); // two painting pixels
+    }
+  }
+  // And the shader ends on the painting of the new look.
+  expect(SHADERS.head[1]).toContain("glance >= 1. ? readCell(eyeCell[1], eyeBox, q, level)");
+  expect(SHADERS.head[1]).toContain("return mix(seen, rest, smoothstep(.12, .5, lid));");
+});
+
+it("lays the touched pages over the painted one: in stock first, then reserved", () => {
+  const [, phone] = SHADERS.phone;
+  expect(phone).toMatch(/kept < \.4 \? mix\(texture\(stock, at\)\.rgb, BLANK, .*\) : mix\(BLANK, texture\(reserved, at\)\.rgb, /);
+  expect(phone).toContain("over(c, page * .97, smoothstep(-soft, soft, x));");
+  expect(phone).toContain("float x = q.x - 1. + slide;");
 });
 
 it("brings the touch, the page, the hand, the eyes and the necks to the screen", () => {

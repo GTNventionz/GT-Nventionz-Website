@@ -50,7 +50,7 @@ export function demoAt(t: number): Demo {
   return now;
 }
 
-// Five paintings of the same arm, from the open palm to the touch: where wrist
+// Seven paintings of the same arm, from the open palm to the touch: where wrist
 // and fingertip are in each, and the way they take, which is a little smoother.
 type Arm = { at: Box; cell: Box; wrist: Point; tip: Point };
 export const ARM = {
@@ -60,26 +60,24 @@ export const ARM = {
   press: [.406, 1.266] as Point,
   button: [.5, 1.273, .43, .125],
   poses: [
-    { at: [480, 465.33, 376, 263.33], cell: [4, 1737, 564, 395], wrist: [687, 576], tip: [842, 507] }, // open
-    { at: [480, 459.33, 333.33, 262], cell: [574, 1737, 500, 393], wrist: [678.6, 563], tip: [809.4, 488.7] }, // turn
+    { at: [480, 465.33, 376, 263.33], cell: [534, 1737, 564, 395], wrist: [687, 576], tip: [842, 507] }, // open
+    { at: [480, 464.67, 349.33, 266], cell: [4, 1737, 524, 399], wrist: [683, 574.5], tip: [825.3, 505.9] }, // close
+    { at: [480, 462.67, 334.67, 262], cell: [1104, 1737, 502, 393], wrist: [685, 565], tip: [811.6, 507.9] }, // curl
+    { at: [480, 459.33, 333.33, 262], cell: [4, 2142, 500, 393], wrist: [678.6, 563], tip: [809.4, 488.7] }, // turn
     { at: [480, 450.67, 324, 268.67], cell: [1096, 1279, 486, 403], wrist: [674.6, 555], tip: [798, 458] }, // mid
     { at: [480, 445.33, 329.33, 276.67], cell: [596, 1279, 494, 415], wrist: [686.7, 553], tip: [804.5, 450.8] }, // near
     { at: [481.33, 415.33, 390.67, 301.33], cell: [4, 1279, 586, 452], wrist: [733, 539], tip: [866.5, 423] }, // tap
   ] as Arm[],
   way: {
-    wrist: [[687, 576], [683, 565], [686, 556], [706, 548], [733, 539]] as Point[],
-    tip: [[842, 507], [822, 489], [814, 463], [831, 443], [866.5, 423]] as Point[],
+    wrist: [[687, 576], [684, 572.5], [682.5, 568], [683, 563], [687, 556], [706, 548], [733, 539]] as Point[],
+    tip: [[842, 507], [829, 506], [818, 501], [814, 486], [814, 464], [831, 443], [866.5, 423]] as Point[],
   },
 };
 const LAST = ARM.poses.length - 1;
 
-// How much of each painting shows. The next one comes in over the last before that goes.
-export function shares(reach: number) {
-  return ARM.poses.map((_, i) => {
-    const comes = i ? smooth((reach * LAST - i + .6) / .1) : 1, goes = i < LAST ? smooth((reach * LAST - i - .5) / .1) : 0;
-    return comes * (1 - goes);
-  });
-}
+// The painting that shows: always one, or there are fingers of two hands. The
+// next one takes over with its wrist and its fingertip in the same places.
+export const poseAt = (reach: number) => Math.round(reach * LAST);
 
 // A curve through all five places.
 function along(places: Point[], reach: number): Point {
@@ -128,13 +126,12 @@ export function presenter(body: Grid, cols: number, palm: Point) {
       tip[n] += pull;
     }
     const [x, y] = less(wrist, start), long = Math.hypot(x, y), [hx, hy] = less(tip, wrist);
-    shares(reach).forEach((share, i) => {
-      if (share) arms[i].vertices.forEach((v, j) => {
-        const base = v.fore < 1 ? v.at(points) : v.p;
-        const fore = [start[0] + v.along * x - v.across * y / long, start[1] + v.along * y + v.across * x / long];
-        const hand = [wrist[0] + v.out * hx - v.side * hy, wrist[1] + v.out * hy + v.side * hx];
-        for (let n = 0; n < 2; n++) arms[i].out[2 * j + n] = mix(mix(base[n], fore[n], v.fore), hand[n], v.hand);
-      });
+    const { out, vertices } = arms[poseAt(reach)];
+    vertices.forEach((v, j) => {
+      const base = v.fore < 1 ? v.at(points) : v.p;
+      const fore = [start[0] + v.along * x - v.across * y / long, start[1] + v.along * y + v.across * x / long];
+      const hand = [wrist[0] + v.out * hx - v.side * hy, wrist[1] + v.out * hy + v.side * hx];
+      for (let n = 0; n < 2; n++) out[2 * j + n] = mix(mix(base[n], fore[n], v.fore), hand[n], v.hand);
     });
   }
 

@@ -1,5 +1,5 @@
 import { CASTS } from "./cast";
-import { createEngine, type Frame } from "./engine";
+import { createEngine, OPENING, type Frame } from "./engine";
 import { CREW, SCENES } from "./scenes";
 import { COLUMN, SCREEN, SUNRISE } from "./timeline";
 
@@ -20,7 +20,9 @@ vi.mock("./gl", () => ({
   }),
 }));
 vi.mock("./outlines", () => ({ measureOutlines: () => ({ texture: {}, fromGlass: () => 0 }) }));
-vi.mock("./screens", () => ({ drawScreens: () => ({ sketch: {}, app: {}, stock: {}, reserved: {} }) }));
+vi.mock("./screens", () => ({ drawScreens: () => ({ sketch: { src: "sketch" }, app: { src: "app" }, stock: { src: "stock" }, reserved: { src: "reserved" } }),
+  pages: () => ({ stock: { src: "stock again" }, reserved: { src: "reserved again" } }),
+}));
 vi.mock("./lights", () => ({ createLights: () => new Proxy({ path }, { get: (target, key) => Reflect.get(target, key) ?? (() => {}) }) }));
 vi.mock("./figures", () => ({
   createFigures: () => ({
@@ -166,13 +168,34 @@ describe("opening the glass", () => {
     for (let round = 0; round < 12; round++) { waiting.splice(0).forEach(({ arrive }) => arrive()); await settle(); }
     const poses = (p: number, time: number) => { engine.draw({ ...frame(p), time }); return bendTo.mock.lastCall!; };
     const turns = (list: { turn?: number }[]) => list.map(({ turn = 0 }) => +turn.toFixed(5)), at = (t: number) => turns(draw(t, { x: 0, y: 0 }).poses);
-    expect(turns(poses(8.4, 100)[0])).toEqual(at(23.7));
-    expect(turns(poses(8.4, 101)[0])).toEqual(at(24.7));
+    expect(turns(poses(8.4, 100)[0])).toEqual(at(OPENING));
+    expect(turns(poses(8.4, 101)[0])).toEqual(at(OPENING + 1));
+    expect(shown.findLast(values => "stock" in values)).toMatchObject({ stock: { of: "stock" }, reserved: { of: "reserved" } });
     expect(poses(8.4, 105)[2]).toMatchObject({ slide: 1, fade: 0 });
     expect(poses(SCREEN[1], 105)[2].fade).toBe(1); // on the way back to the sketch
     poses(5.95, 106);
     poses(5.95, 107);
-    expect(turns(poses(8.4, 200)[0])).toEqual(at(23.7));
+    expect(turns(poses(8.4, 200)[0])).toEqual(at(OPENING));
+    // Someone who scrolls slowly still sees his finger change the page, from the first touch on.
+    poses(5.95, 201);
+    poses(5.95, 202);
+    let before = 0, touched = false;
+    for (let i = 0; i < 60 * 14; i++) {
+      const demo = poses(Math.min(8.4, 7.2 + 1.2 * i / 600), 300 + i / 60)[2], page = demo.slide * (1 - demo.fade);
+      if (page > before && before === 0) touched = demo.touch > .5;
+      if (page > 0) expect(touched, "a page came by itself after " + i / 60).toBe(true);
+      before = page;
+    }
+    expect(touched).toBe(true);
+  });
+
+  it("writes the pages of the phone again in the page's own letters, should those come late", async () => {
+    vi.stubGlobal("document", Object.assign(document, { fonts: { status: "loading", ready: Promise.resolve() } }));
+    const engine = start();
+    for (let round = 0; round < 12; round++) { waiting.splice(0).forEach(({ arrive }) => arrive()); await settle(); }
+    engine.draw(frame(1.6));
+    expect(shown.find(values => "stock" in values)).toMatchObject({ stock: { of: "stock again" }, reserved: { of: "reserved again" } });
+    Reflect.deleteProperty(document, "fonts");
   });
 
   it("keeps the guide moving across the column and sunrise cuts", async () => {

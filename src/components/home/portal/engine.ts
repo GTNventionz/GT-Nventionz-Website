@@ -11,7 +11,7 @@ import { measureOutlines } from "./outlines";
 import { createPace } from "./pace";
 import { createPictures, type Picture } from "./pictures";
 import { CREW, fromArt, PHONE, PHONE_WIDTH, SCENES, SKETCH, WIDE, type Full, type Layer } from "./scenes";
-import { drawScreens } from "./screens";
+import { drawScreens, pages } from "./screens";
 import { SHADERS } from "./shaders";
 import type { Point } from "./skin";
 import { COLUMN, END, GLASS, HANDOVER, SCREEN, SUNRISE, clamp, mix, ramp, smooth } from "./timeline";
@@ -28,7 +28,7 @@ const COMPANY = [
   ...SCENES[0].layers.flatMap(({ picture, cast }) => cast ? [picture, `${cast}-heads`] : [picture]),
   CREW.rail, ...CREW.groups.flatMap(({ cast, picture }) => [picture, `${cast}-heads`]),
 ];
-const OPENING = 23.7; // the moment of their loop at which you come upon the people with the phone: he is about to speak
+export const OPENING = 23.9; // the moment of their loop at which you come upon the people with the phone: he is about to speak
 const FINE_CREW = 2.4; // the sharpest the people on the balconies are ever drawn, px per unit
 const soft = (t: number) => t < .5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
 const idle = () => new Promise<void>(done => {
@@ -93,7 +93,7 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
   // They have words on them. Draw them again if the page's own letters come later.
   if (document.fonts?.status === "loading") void document.fonts.ready.then(() => {
     if (gone) return;
-    const again = drawScreens();
+    const again = pages();
     g.fill(stock, again.stock, { mip: true });
     g.fill(reserved, again.reserved, { mip: true });
   });
@@ -354,14 +354,17 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
     blend.over();
     if (where.shadow) figures.show(figures.flat, false, { ...values, ...where.shadow, shadow: .62, alpha: here * smooth(enter * 2) });
     if (!layer.cast) { figures.show(figures.flat, false, values); return; }
-    // Whoever arrives at the phone sees its story from the start.
+    // Whoever arrives at the phone sees its story from the start. As long as the
+    // app has not yet become that phone, the three wait: a calm second, back and forth.
     if (layer.cast === "business") {
-      if (turn - met > 1) began = t - OPENING;
+      if (turn - met > 1) { began = t - OPENING; came = t; waiting = true; }
       met = turn;
+      if (waiting) began = t - OPENING - .5 + .5 * Math.cos(2 * (t - came));
+      waiting &&= now.p < SCREEN[1];
     }
     drawPeople(layer.cast, where.full, layer.cast === "business" && !now.held ? t - began : t, pointer.near * enter, 1, values);
   }
-  let met = -9, began = 0; // the last frame that showed the people with the phone, and when their story began
+  let met = -9, came = 0, began = 0, waiting = false; // the last frame that showed the people with the phone, when that began, and their story
   // Someone who arrives after the glass could open fades in.
   const arriving = ({ born }: Picture) => now.dt && born > opened ? smooth((performance.now() - born) / 500) : 1;
   // A group in conversation. `watch`: how much they notice the pointer, 0..1.

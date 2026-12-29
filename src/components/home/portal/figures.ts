@@ -1,5 +1,5 @@
 import { CASTS, type CastName, type Mouth } from "./cast";
-import { ARM, presenter, shares, type Demo } from "./demo";
+import { ARM, poseAt, presenter, type Demo } from "./demo";
 import type { Gl, Uniforms } from "./gl";
 import { portrait } from "./heads";
 import { SHEETS } from "./heads-data";
@@ -79,7 +79,8 @@ export function createFigures({ gl, pick, buffer, bind }: Gl) {
         host.move(out, demo, poses[palm], (poses[chest].turn ?? 0) * Math.PI / 180);
         host.screen.lay(out);
         upload(screen!, host.screen.out);
-        shares(demo.reach).forEach((share, i) => { if (share) upload(arms[i].sheet, arms[i].arm.out); });
+        const { sheet, arm } = arms[poseAt(demo.reach)];
+        upload(sheet, arm.out);
       }
       for (const { rig, neck, skull, hand } of people) {
         const { jaw, lid, rest, talking, round, gaze } = looks[rig.who];
@@ -95,11 +96,11 @@ export function createFigures({ gl, pick, buffer, bind }: Gl) {
       if (people.length && !tex) return;
       show(body, moved, values);
       // A piece that only moves, with nothing on it that changes.
-      const plain = (sheet: Sheet, base: Box, baseCell: Box, share = 1) =>
-        show(sheet, moved, { ...values, alpha: (values.alpha as number ?? 1) * share, tex, sheetSize, base, baseCell, lid: 0, speaking: 0, seeing: 0 }, "head");
+      const plain = (sheet: Sheet, base: Box, baseCell: Box) =>
+        show(sheet, moved, { ...values, tex, sheetSize, base, baseCell, lid: 0, speaking: 0, seeing: 0 }, "head");
       if (screen && moved && shown && (shown.slide || shown.reach > .7)) show(screen, true, { ...values, ...shown, press: ARM.press, button: ARM.button }, "phone");
-      const share = moved && shown ? shares(shown.reach) : [1];
-      arms.forEach(({ sheet }, i) => { if (share[i]) plain(sheet, ARM.poses[i].at, ARM.poses[i].cell, share[i]); });
+      const pose = moved && shown ? poseAt(shown.reach) : 0;
+      if (host) plain(arms[pose].sheet, ARM.poses[pose].at, ARM.poses[pose].cell);
       for (const { rig, neck, skull, hand, head } of people) {
         if (!moved) rig.face.set(0, 0);
         plain(neck, head.neck.at, head.neck.cell);

@@ -595,10 +595,11 @@ describe("the eyes of the people with the phone", () => {
     for (const head of [host, owner, elder]) for (const look of Object.keys(head.gaze!.looks)) {
       // The phone is lower than every face, and the lids come down with the look.
       if (look === "phone") continue;
-      if (head !== host || look !== "owner") expect(iris(head, "phone")[1]).toBeGreaterThan(iris(head, look)[1]);
+      expect(iris(head, "phone")[1]).toBeGreaterThan(iris(head, look)[1]);
       expect(head.gaze!.looks.phone.upper[0][1]).toBeGreaterThan(head.gaze!.looks[look].upper[0][1]);
     }
-    expect(iris(host, "owner")[0]).toBeLessThan(iris(host, "elder")[0] - 3); // she stands on his other side
+    // She stands behind his cheek. Eyes that turned her way looked out of the picture.
+    expect(Object.keys(host.gaze!.looks)).toEqual(["elder", "phone"]);
     expect(iris(owner, "host")[1]).toBeLessThan(iris(owner, "elder")[1] - 3); // he is the taller one
     expect(iris(elder, "owner")[1]).toBeGreaterThan(iris(elder, "host")[1]);
   });

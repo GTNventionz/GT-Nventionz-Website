@@ -1,6 +1,7 @@
 import { CASTS, LOOP } from "./cast";
 import { BUSINESS } from "./cast-data";
-import { ARM, POINTS, presenter, shares, TAPS } from "./demo";
+import { ARM, POINTS, poseAt, presenter, TAPS } from "./demo";
+import { OPENING } from "./engine";
 import { attachment } from "./heads";
 import { BUSINESS_FULL, CREW, PHONE, type Full } from "./scenes";
 import { bindSkin, grid, type Point } from "./skin";
@@ -47,7 +48,7 @@ it("draws the finger back to show the page, and points without touching", () => 
 });
 
 it("shows the first page when you arrive and when the loop starts again", () => {
-  for (const t of [0, .5, 2.2, LOOP - .14, LOOP - .01]) expect(at(t), String(t)).toMatchObject({ slide: 0, kept: 0 });
+  for (const t of [0, .5, 2.2, OPENING, LOOP - .01]) expect(at(t), String(t)).toMatchObject({ slide: 0, kept: 0 });
 });
 
 function stage(strength: number, full?: Full) {
@@ -72,7 +73,7 @@ it.each(views)("puts the fingertip on the button at every touch (%s)", (_, stren
   const finger = spot(tap, [place[0] - 1, place[1] + 1.5]), button = attachment(mesh, cols, ...place);
   const gap = () => Math.hypot(finger(out, 0) - button(body, 0), finger(out, 1) - button(body, 1));
   for (const t of touches) {
-    expect(shares(set(t).reach)).toEqual([0, 0, 0, 0, 1]);
+    expect(poseAt(set(t).reach)).toBe(tap);
     expect(gap(), "touching at " + t).toBeLessThan(3);
     for (const other of [t - .25, t + .4]) {
       set(other);
@@ -81,29 +82,24 @@ it.each(views)("puts the fingertip on the button at every touch (%s)", (_, stren
   }
 });
 
-it.each(views)("moves the arm without a jump and always shows one whole hand (%s)", (_, strength, full) => {
-  const { rig, spot, set } = stage(strength, full), last = rig.arms.map(({ out }) => out.slice());
-  const tips = ARM.poses.map(({ tip }, i) => spot(i, [tip[0] - 2, tip[1] + 2]));
-  let before = shares(set(0).reach);
+it.each(views)("moves the arm without a jump, one hand at a time (%s)", (_, strength, full) => {
+  const { rig, spot, set } = stage(strength, full), joints = ARM.poses.map(({ wrist, tip }, i) => [spot(i, wrist), spot(i, [tip[0] - 2, tip[1] + 2])]);
+  const places = (i: number) => joints[i].map(joint => [joint(rig.arms[i].out, 0), joint(rig.arms[i].out, 1)]);
+  let before = poseAt(set(0).reach), last = places(before), was = rig.arms[before].out.slice(), changes = 0;
   for (let i = 1; i <= LOOP * 60; i++) {
-    rig.arms.forEach(({ out }, k) => last[k].set(out));
-    const now = shares(set(i / 60).reach), seen = now.flatMap((share, k) => share ? [k] : []);
-    expect(Math.max(...now)).toBe(1);
-    // Two paintings at once are neighbours, with their fingertips in one place.
-    expect(seen.length).toBeLessThanOrEqual(2);
-    if (seen.length === 2) {
-      const [a, b] = seen.map(k => [tips[k](rig.arms[k].out, 0), tips[k](rig.arms[k].out, 1)]);
-      expect(seen[1] - seen[0]).toBe(1);
-      expect(Math.hypot(a[0] - b[0], a[1] - b[1]), "at " + i / 60).toBeLessThan(5);
-    }
-    rig.arms.forEach(({ out }, k) => {
-      if (!now[k] || !before[k]) return;
+    const pose = poseAt(set(i / 60).reach), now = places(pose), { out } = rig.arms[pose], label = `painting ${pose} at ${i / 60}`;
+    // No painting is left out, and the next one goes on where the last one was: the same wrist, the same finger.
+    expect(Math.abs(pose - before), label).toBeLessThan(2);
+    now.forEach(([x, y], k) => expect(Math.hypot(x - last[k][0], y - last[k][1]), label).toBeLessThan(9));
+    if (pose !== before) changes++;
+    else {
       let most = 0;
-      for (let j = 0; j < out.length; j++) most = Math.max(most, Math.abs(out[j] - last[k][j]));
-      expect(most, `painting ${k} at ${i / 60}`).toBeLessThan(9);
-    });
-    before = now;
+      for (let j = 0; j < out.length; j++) most = Math.max(most, Math.abs(out[j] - was[j]));
+      expect(most, label).toBeLessThan(9);
+    }
+    [before, last, was] = [pose, now, out.slice()];
   }
+  expect(changes).toBe(4 * tap); // there and back, twice
 });
 
 it("is the painting itself with an open palm and at the touch", () => {
