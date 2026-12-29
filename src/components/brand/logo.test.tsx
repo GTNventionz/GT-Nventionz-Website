@@ -19,4 +19,16 @@ describe("Logo", () => {
       ).toHaveLength(2);
     },
   );
+
+  it("shows the gold-bulb logo for each ground", () => {
+    render(<Logo />);
+
+    const sources = Array.from(
+      document.querySelectorAll<HTMLImageElement>('img[aria-hidden="true"]'),
+    ).map((image) => image.getAttribute("src") ?? "");
+
+    expect(sources).toHaveLength(2);
+    expect(sources[0]).toContain("gt-nventionz-logo-gold-on-light.svg");
+    expect(sources[1]).toContain("gt-nventionz-logo-gold-on-dark.svg");
+  });
 });
