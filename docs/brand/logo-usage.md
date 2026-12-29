@@ -7,4 +7,4 @@
 - Clear space: keep at least 25% of the rendered logo height free on every side
 - Preserve the 132:101 aspect ratio; do not crop, stretch, rotate, outline, or redraw the mark
 - The supplied PNG is reference-only and must not be used in production
-- Favicon exception: the tab icon (`src/app/icon.svg`, `favicon.ico`) is the outline of the logo's bulb, solid, without the GT, with the base simplified for 16 px, white on `#0A0A0A`; the home-screen icon (`apple-icon.png`) is the full bulb
+- Favicon exception: the tab icon (`src/app/icon.svg`, `favicon.ico`) is the outline of the logo's bulb, solid, without the GT, with the base simplified for small sizes, white on `#0A0A0A`; the home-screen icon (`apple-icon.png`) is the full bulb
