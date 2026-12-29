@@ -52,7 +52,7 @@ export function SiteHeader({ initialTheme }: { initialTheme: Theme }) {
   return (
     <header
       data-testid="site-header"
-      className="dark sticky top-0 z-40 bg-[var(--header-background)]"
+      className="sticky top-0 z-40 bg-[var(--header-background)]"
     >
       <div
         data-testid="site-header-inner"
@@ -63,7 +63,10 @@ export function SiteHeader({ initialTheme }: { initialTheme: Theme }) {
           aria-label="GT Nventionz home"
           className="mr-auto shrink-0 rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
         >
-          <Logo className="h-[48px] w-[56px] min-[360px]:h-[56px] min-[360px]:w-[74px] lg:h-[68px] lg:w-[92px]" />
+          <Logo
+            className="h-[48px] w-[56px] min-[360px]:h-[56px] min-[360px]:w-[74px] lg:h-[68px] lg:w-[92px]"
+            preloadTheme={initialTheme}
+          />
         </Link>
         <div className="flex items-center lg:absolute lg:left-1/2 lg:-translate-x-1/2 lg:gap-3 xl:gap-6">
         <nav

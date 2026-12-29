@@ -11,26 +11,6 @@ import { AUDIENCE_SESSION_KEY } from "@/lib/audience";
 import { SiteShell } from "./site-shell";
 
 describe("SiteShell", () => {
-  it.each(["light", "dark"] as const)(
-    "gives the header a black band with the gold logo in the %s theme",
-    (initialTheme) => {
-      render(
-        <SiteShell initialTheme={initialTheme}>
-          <h1>Page title</h1>
-        </SiteShell>,
-      );
-
-      const header = screen.getByTestId("site-header");
-      expect(header).toHaveClass("dark");
-      expect(
-        header.querySelector('img[src*="gt-nventionz-logo-gold-on-dark.svg"]'),
-      ).not.toBeNull();
-      expect(
-        header.querySelector('img[src*="gt-nventionz-logo-light.svg"]'),
-      ).toBeNull();
-    },
-  );
-
   it("exposes direct, accessible navigation around main content", () => {
     render(
       <SiteShell initialTheme="light">

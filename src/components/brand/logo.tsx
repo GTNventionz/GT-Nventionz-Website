@@ -1,11 +1,12 @@
 import Image from "next/image";
+import type { Theme } from "@/lib/theme";
 
 interface LogoProps {
   className?: string;
+  preloadTheme?: Theme;
 }
 
-// The header is a black band in both themes, so the gold logo always has black behind it.
-export function Logo({ className = "" }: LogoProps) {
+export function Logo({ className = "", preloadTheme }: LogoProps) {
   return (
     <span
       role="img"
@@ -13,13 +14,23 @@ export function Logo({ className = "" }: LogoProps) {
       className={`relative inline-block aspect-[92/68] ${className}`}
     >
       <Image
+        src="/brand/gt-nventionz-logo-light.svg"
+        alt=""
+        aria-hidden="true"
+        fill
+        preload={preloadTheme === "light"}
+        sizes="132px"
+        className="object-contain dark:hidden"
+      />
+      <Image
         src="/brand/gt-nventionz-logo-gold-on-dark.svg"
         alt=""
         aria-hidden="true"
         fill
-        preload
+        preload={preloadTheme === "dark"}
+        loading="eager" // the homepage switches to it as you scroll, in either theme
         sizes="132px"
-        className="object-contain"
+        className="hidden object-contain dark:block"
       />
     </span>
   );
