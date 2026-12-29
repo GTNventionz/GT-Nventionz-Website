@@ -1,7 +1,8 @@
 // All joints and expression measurements stay in the original group painting.
+import type { Glance } from "./cast";
 import type { PartData } from "./cast-data";
 import type { Head } from "./heads-data";
-import { grid, type Pose } from "./skin";
+import { distance, grid, type Pose } from "./skin";
 import { clamp, mix, smooth } from "./timeline";
 
 const rad = Math.PI / 180;
@@ -30,6 +31,7 @@ export function expression(head: Head) {
   const edge = new Float32Array(6), { talk, closed, round } = head;
   const rest = { lips: head.lips, upper: head.seam, gap: [0, 0, 0, 0], chin: [0, 0] };
   const paintings = [rest, closed, talk, round], depth = Math.max(...talk.gap);
+  const looks = head.gaze?.looks ?? {}, [first] = Object.keys(looks);
   const values = {
     base: head.head, jaw: head.jaw, eyes: head.eyes, warmth: head.warmth ?? 0, strip: head.strip ? 1 : 0, brim: head.brim ?? .3,
     lips: Float32Array.from(paintings.flatMap(p => p.lips)),
@@ -42,10 +44,18 @@ export function expression(head: Head) {
     span: Float32Array.from(head.lids.flatMap(l => l.span)),
     lash: Float32Array.from(head.lids.flatMap(l => l.lash)),
     count: { int: head.lids.length }, edge, lid: 0,
+    // The painted eyes they come from and go to, and how far each iris travels.
+    seeing: head.gaze ? 1 : 0, eyeBox: head.gaze?.at ?? head.eyes, eyeCell: new Float32Array(8), travel: new Float32Array(4), glance: 1,
     // The mouth of this moment, between its neighbours in shape and in place.
     speaking: 0, weight: [1, 0, 0, 0], corner: [0, 0], rested: [0, 0], sill: [0, 0, 0], gap: [0, 0, 0, 0], chin: [0, 0],
   };
-  function set(jaw: number, lid: number, talking = 0, purse = 0) {
+  function look({ from, to, turn }: Glance) {
+    values.glance = turn;
+    [from, to].forEach((name, i) => values.eyeCell.set(looks[name].cell, 4 * i));
+    looks[to].iris.forEach((at, i) => at.forEach((v, n) => { values.travel[2 * i + n] = v - looks[from].iris[i][n]; }));
+  }
+  function set(jaw: number, lid: number, talking = 0, purse = 0, gaze: Glance = { from: first, to: first, turn: 1 }) {
+    if (head.gaze) look(gaze);
     const drop = opening(head, jaw), amount = drop / depth, weight = mouths(amount, talking, purse);
     const place = mouths(amount, talking, purse, true);
     // In a sentence the grin stays eased while the lips open, so the corners
@@ -72,13 +82,14 @@ export function expression(head: Head) {
     values.lid = lid;
     for (let i = 0; i < head.lids.length; i++) {
       const { upper, lash } = head.lids[i];
-      for (let j = 0; j < 3; j++) edge[3 * i + j] = mix(upper[j], lash[j], lid);
+      const open = (j: number) => head.gaze ? mix(looks[gaze.from].upper[i][j], looks[gaze.to].upper[i][j], gaze.turn) : upper[j];
+      for (let j = 0; j < 3; j++) edge[3 * i + j] = mix(open(j), lash[j], lid);
     }
   }
   return { values, set };
 }
 
-type Grid = ReturnType<typeof grid>;
+export type Grid = ReturnType<typeof grid>;
 
 // Sample the actual triangles used to draw the clothing, including on Full grids.
 export function attachment(body: Grid, cols: number, x: number, y: number) {
@@ -123,6 +134,20 @@ function support(hand: NonNullable<Head["hand"]>, body: Grid, cols: number) {
   return { mesh, out, move };
 }
 
+// The neck lies behind the head. Its skin goes with the jaw at the top, stays
+// with the collar at the bottom, and bends evenly in between.
+function throat({ at, jaw, collar }: Head["neck"], body: Grid, cols: number) {
+  const mesh = grid(...at, Math.ceil(at[2] / 6), Math.ceil(at[3] / 6)), { points } = mesh, out = points.slice();
+  const skin = Array.from({ length: points.length / 2 }, (_, i) => {
+    const x = points[2 * i], y = points[2 * i + 1], below = Math.max(0, distance(x, y, collar)), above = Math.max(0, distance(x, y, jaw));
+    return { x, y, carried: below ? smooth(below / (below + above)) : 0, at: attachment(body, cols, x, y) };
+  });
+  function move(points: Float32Array, head: (x: number, y: number) => [number, number]) {
+    skin.forEach(({ x, y, carried, at }, i) => head(x, y).forEach((v, n) => { out[2 * i + n] = mix(at(points, n), v, carried); }));
+  }
+  return { mesh, out, move };
+}
+
 export function portrait(who: string, head: Head, parts: PartData[], body: Grid, cols: number) {
   const index = (name: string) => parts.findIndex(p => p.who === who && p.part === name);
   const skull = index("head"), chest = index("body"), hair = index("hair");
@@ -133,28 +158,24 @@ export function portrait(who: string, head: Head, parts: PartData[], body: Grid,
   const { points } = mesh, out = points.slice();
   const pins: { i: number; weight: number; at: ReturnType<typeof attachment> }[] = [];
   const locks: number[] = [];
-  const face = expression(head);
+  const face = expression(head), neck = throat(head.neck, body, cols);
   const hand = head.hand && support(head.hand, body, cols);
-  // Most heads slide freely over the painted neck. At the two narrow
-  // throats let the soft edge follow the body, as the guide's tail does.
   for (let i = 0; i < points.length; i += 2) {
     const x = points[i], y = points[i + 1];
     const tail = head.hairEdge ? smooth((y - hy - 16) / 82) * smooth((head.hairEdge - x) / 26) : 0;
     if (tail) locks.push(i, tail);
-    const join = head.join;
-    let weight = join ? smooth((y - join[1] + 28) / 28) * smooth((35 - Math.abs(x - join[0])) / 24) : 0;
-    if (tail && who === "guide") weight = smooth((y - 657) / 54);
+    // The end of the guide's tail lies on her back.
+    const weight = tail && who === "guide" ? smooth((y - 657) / 54) : 0;
     if (weight) pins.push({ i, weight, at: attachment(body, cols, x, y) });
   }
 
-  function move(body: Float32Array, poses: Pose[], jaw: number, lid: number, rest = 0, talking = 0, round = 0) {
-    face.set(jaw, lid, talking, round);
+  function move(body: Float32Array, poses: Pose[], jaw: number, lid: number, rest = 0, talking = 0, round = 0, gaze?: Glance) {
+    face.set(jaw, lid, talking, round, gaze);
     const pose = poses[skull], turn = (pose.turn ?? 0) * rad;
     const lean = (poses[chest].turn ?? 0) * rad;
     const angle = turn + lean, c = Math.cos(angle), s = Math.sin(angle);
-    const back = lean * smooth(-lean / .012);
-    const x = joint(body, 0) + (pose.x ?? 0) + head.shift[0] * turn + (head.lean?.[0] ?? 0) * lean + (head.back?.[0] ?? 0) * back;
-    const y = joint(body, 1) + (pose.y ?? 0) + head.shift[1] * turn + (head.lean?.[1] ?? 0) * lean + (head.back?.[1] ?? 0) * back;
+    const x = joint(body, 0) + (pose.x ?? 0), y = joint(body, 1) + (pose.y ?? 0);
+    neck.move(body, (u, v) => [x + (u - px) * c - (v - py) * s, y + (u - px) * s + (v - py) * c]);
     for (let i = 0; i < points.length; i += 2) {
       const a = points[i] - px, b = points[i + 1] - py;
       out[i] = x + a * c - b * s;
@@ -177,5 +198,5 @@ export function portrait(who: string, head: Head, parts: PartData[], body: Grid,
       out[i + 1] = mix(out[i + 1], at(body, 1), weight);
     }
   }
-  return { who, mesh, columns, uv: points, out, face, hand, move };
+  return { who, mesh, columns, uv: points, out, face, neck, hand, move };
 }

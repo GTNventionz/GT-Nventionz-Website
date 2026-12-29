@@ -28,6 +28,7 @@ const COMPANY = [
   ...SCENES[0].layers.flatMap(({ picture, cast }) => cast ? [picture, `${cast}-heads`] : [picture]),
   CREW.rail, ...CREW.groups.flatMap(({ cast, picture }) => [picture, `${cast}-heads`]),
 ];
+const OPENING = 23.7; // the moment of their loop at which you come upon the people with the phone: he is about to speak
 const FINE_CREW = 2.4; // the sharpest the people on the balconies are ever drawn, px per unit
 const soft = (t: number) => t < .5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
 const idle = () => new Promise<void>(done => {
@@ -48,6 +49,7 @@ export type Frame = {
   hush: number;
   top: number; // the header's lower edge, px
   still: boolean;
+  held?: boolean; // a test has set the time
   hold: boolean; // the painting is being painted in this frame, copy it in the next
   dusk: { amount: number; side: "left" | "right"; edge: number }; // behind the words, out to that fraction of the width
   lamp: number; // a balcony lights up: -1 the founders', 1 the businesses'
@@ -87,8 +89,11 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
   const blank = g.texture(); // stands in for a mask that has not arrived: no depth, no leaves, no sky
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
   const screens = drawScreens(), sketch = g.texture({ mip: true }), app = g.texture({ mip: true });
+  const stock = g.texture({ mip: true }), reserved = g.texture({ mip: true }); // the app's other two pages
   g.fill(sketch, screens.sketch, { mip: true });
   g.fill(app, screens.app, { mip: true });
+  g.fill(stock, screens.stock, { mip: true });
+  g.fill(reserved, screens.reserved, { mip: true });
 
   // ---- loading --------------------------------------------------------------
   const ready = new Set<number>(), begun = new Set<number>();
@@ -342,18 +347,24 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
     blend.over();
     if (where.shadow) figures.show(figures.flat, false, { ...values, ...where.shadow, shadow: .62, alpha: here * smooth(enter * 2) });
     if (!layer.cast) { figures.show(figures.flat, false, values); return; }
-    drawPeople(layer.cast, where.full, t, pointer.near * enter, 1, values);
+    // Whoever arrives at the phone sees its story from the start.
+    if (layer.cast === "business") {
+      if (turn - met > 1) began = now.held ? 0 : t - OPENING;
+      met = turn;
+    }
+    drawPeople(layer.cast, where.full, layer.cast === "business" && !now.held ? t - began : t, pointer.near * enter, 1, values);
   }
+  let met = -9, began = 0; // the last frame that showed the people with the phone, and when their story began
   // Someone who arrives after the glass could open fades in.
   const arriving = ({ born }: Picture) => now.dt && born > opened ? smooth((performance.now() - born) / 500) : 1;
   // A group in conversation. `watch`: how much they notice the pointer, 0..1.
   function drawPeople(name: CastName, full: Full | undefined, time: number, watch: number, strength: number, values: Uniforms) {
     const people = figures.troupe(name, full);
     if (!now.still) {
-      const { poses, looks } = CASTS[name].draw(time, { x: pointer.lookX * watch, y: pointer.lookY * watch }, strength);
-      people.bendTo(poses, looks);
+      const { poses, looks, demo } = CASTS[name].draw(time, { x: pointer.lookX * watch, y: pointer.lookY * watch }, strength);
+      people.bendTo(poses, looks, demo);
     }
-    people.draw(!now.still, values, picture(`${name}-heads`));
+    people.draw(!now.still, { ...values, stock, reserved }, picture(`${name}-heads`));
   }
   // Leaves that hang from the window's own corner.
   const corners = new Map<Layer, Sheet>();

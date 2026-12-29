@@ -1,4 +1,5 @@
 import { CASTS, type CastName, type Mouth } from "./cast";
+import { ARM, presenter, shares, type Demo } from "./demo";
 import type { Gl, Uniforms } from "./gl";
 import { portrait } from "./heads";
 import { SHEETS } from "./heads-data";
@@ -60,15 +61,30 @@ export function createFigures({ gl, pick, buffer, bind }: Gl) {
     const people = Object.entries(heads).map(([who, head]) => {
       const rig = portrait(who, head, parts, mesh, cols);
       const skull = piece(rig.mesh, rig.uv, place);
+      const neck = piece(rig.neck.mesh, rig.neck.mesh.points, place);
       const hand = rig.hand && piece(rig.hand.mesh, rig.hand.mesh.points, place);
-      return { rig, skull, hand, head };
+      return { rig, neck, skull, hand, head };
     });
+    // The host's arm and the screen he touches are pieces too.
+    const palm = parts.findIndex(p => p.part === "palm"), chest = parts.findIndex(p => p.who === parts[palm]?.who && p.part === "body");
+    const host = palm < 0 ? null : presenter(mesh, cols, parts[palm].pivot);
+    const arms = host?.arms.map(arm => ({ arm, sheet: piece(arm.mesh, arm.mesh.points, place) })) ?? [];
+    const screen = host && piece(host.screen.mesh, host.screen.uv, place);
+    let shown: Demo | undefined;
 
-    function bendTo(poses: Pose[], looks: Record<string, Mouth>) {
+    function bendTo(poses: Pose[], looks: Record<string, Mouth>, demo?: Demo) {
       bend(out, poses);
-      for (const { rig, skull, hand } of people) {
-        const { jaw, lid, rest, talking, round } = looks[rig.who];
-        rig.move(out, poses, jaw, lid, rest, talking, round);
+      shown = demo;
+      if (host && demo) {
+        host.move(out, demo, poses[palm], (poses[chest].turn ?? 0) * Math.PI / 180);
+        host.screen.lay(out);
+        upload(screen!, host.screen.out);
+        shares(demo.reach).forEach((share, i) => { if (share) upload(arms[i].sheet, arms[i].arm.out); });
+      }
+      for (const { rig, neck, skull, hand } of people) {
+        const { jaw, lid, rest, talking, round, gaze } = looks[rig.who];
+        rig.move(out, poses, jaw, lid, rest, talking, round, gaze);
+        upload(neck, rig.neck.out);
         upload(skull, rig.out);
         if (hand && rig.hand) upload(hand, rig.hand.out);
       }
@@ -78,12 +94,17 @@ export function createFigures({ gl, pick, buffer, bind }: Gl) {
     function draw(moved: boolean, values: Uniforms, tex?: WebGLTexture) {
       if (people.length && !tex) return;
       show(body, moved, values);
-      for (const { rig, skull, hand, head } of people) {
+      // A piece that only moves, with nothing on it that changes.
+      const plain = (sheet: Sheet, base: Box, baseCell: Box, share = 1) =>
+        show(sheet, moved, { ...values, alpha: (values.alpha as number ?? 1) * share, tex, sheetSize, base, baseCell, lid: 0, speaking: 0, seeing: 0 }, "head");
+      if (screen && moved && shown && (shown.slide || shown.touch || shown.ring)) show(screen, true, { ...values, ...shown, button: ARM.press }, "phone");
+      const share = moved && shown ? shares(shown.reach) : [1];
+      arms.forEach(({ arm, sheet }, i) => { if (share[i]) plain(sheet, ARM.poses[i].at, arm.cell, share[i]); });
+      for (const { rig, neck, skull, hand, head } of people) {
         if (!moved) rig.face.set(0, 0);
+        plain(neck, head.neck.at, head.neck.cell);
         show(skull, moved, { ...values, tex, sheetSize, ...rig.face.values }, "head");
-        if (hand && head.hand) show(hand, moved, {
-          ...values, tex, sheetSize, base: head.hand.at, baseCell: head.hand.cell, lid: 0, speaking: 0,
-        }, "head");
+        if (hand && head.hand) plain(hand, head.hand.at, head.hand.cell);
       }
     }
     return { bendTo, draw };

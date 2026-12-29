@@ -36,6 +36,7 @@ export function startPortal(parts: Parts) {
   const reduced = matchMedia(MOTION), stacked = matchMedia(NARROW), header = document.querySelector<HTMLElement>("header");
   const units = beats.map(beat => Array.from(beat.querySelectorAll<HTMLElement>("[data-unit]")));
   let engine: Engine | null = null, gone = false, flat = false, seen = true;
+  let held = false; // a test has set the time
   let p = 0, time = 0, last = 0, frame = 0, on = false, waited = false, current = 0, lamp = 0, lampTo = 0;
   let openedAt = hero.hasAttribute("data-creators-intro") ? 0 : -1e9, top = 0;
   let turn: Turn = "both", live = false; // the painting was on show in the last frame
@@ -161,7 +162,7 @@ export function startPortal(parts: Parts) {
       const next: Frame = {
         walkers: parts.walkers(at, smooth(ramp(p, HANDOVER)), halted, turn), hold: turn === "paint",
         p, time, dt: halted ? 0 : dt, hover: parts.hover(), motes: { time: handed.motes + time - handed.time, edge },
-        quiet: boxes[current], hush, top, still, dusk, lamp,
+        quiet: boxes[current], hush, top, still, held, dusk, lamp,
       };
       const key = halted ? [p.toFixed(4), dusk.amount.toFixed(2), lamp.toFixed(2), devicePixelRatio, loaded].join() : "";
       if (!halted) engine.pace(real);
@@ -321,7 +322,7 @@ export function startPortal(parts: Parts) {
   hero.toggleAttribute("data-story", true);
   void open();
   wake();
-  if (process.env.NODE_ENV !== "production") Object.assign(window, { portal: { at: () => p, all: () => !!engine && [0, 1, 2, 3].every(engine.ready), jump(to: number) { scrollTo({ top: placeOf(0) + to * step(), behavior: "instant" }); p = to; time += .001; wake(); }, hold(t: number) { time = t; } } });
+  if (process.env.NODE_ENV !== "production") Object.assign(window, { portal: { at: () => p, all: () => !!engine && [0, 1, 2, 3].every(engine.ready), jump(to: number) { scrollTo({ top: placeOf(0) + to * step(), behavior: "instant" }); p = to; time += .001; wake(); }, hold(t: number) { time = t; held = true; } } });
 
   return {
     dispose() {

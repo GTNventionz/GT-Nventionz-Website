@@ -88,39 +88,50 @@ export const FOUNDERS_TURNS: Record<string, Turn[]> = {
   ],
 };
 
-export const BUSINESS_TURNS: Record<string, Turn[]> = {
+// Who looks at whom in the business scene, and from when. A listener looks at
+// whoever is talking, and everyone looks at the phone when it is touched. The
+// host goes first and the others follow him, never all at once.
+export type Gaze = [at: number, target: string];
+export const BUSINESS_GAZES: Record<string, Gaze[]> = {
   host: [
-    [.74, .85, 1.08, 1.52, .36], [2, 2.64, .77, 1.24], [5.51, .66, 1.08, 2.18],
-    [7.95, .82, -.55, -1.32], [9.41, .5, .47, .83], [10.77, .98, -.13, -.28],
-    [12.49, .57, -.64, -1.65], [14.41, .74, .52, .97],
-    [16.43, .88, 1.16, 1.97, .36], [17.74, 2.81, .83, 1.35], [20.84, .93, 0, 0],
+    [1.55, "phone"], [2.72, "elder"], [3.42, "phone"], [5.02, "elder"], [7.62, "owner"], [9.55, "elder"], [10.95, "owner"],
+    [14.02, "elder"], [17.3, "phone"], [18.6, "elder"], [19.5, "phone"], [20.75, "elder"], [21.9, "owner"], [23.3, "elder"],
   ],
   owner: [
-    [1.42, .62, .52, 1.48], [5.98, .87, .84, 2.27], [7.29, .61, 1.17, 2.95],
-    [8.44, .68, .9, 2.36], [9.64, .54, .33, .36], [10.95, .82, .08, .27],
-    [11.84, .61, .82, 1.68], [14.79, .76, 1.16, 2.58], [17.1, .95, .68, 1.32],
-    [20.47, .75, 0, 0], [21.54, .63, .18, 1.74], [22.57, .81, 0, 0],
+    [1.72, "phone"], [2.95, "host"], [3.75, "phone"], [5.15, "elder"], [7.5, "host"], [8.62, "phone"], [9.72, "elder"], [11, "host"],
+    [14.12, "elder"], [16.75, "host"], [17.45, "phone"], [18.85, "host"], [19.65, "phone"], [21.1, "host"], [22.4, "elder"], [23.55, "host"],
   ],
   elder: [
-    [1.88, .91, -.48, -1.01], [4.82, .61, -.87, -1.75], [6.68, .69, -.71, -1.45],
-    [9.96, .54, .12, .55], [11.18, 1, -.12, -.25], [12.87, .51, -.51, -.98],
-    [13.69, .62, -.85, -1.72], [15.98, .62, -.69, -1.4], [19.9, .92, 0, 0],
+    [1.87, "phone"], [3.1, "host"], [3.9, "phone"], [5.05, "host"], [6.62, "owner"], [9.4, "host"], [11.15, "owner"], [13.9, "host"],
+    [15.1, "phone"], [15.97, "host"], [17.57, "phone"], [18.98, "host"], [19.78, "phone"], [21.25, "host"], [22.6, "owner"], [23.75, "host"],
   ],
+};
+// How far the chest and the head go along with the eyes, in degrees.
+export const BUSINESS_AIMS: Record<string, Record<string, Point>> = {
+  host: { elder: [.62, .9], phone: [.95, 2.4], owner: [-.3, -.6] },
+  owner: { host: [.5, -1.1], elder: [.75, .5], phone: [.95, 2.1] },
+  elder: { host: [-.5, -.1], owner: [-.72, -.9], phone: [-.9, -1.9] },
+};
+// Small nods: to someone who is talking, and to the phone that did it.
+export const BUSINESS_NODS: Record<string, Point[]> = {
+  host: [[6.75, .8], [8.75, .6], [13.3, .7], [15.4, .8]],
+  owner: [[3.35, .5], [6.2, .8], [15.3, .7], [21.62, .9], [22, .6]],
+  elder: [[3.5, .6], [8.6, .9], [13.05, .7], [21.8, 1], [22.2, .7]],
 };
 
 // Peak time and size of each hand beat. Palms turn in degrees, dips are in pixels.
 export const HAND_BEATS: Record<string, Point[]> = {
   lead: [[2.3, 1.8], [3.6, 1.2]],
   guide: [[2.27, 3.75], [3.64, 3.35], [19.08, 3.55], [20.3, 3.6]],
-  host: [[2.7, 1.9], [3.9, 1.65], [19.12, 1.7], [20.32, 1.95]],
+  host: [[3.65, 1.5], [19.03, 1.5]],
 };
 
-// Detached pieces have no skin outline. Keep the original breathing and lag
-// heights independent of the new neck joints.
+// Detached pieces have no skin outline: heads turn about the top of the neck.
+// Keep the original breathing and lag heights independent of those joints.
 export const TABLE_PARTS: PartData[] = [
   { who: "lead", part: "body", pivot: [413, 421], soft: 25.6,
     area: [[207, 410], [207, 236], [261, 133], [323, 63], [392, 30], [478, 43], [530, 108], [538, 180], [600, 182], [652, 208], [652, 244], [517, 262], [493, 310], [476, 379], [430, 421], [402, 435], [346, 481], [276, 481], [289, 420]] },
-  { who: "lead", part: "head", pivot: [425, 262], height: 200.8 },
+  { who: "lead", part: "head", pivot: [406, 218], height: 200.8 },
   { who: "lead", part: "hair", pivot: [330.2, 153.6] },
   { who: "lead", part: "arm", pivot: [485.4, 327.7], soft: 15,
     area: [[456, 326], [479, 290], [502, 242], [520, 210], [545, 187], [576, 187], [622, 208], [641, 230], [630, 245], [516, 262], [495, 314], [488, 339]] },
@@ -132,10 +143,10 @@ export const TABLE_PARTS: PartData[] = [
     area: [[491, 260], [577, 246], [657, 243], [689, 355], [686, 377], [678, 389], [663, 406], [624, 408], [554, 408], [542, 398], [502, 394], [501, 357], [519, 331]] },
   { who: "maker", part: "body", pivot: [1080, 366], soft: 8,
     area: [[901, 320], [946, 220], [974, 158], [978, 91], [1014, 34], [1099, 25], [1156, 66], [1154, 104], [1118, 139], [1117, 161], [1110, 176], [1092, 207], [1102, 265], [1134, 323], [1100, 336], [1055, 336], [1011, 317]] },
-  { who: "maker", part: "head", pivot: [1061, 224], height: 215 },
+  { who: "maker", part: "head", pivot: [1084, 178], height: 215 },
   { who: "writer", part: "body", pivot: [1150, 442], soft: 8,
     area: [[1136, 244], [1136, 132], [1166, 83], [1240, 87], [1285, 91], [1318, 150], [1306, 218], [1299, 247], [1342, 311], [1336, 433], [1290, 475], [1213, 481], [1177, 451], [1198, 379], [1153, 313], [1120, 289]] },
-  { who: "writer", part: "head", pivot: [1190, 265], height: 291 },
+  { who: "writer", part: "head", pivot: [1203, 236], height: 291 },
   { who: "writer", part: "pen", pivot: [1129, 414.7], soft: 3.8,
     area: [[1017, 404], [1021, 383], [1044, 373], [1056, 348], [1063, 341], [1077, 343], [1078, 374], [1114, 389], [1129, 394], [1129, 435], [1083, 430], [1052, 434], [1020, 434]] },
   { who: "plant", part: "leaves", pivot: [855.6, 353.3], soft: 9,
@@ -145,7 +156,7 @@ export const TABLE_PARTS: PartData[] = [
 export const FOUNDERS_PARTS: PartData[] = [
   { who: "guide", part: "body", pivot: [622.1, 880.6], soft: 40,
     area: [[530, 870], [524, 778], [510, 707], [507, 618], [519, 511], [587, 473], [734, 461], [768, 509], [780, 614], [772, 690], [740, 732], [734, 768], [719, 850], [676, 870]] },
-  { who: "guide", part: "head", pivot: [643, 707], height: 880.6 - 660.5 },
+  { who: "guide", part: "head", pivot: [634, 662], height: 880.6 - 660.5 },
   { who: "guide", part: "hair", pivot: [571.4, 606.2] },
   { who: "guide", part: "arm", pivot: [694.3, 716.8], soft: 25,
     area: [[692, 703], [748, 633], [800, 562], [855, 521], [908, 478], [946, 476], [951, 503], [973, 518], [966, 578], [927, 624], [888, 655], [843, 710], [722, 772], [699, 753]] },
@@ -157,28 +168,27 @@ export const FOUNDERS_PARTS: PartData[] = [
     area: [[728, 852], [768, 829], [799, 836], [831, 866], [822, 883], [776, 887], [734, 887]] },
   { who: "elder", part: "body", pivot: [493, 893], soft: 40,
     area: [[123, 850], [169, 758], [230, 666], [253, 614], [216, 520], [253, 422], [362, 389], [482, 406], [520, 462], [534, 535], [536, 609], [508, 655], [508, 774], [531, 809], [525, 883], [384, 885], [230, 891]] },
-  { who: "elder", part: "head", pivot: [400, 640], height: 257 },
+  { who: "elder", part: "head", pivot: [384, 602], height: 257 },
   { who: "listener", part: "body", pivot: [1230, 882], soft: 24,
     area: [[1064, 811], [1060, 737], [1053, 681], [1052, 520], [1084, 436], [1178, 413], [1264, 420], [1320, 513], [1323, 588], [1264, 623], [1306, 651], [1355, 717], [1385, 819], [1393, 870], [1352, 901], [1229, 879], [1183, 814]] },
-  { who: "listener", part: "head", pivot: [1178, 680], height: 242 },
+  { who: "listener", part: "head", pivot: [1188, 640], height: 242 },
 ];
 
 export const BUSINESS_PARTS: PartData[] = [
   { who: "host", part: "body", pivot: [706.6, 1003.5], soft: 29,
     area: [[525, 655], [522, 512], [508, 452], [536, 395], [548, 313], [540, 251], [503, 170], [524, 93], [566, 59], [701, 49], [801, 140], [817, 227], [819, 300], [843, 249], [958, 245], [970, 389], [978, 490], [942, 550], [912, 676], [829, 737], [676, 778], [538, 737]] },
-  { who: "host", part: "head", pivot: [654, 387], height: 641.5 },
-  { who: "host", part: "palm", pivot: [844, 511], soft: 23,
-    area: [[635, 550], [699, 490], [730, 479], [768, 457], [791, 464], [804, 490], [830, 497], [836, 529], [776, 577], [730, 602], [682, 642], [633, 618]] },
+  { who: "host", part: "head", pivot: [632, 338], height: 641.5 },
+  { who: "host", part: "palm", pivot: [844, 511] },
   { who: "host", part: "phone", pivot: [844, 506], soft: 19,
     area: [[792, 401], [802, 291], [842, 271], [949, 276], [955, 364], [962, 402], [961, 476], [945, 503], [928, 526], [924, 572], [843, 572], [825, 532], [796, 518]] },
   { who: "owner", part: "body", pivot: [384, 1003.5], soft: 28,
     area: [[230, 819], [253, 655], [264, 594], [238, 589], [230, 461], [253, 358], [296, 297], [275, 215], [339, 145], [448, 136], [500, 168], [528, 215], [528, 348], [520, 440], [522, 489], [530, 717], [516, 870], [384, 922], [276, 870]] },
-  { who: "owner", part: "head", pivot: [425, 447], height: 641.5 },
+  { who: "owner", part: "head", pivot: [420, 402], height: 641.5 },
   { who: "owner", part: "hair", pivot: [328.7, 310.3] },
   { who: "owner", part: "earring", pivot: [423.9, 360.4] },
   { who: "elder", part: "body", pivot: [1136.6, 1003.5], soft: 25,
     area: [[922, 717], [900, 655], [926, 594], [952, 512], [946, 440], [951, 382], [946, 330], [944, 228], [949, 146], [1019, 98], [1121, 91], [1218, 133], [1272, 229], [1260, 328], [1293, 389], [1327, 492], [1330, 573], [1309, 696], [1301, 778], [1167, 799], [1014, 758]] },
-  { who: "elder", part: "head", pivot: [1111, 415], height: 621.5 },
+  { who: "elder", part: "head", pivot: [1132, 352], height: 621.5 },
 ];
 
 // The painting faces right before the scene mirrors it. Only the dreamer follows the sweep.
@@ -218,5 +228,5 @@ export const CREATORS_PARTS: PartData[] = [
 export const BLINKS: Record<string, Record<string, number[]>> = {
   table: { lead: [2.84, 5.88, 8.38, 13.14, 18.23, 20.52, 23.8], maker: [1.22, 5.77, 8.22, 13.64, 17.98, 22.02], writer: [.81, 4.6, 7.93, 13.3, 16.36, 19.12] },
   founders: { guide: [1.11, 4.21, 7.14, 9.56, 12.46, 16.14, 19.47], elder: [.66, 3.42, 6.11, 8.39, 11.28, 13.99, 18.39, 20.64], listener: [3.02, 5.97, 9.01, 11.54, 17.07, 20.33, 23.02] },
-  business: { host: [3.66, 7.84, 12.63, 16.23, 19.85, 22.42], owner: [1.44, 7.0, 11.42, 14.8, 19.67, 21.94], elder: [3.84, 6.65, 8.96, 11.34, 14.64, 17.31, 22.88] },
+  business: { host: [3.38, 7.84, 12.63, 16.23, 19.54, 22.42], owner: [1.44, 7.0, 11.42, 14.8, 19.67, 21.94], elder: [3.84, 6.65, 7.58, 11.34, 14.64, 17.52, 22.88] },
 };

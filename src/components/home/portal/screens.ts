@@ -42,6 +42,74 @@ function paint(look: Look, rest: (c: CanvasRenderingContext2D) => void) {
   return canvas;
 }
 
+// The app's next two pages: a loaf that is in stock, and the same loaf kept for
+// you. The green tick is drawn on the second one as it appears (shaders.ts).
+function pages() {
+  const page = (rest: (c: CanvasRenderingContext2D, say: (words: string, y: number, size: number, colour: string, x?: number) => void) => void) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = W / 2;
+    canvas.height = H / 2;
+    const c = canvas.getContext("2d");
+    if (!c) return canvas;
+    c.scale(.5, .5);
+    c.fillStyle = "#f1f2f8";
+    c.fillRect(0, 0, W, H);
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    const family = getComputedStyle(document.body).fontFamily || "sans-serif";
+    rest(c, (words, y, size, colour, x = W / 2) => {
+      c.fillStyle = colour;
+      c.font = `700 ${size}px ${family}`;
+      c.fillText(words, x, y, W - 120);
+    });
+    return canvas;
+  };
+  const block = (c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, colour: string, round = 44) => {
+    c.fillStyle = colour;
+    c.beginPath();
+    c.roundRect(x, y, w, h, round);
+    c.fill();
+  };
+  const loaf = (c: CanvasRenderingContext2D) => {
+    const crust = c.createLinearGradient(0, 330, 0, 680);
+    crust.addColorStop(0, "#e9a24b");
+    crust.addColorStop(1, "#b7651f");
+    c.fillStyle = "#e8c99a";
+    c.beginPath();
+    c.ellipse(500, 672, 330, 34, 0, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = crust;
+    c.beginPath();
+    c.moveTo(190, 610);
+    c.bezierCurveTo(170, 420, 320, 330, 500, 330);
+    c.bezierCurveTo(680, 330, 830, 420, 810, 610);
+    c.quadraticCurveTo(800, 675, 720, 675);
+    c.lineTo(280, 675);
+    c.quadraticCurveTo(200, 675, 190, 610);
+    c.fill();
+    c.strokeStyle = "#ffe3b0";
+    c.lineWidth = 34;
+    c.lineCap = "round";
+    for (const x of [340, 490, 640]) { c.beginPath(); c.moveTo(x - 36, 520); c.quadraticCurveTo(x - 10, 440, x + 52, 396); c.stroke(); }
+  };
+  return {
+    stock: page((c, say) => {
+      block(c, 60, 180, W - 120, 610, "#fdeccb", 60);
+      loaf(c);
+      block(c, 128, 875, 76, 76, "#2a9d4a", 38);
+      say("In stock", 917, 158, "#1c2333", 560);
+      block(c, 60, 1035, W - 120, 225, "#3f70ea");
+      say("Reserve", 1152, 128, "#ffffff");
+      for (const y of [1330, 1430]) block(c, 60, y, W - (y > 1400 ? 380 : 120), 52, "#d5d9e6", 26);
+    }),
+    reserved: page((c, say) => {
+      say("Reserved", 1115, 176, "#1c2333");
+      block(c, 230, 1265, W - 460, 52, "#d5d9e6", 26);
+      block(c, 330, 1365, W - 660, 52, "#d5d9e6", 26);
+    }),
+  };
+}
+
 export function drawScreens() {
   const bar = (c: CanvasRenderingContext2D, y: number, h: number, colour: string) => {
     c.fillStyle = colour;
@@ -64,6 +132,7 @@ export function drawScreens() {
       c.roundRect(12, 12, W - 24, H - 24, 105);
       c.stroke();
     }),
+    ...pages(),
     app: paint({ page: "#f1f2f8", sky: ["#4f94ec", "#b9d6f3"], sun: "#ffcf1f", hills: ["#d9e8d6", "#b4d6bd", "#a9ab17", "#4f9a14"] }, c => {
       bar(c, 1035, 225, "#3f70ea");
       bar(c, 1310, 225, "#f8c40f");

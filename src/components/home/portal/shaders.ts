@@ -102,7 +102,7 @@ void main() {
   head: [FIGURE, `${HEAD}
 in vec2 q;
 uniform sampler2D tex;
-uniform float alpha, lid, warmth, speaking, strip, brim;
+uniform float alpha, lid, warmth, speaking, strip, brim, seeing, glance;
 uniform vec2 sheetSize, corner, chin, rested;
 uniform vec4 base, eyes, jaw, baseCell, shutCell, jawMaskCell, weight, gap;
 uniform int count;
@@ -113,6 +113,9 @@ uniform vec3 edge[2], lash[2], sill;
 uniform vec2 lips[4], chins[4];
 uniform vec3 upper[4];
 uniform vec4 gaps[4], mouthCell[4];
+// The eyes they come from and the eyes they go to, and how far each iris travels.
+uniform vec4 eyeBox, eyeCell[2];
+uniform vec2 travel[2];
 
 // Keep the footprint independent of the moving lip and lash. The sheet has
 // two repeated texels around each cell, then a clear gutter.
@@ -122,6 +125,18 @@ vec4 readCell(vec4 cell, vec4 box, vec2 p, float level) {
 }
 float curve(vec3 h, float t) {
   return mix(h.x, h.z, t) + 4. * t * (1. - t) * (h.y - .5 * (h.x + h.z));
+}
+// One iris slides across; the painted lids change over around it.
+vec4 look(vec4 rest, float level) {
+  vec2 move = vec2(0.);
+  for (int i = 0; i < count; i++) {
+    vec2 d = (q - ellipse[i].xy) / ellipse[i].zw;
+    move += travel[i] * (1. - smoothstep(.1, 1.1, dot(d, d)));
+  }
+  vec4 seen = glance >= 1. ? readCell(eyeCell[1], eyeBox, q, level)
+    : mix(readCell(eyeCell[0], eyeBox, q - move * glance, level), readCell(eyeCell[1], eyeBox, q + move * (1. - glance), level), smoothstep(.2, .8, glance));
+  // A closed lid was painted for the eye at rest, so its surroundings return to that.
+  return mix(seen, rest, smoothstep(.4, .95, lid));
 }
 float lidCoverage(float radius2, float below, float size, float lid) {
   float cover = 1. - smoothstep(.08 * size, .26 * size, below);
@@ -236,11 +251,63 @@ bool within(vec4 box) {
 void main() {
   float level = clamp(log2(2. * length(dFdx(q))), 0., 2.);
   vec4 v = readCell(baseCell, base, q, level);
+  if (seeing > 0. && within(eyeBox)) v = look(v, level);
   if (lid > 0. && within(eyes)) v = blink(v, level);
   if (speaking > 0. && within(jaw)) v = speak(v, level);
   o = v * alpha;
 }
 `],
+
+  // What the phone shows after a touch, over the first page that is painted on
+  // it. Lengths are in widths of the screen.
+  phone: [FIGURE, `${HEAD}
+in vec2 q;
+uniform sampler2D stock, reserved;
+uniform vec2 button;
+uniform float alpha, slide, kept, tick, touch, ring;
+float soft;
+float block(vec2 p, vec2 middle, vec2 half_, float round) {
+  vec2 e = abs(p - middle) - half_ + round;
+  return smoothstep(soft, -soft, length(max(e, 0.)) + min(max(e.x, e.y), 0.) - round);
+}
+float line(vec2 p, vec2 a, vec2 b, float wide) {
+  vec2 d = b - a;
+  return smoothstep(wide + soft, wide - soft, length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0., 1.)));
+}
+void over(inout vec4 c, vec3 ink, float a) { c = vec4(ink, 1.) * a + c * (1. - a); }
+void main() {
+  const vec2 SIZE = vec2(1., 2.11);
+  vec2 p = q * SIZE; soft = .7 * length(fwidth(p));
+  vec4 c = vec4(0.);
+  // The next page comes in from the right and leaves the same way.
+  float x = q.x - 1. + slide;
+  if (slide > 0.) {
+    over(c, vec3(.05, .06, .12), .3 * exp(min(x, 0.) * 11.) * step(x, 0.) * (1. - slide));
+    vec2 at = vec2(clamp(x, 0., 1.), q.y);
+    // The words of one page go before the next ones come.
+    const vec3 BLANK = vec3(.945, .949, .973);
+    vec3 page = kept < .4 ? mix(texture(stock, at).rgb, BLANK, kept / .4) : mix(BLANK, texture(reserved, at).rgb, kept / .6 - .667);
+    if (kept > 0.) {
+      vec2 d = vec2(x, p.y) - vec2(.5, .66);
+      float size = .255 * smoothstep(0., .55, tick) * (1. + .16 * sin(min(tick / .8, 1.) * 3.1416));
+      page = mix(page, vec3(.16, .62, .29), smoothstep(size + soft, size - soft, length(d)) * step(.001, size));
+      vec2 a = vec2(-.115, .005), b = vec2(-.035, .088), e = vec2(.125, -.09);
+      float first = smoothstep(.35, .6, tick), second = smoothstep(.55, 1., tick);
+      if (first > 0.) page = mix(page, vec3(1.), line(d, a, mix(a, b, max(first, .01)), .027));
+      if (second > 0.) page = mix(page, vec3(1.), line(d, b, mix(b, e, max(second, .01)), .027));
+    }
+    over(c, page * .97, step(0., x));
+  }
+  // The button goes down under the finger, and a ring spreads from there.
+  over(c, vec3(.02, .05, .25), .26 * touch * block(p, vec2(.5, 1.273), vec2(.43, .125), .046));
+  if (ring > 0.) {
+    float far = length(p - button), blue = block(p, vec2(.5, 1.273), vec2(.43, .125), .046) * (1. - kept);
+    float at = .07 + .5 * (1. - (1. - ring) * (1. - ring)), wide = .05 * (1. - ring) + .006;
+    over(c, mix(vec3(.2, .4, .93), vec3(1.), blue), (1. - ring) * smoothstep(wide + soft, wide - soft, abs(far - at)));
+  }
+  float glass = block(p, .5 * SIZE, .5 * SIZE, .11) * (1. - block(p, vec2(.507, .0), vec2(.25, .09), .05));
+  o = c * glass * alpha;
+}`],
 
   // The dark stage and the warm halo behind the bulb, exactly as the page draws them.
   halo: [FULL, `${HEAD}
