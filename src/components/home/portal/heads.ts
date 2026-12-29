@@ -175,7 +175,8 @@ export function portrait(who: string, head: Head, parts: PartData[], body: Grid,
     const lean = (poses[chest].turn ?? 0) * rad;
     const angle = turn + lean, c = Math.cos(angle), s = Math.sin(angle);
     const x = joint(body, 0) + (pose.x ?? 0), y = joint(body, 1) + (pose.y ?? 0);
-    neck.move(body, (u, v) => [x + (u - px) * c - (v - py) * s, y + (u - px) * s + (v - py) * c]);
+    const carry = (u: number, v: number): [number, number] => [x + (u - px) * c - (v - py) * s, y + (u - px) * s + (v - py) * c];
+    neck.move(body, carry);
     for (let i = 0; i < points.length; i += 2) {
       const a = points[i] - px, b = points[i + 1] - py;
       out[i] = x + a * c - b * s;
@@ -190,13 +191,12 @@ export function portrait(who: string, head: Head, parts: PartData[], body: Grid,
       }
     }
     if (hand && head.hand) {
-      const a = head.hand.chin[0] - px, b = head.hand.chin[1] - py + 1.5 * rest;
-      hand.move(body, x + a * c - b * s, y + a * s + b * c);
+      hand.move(body, ...carry(head.hand.chin[0], head.hand.chin[1] + 1.5 * rest));
     }
     for (const { i, weight, at } of pins) {
       out[i] = mix(out[i], at(body, 0), weight);
       out[i + 1] = mix(out[i + 1], at(body, 1), weight);
     }
   }
-  return { who, mesh, columns, uv: points, out, face, neck, hand, body, cols, move };
+  return { who, mesh, columns, uv: points, out, face, neck, hand, move };
 }

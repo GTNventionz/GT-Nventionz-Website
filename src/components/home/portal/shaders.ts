@@ -131,12 +131,12 @@ vec4 look(vec4 rest, float level) {
   vec2 move = vec2(0.);
   for (int i = 0; i < count; i++) {
     vec2 d = (q - ellipse[i].xy) / ellipse[i].zw;
-    move += travel[i] * (1. - smoothstep(.1, 1.1, dot(d, d)));
+    move += travel[i] * (1. - smoothstep(.05, .75, dot(d, d))); // frames and lashes stay where they are
   }
   vec4 seen = glance >= 1. ? readCell(eyeCell[1], eyeBox, q, level)
-    : mix(readCell(eyeCell[0], eyeBox, q - move * glance, level), readCell(eyeCell[1], eyeBox, q + move * (1. - glance), level), smoothstep(.2, .8, glance));
+    : mix(readCell(eyeCell[0], eyeBox, q - move * glance, level), readCell(eyeCell[1], eyeBox, q + move * (1. - glance), level), smoothstep(.35, .65, glance));
   // A closed lid was painted for the eye at rest, so its surroundings return to that.
-  return mix(seen, rest, smoothstep(.4, .95, lid));
+  return mix(seen, rest, smoothstep(.12, .5, lid));
 }
 float lidCoverage(float radius2, float below, float size, float lid) {
   float cover = 1. - smoothstep(.08 * size, .26 * size, below);
@@ -249,7 +249,7 @@ bool within(vec4 box) {
   return all(greaterThanEqual(p, vec2(0.))) && all(lessThan(p, box.zw));
 }
 void main() {
-  float level = clamp(log2(2. * length(dFdx(q))), 0., 2.);
+  float level = clamp(log2(baseCell.z / base.z * length(dFdx(q))), 0., 2.);
   vec4 v = readCell(baseCell, base, q, level);
   if (seeing > 0. && within(eyeBox)) v = look(v, level);
   if (lid > 0. && within(eyes)) v = blink(v, level);
@@ -263,8 +263,9 @@ void main() {
   phone: [FIGURE, `${HEAD}
 in vec2 q;
 uniform sampler2D stock, reserved;
-uniform vec2 button;
-uniform float alpha, slide, kept, tick, touch, ring;
+uniform vec2 press;
+uniform vec4 button;
+uniform float alpha, slide, kept, tick, touch, ring, reach, away, fade;
 float soft;
 float block(vec2 p, vec2 middle, vec2 half_, float round) {
   vec2 e = abs(p - middle) - half_ + round;
@@ -296,15 +297,21 @@ void main() {
       if (first > 0.) page = mix(page, vec3(1.), line(d, a, mix(a, b, max(first, .01)), .027));
       if (second > 0.) page = mix(page, vec3(1.), line(d, b, mix(b, e, max(second, .01)), .027));
     }
-    over(c, page * .97, step(0., x));
+    over(c, page * .97, smoothstep(-soft, soft, x));
+    c *= 1. - fade;
   }
   // The button goes down under the finger, and a ring spreads from there.
-  over(c, vec3(.02, .05, .25), .26 * touch * block(p, vec2(.5, 1.273), vec2(.43, .125), .046));
+  float blue = block(p, button.xy, button.zw, .046) * (1. - kept);
+  over(c, vec3(.02, .05, .25), .26 * touch * blue);
   if (ring > 0.) {
-    float far = length(p - button), blue = block(p, vec2(.5, 1.273), vec2(.43, .125), .046) * (1. - kept);
+    float far = length(p - press);
     float at = .07 + .5 * (1. - (1. - ring) * (1. - ring)), wide = .05 * (1. - ring) + .006;
     over(c, mix(vec3(.2, .4, .93), vec3(1.), blue), (1. - ring) * smoothstep(wide + soft, wide - soft, abs(far - at)));
   }
+  // The finger's shadow on the glass runs to meet it.
+  vec2 tip = press + away / 83.2 * vec2(-.87, .49) + vec2(.02, .045) + away * vec2(.0012, .0026);
+  float blur = .05 + .003 * away, dark = 1. - smoothstep(.06 - .5 * blur, .06 + blur, length(p - tip - vec2(-.887, .46) * clamp(dot(p - tip, vec2(-.887, .46)), 0., 1.2)));
+  over(c, vec3(.06, .03, .02), .3 * dark * smoothstep(.75, 1., reach));
   float glass = block(p, .5 * SIZE, .5 * SIZE, .11) * (1. - block(p, vec2(.507, .0), vec2(.25, .09), .05));
   o = c * glass * alpha;
 }`],

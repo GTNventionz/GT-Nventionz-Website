@@ -4,6 +4,13 @@ const W = 1000, H = 1900;
 
 type Look = { page: string; sky: [string, string]; sun: string; hills: [string, string, string, string]; line?: string };
 
+function block(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, colour: string, round = 44) {
+  c.fillStyle = colour;
+  c.beginPath();
+  c.roundRect(x, y, w, h, round);
+  c.fill();
+}
+
 function paint(look: Look, rest: (c: CanvasRenderingContext2D) => void) {
   const canvas = document.createElement("canvas");
   canvas.width = W;
@@ -64,12 +71,6 @@ function pages() {
     });
     return canvas;
   };
-  const block = (c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, colour: string, round = 44) => {
-    c.fillStyle = colour;
-    c.beginPath();
-    c.roundRect(x, y, w, h, round);
-    c.fill();
-  };
   const loaf = (c: CanvasRenderingContext2D) => {
     const crust = c.createLinearGradient(0, 330, 0, 680);
     crust.addColorStop(0, "#e9a24b");
@@ -111,12 +112,6 @@ function pages() {
 }
 
 export function drawScreens() {
-  const bar = (c: CanvasRenderingContext2D, y: number, h: number, colour: string) => {
-    c.fillStyle = colour;
-    c.beginPath();
-    c.roundRect(60, y, W - 120, h, 44);
-    c.fill();
-  };
   return {
     sketch: paint({ page: "#fde0bb", sky: ["#b4a6d6", "#c3b6dd"], sun: "#ffd012", hills: ["#4d8fd6", "#5a9ade", "#8f9f22", "#7f9420"] }, c => {
       c.strokeStyle = "#d8ae7e";
@@ -134,9 +129,9 @@ export function drawScreens() {
     }),
     ...pages(),
     app: paint({ page: "#f1f2f8", sky: ["#4f94ec", "#b9d6f3"], sun: "#ffcf1f", hills: ["#d9e8d6", "#b4d6bd", "#a9ab17", "#4f9a14"] }, c => {
-      bar(c, 1035, 225, "#3f70ea");
-      bar(c, 1310, 225, "#f8c40f");
-      bar(c, 1585, 225, "#72d4be");
+      block(c, 60, 1035, W - 120, 225, "#3f70ea");
+      block(c, 60, 1310, W - 120, 225, "#f8c40f");
+      block(c, 60, 1585, W - 120, 225, "#72d4be");
     }),
   };
 }

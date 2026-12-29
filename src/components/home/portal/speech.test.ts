@@ -117,8 +117,8 @@ it("laughs with one open smile, not with silent words", () => {
     const jaw = row.map(m => m.jaw);
     expect(Math.max(...jaw) - Math.min(...jaw), who).toBeLessThan(.15);
     expect(Math.max(...jaw), who).toBeLessThan(.48);
-    // Narrowed eyes, not closed ones.
-    expect(Math.max(...row.map(m => m.lid)), who).toBeGreaterThan(.12);
+    // Narrowed eyes, not closed ones. Those beside the phone go on looking at each other.
+    expect(Math.max(...row.map(m => m.lid)), who).toBeGreaterThan(scene === "business" ? .05 : .12);
     expect(Math.max(...row.map(m => m.lid)), who).toBeLessThan(.25);
   }
 });

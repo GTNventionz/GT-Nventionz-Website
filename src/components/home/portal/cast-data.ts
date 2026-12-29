@@ -94,36 +94,36 @@ export const FOUNDERS_TURNS: Record<string, Turn[]> = {
 export type Gaze = [at: number, target: string];
 export const BUSINESS_GAZES: Record<string, Gaze[]> = {
   host: [
-    [1.55, "phone"], [2.72, "elder"], [3.42, "phone"], [5.02, "elder"], [7.62, "owner"], [9.55, "elder"], [10.95, "owner"],
-    [14.02, "elder"], [17.3, "phone"], [18.6, "elder"], [19.5, "phone"], [20.75, "elder"], [21.8, "owner"], [23.05, "elder"],
+    [1.55, "phone"], [2.72, "elder"], [3.42, "phone"], [5.2, "elder"], [7.62, "owner"], [9.55, "elder"], [11.95, "owner"],
+    [14.02, "elder"], [17.3, "phone"], [18.6, "elder"], [19.57, "phone"], [20.75, "elder"], [22.2, "owner"], [23.05, "elder"],
   ],
   owner: [
-    [1.72, "phone"], [2.95, "host"], [3.75, "phone"], [5.15, "elder"], [7.22, "host"], [8.62, "phone"], [9.72, "elder"], [11, "host"],
-    [14.12, "elder"], [16.75, "host"], [17.45, "phone"], [18.85, "host"], [19.65, "phone"], [21.1, "host"], [22.05, "elder"], [22.93, "host"],
+    [1.72, "phone"], [2.95, "host"], [3.75, "phone"], [5.5, "elder"], [7.15, "host"], [9.8, "elder"], [11.45, "host"], [14.22, "elder"],
+    [16.75, "host"], [17.47, "phone"], [18.85, "host"], [19.75, "phone"], [21.15, "host"], [22, "elder"], [22.85, "host"],
   ],
   elder: [
-    [1.87, "phone"], [3.1, "host"], [3.9, "phone"], [5.05, "host"], [6.62, "owner"], [9.4, "host"], [11.15, "owner"], [13.9, "host"],
-    [14.86, "phone"], [15.62, "host"], [17.57, "phone"], [18.98, "host"], [19.78, "phone"], [21.25, "host"], [22.35, "owner"], [23.13, "host"],
+    [1.87, "phone"], [3.1, "host"], [3.9, "phone"], [4.98, "host"], [6.62, "owner"], [9.4, "host"], [11.15, "owner"], [13.9, "host"],
+    [14.86, "phone"], [15.62, "host"], [17.62, "phone"], [19.02, "host"], [19.9, "phone"], [21.4, "host"], [22.35, "owner"], [23.13, "host"],
   ],
 };
-// How far the chest and the head go along with the eyes, in degrees.
+// How far the chest and the head go along with the eyes, in degrees. The host
+// is the tallest: he bows to the woman beside him.
 export const BUSINESS_AIMS: Record<string, Record<string, Point>> = {
-  host: { elder: [.62, .8], phone: [.95, 1.85], owner: [-.3, -.6] },
+  host: { elder: [.62, .8], phone: [.95, 1.85], owner: [-.45, 1.75] },
   owner: { host: [.5, -1.1], elder: [.75, .5], phone: [.95, 2.1] },
   elder: { host: [-.5, -.1], owner: [-.72, -.9], phone: [-.9, -1.9] },
 };
 // Small nods: to someone who is talking, and to the phone that did it.
 export const BUSINESS_NODS: Record<string, Point[]> = {
   host: [[6.75, .8], [8.75, .6], [13.3, .7], [15.4, .8]],
-  owner: [[3.35, .5], [6.2, .8], [15.3, .7], [21.62, .9], [22, .6]],
-  elder: [[3.5, .6], [8.6, .9], [13.05, .7], [21.8, 1], [22.2, .7]],
+  owner: [[6.3, .8], [15.3, .7], [22.72, .7]],
+  elder: [[3.5, .6], [8.6, .9], [13.05, .7], [21.95, 1], [22.8, .7]],
 };
 
 // Peak time and size of each hand beat. Palms turn in degrees, dips are in pixels.
 export const HAND_BEATS: Record<string, Point[]> = {
   lead: [[2.3, 1.8], [3.6, 1.2]],
   guide: [[2.27, 3.75], [3.64, 3.35], [19.08, 3.55], [20.3, 3.6]],
-  host: [[3.65, 1], [19.03, 1]],
 };
 
 // Detached pieces have no skin outline: heads turn about the top of the neck.
@@ -225,8 +225,9 @@ export const CREATORS_PARTS: PartData[] = [
 
 // The eyes keep their own time: now and then in the middle of a sentence, a
 // glance as someone else begins, hardly ever on the last word, never in a laugh.
+// Beside the phone most of them hide the eyes on their way to something else.
 export const BLINKS: Record<string, Record<string, number[]>> = {
   table: { lead: [2.84, 5.88, 8.38, 13.14, 18.23, 20.52, 23.8], maker: [1.22, 5.77, 8.22, 13.64, 17.98, 22.02], writer: [.81, 4.6, 7.93, 13.3, 16.36, 19.12] },
   founders: { guide: [1.11, 4.21, 7.14, 9.56, 12.46, 16.14, 19.47], elder: [.66, 3.42, 6.11, 8.39, 11.28, 13.99, 18.39, 20.64], listener: [3.02, 5.97, 9.01, 11.54, 17.07, 20.33, 23.02] },
-  business: { host: [3.38, 7.84, 12.63, 16.23, 19.54, 22.42], owner: [1.44, 7.0, 11.42, 14.8, 19.67, 21.94], elder: [3.84, 6.65, 7.58, 11.34, 14.64, 17.52, 22.88] },
+  business: { host: [3.35, 7.55, 12.63, 16.23, 19.5, 22.13], owner: [1.65, 7.08, 11.38, 14.15, 19.68, 22.78], elder: [3.83, 6.55, 11.08, 14.79, 17.55, 22.28] },
 };

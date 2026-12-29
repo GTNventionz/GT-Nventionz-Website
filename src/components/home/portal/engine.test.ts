@@ -1,6 +1,7 @@
+import { CASTS } from "./cast";
 import { createEngine, type Frame } from "./engine";
 import { CREW, SCENES } from "./scenes";
-import { COLUMN, SUNRISE } from "./timeline";
+import { COLUMN, SCREEN, SUNRISE } from "./timeline";
 
 // jsdom has no WebGL, so the drawing itself is stubbed: these are about what is
 // there to be drawn, and when. Each picture arrives only when the test says so.
@@ -156,6 +157,22 @@ describe("opening the glass", () => {
       expect(atlas).toBeDefined();
     }
     engine.stop();
+  });
+
+  it("starts the story of the phone when you arrive, and holds the first page while the sketch becomes the app", async () => {
+    const engine = start(), { draw } = CASTS.business;
+    for (let round = 0; round < 12; round++) { waiting.splice(0).forEach(({ arrive }) => arrive()); await settle(); }
+    void engine.loadRest(() => 2);
+    for (let round = 0; round < 12; round++) { waiting.splice(0).forEach(({ arrive }) => arrive()); await settle(); }
+    const poses = (p: number, time: number) => { engine.draw({ ...frame(p), time }); return bendTo.mock.lastCall!; };
+    const turns = (list: { turn?: number }[]) => list.map(({ turn = 0 }) => +turn.toFixed(5)), at = (t: number) => turns(draw(t, { x: 0, y: 0 }).poses);
+    expect(turns(poses(8.4, 100)[0])).toEqual(at(23.7));
+    expect(turns(poses(8.4, 101)[0])).toEqual(at(24.7));
+    expect(poses(8.4, 105)[2]).toMatchObject({ slide: 1, fade: 0 });
+    expect(poses(SCREEN[1], 105)[2].fade).toBe(1); // on the way back to the sketch
+    poses(5.95, 106);
+    poses(5.95, 107);
+    expect(turns(poses(8.4, 200)[0])).toEqual(at(23.7));
   });
 
   it("keeps the guide moving across the column and sunrise cuts", async () => {

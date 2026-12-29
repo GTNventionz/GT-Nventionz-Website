@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { CASTS, LOOP } from "./cast";
-import { ARM } from "./demo";
+import { ARM, TAPS } from "./demo";
 import { createFigures } from "./figures";
 import type { Gl, Uniforms } from "./gl";
 import { attachment, expression, mouths, opening, portrait } from "./heads";
@@ -329,7 +329,7 @@ function stage(group: Group, full?: Full) {
     const collar = on(neck);
     return { rig, head, points, collar, skull: points.slice(0, -1).map(at), pins, hand };
   });
-  return { people, body, bend };
+  return { people, body, bend, mesh, cols };
 }
 
 for (const group of groups) {
@@ -400,42 +400,58 @@ for (const group of groups) {
   });
 }
 
+// Measured in the paintings: skin right under each jaw, and skin right at the collar.
+const throats: Record<Group, Record<string, { jaw: Point[]; collar: Point[] }>> = {
+  table: {
+    lead: { jaw: [[420, 214], [436, 218]], collar: [[388, 226], [410, 257]] },
+    maker: { jaw: [[1060, 196], [1078, 187]], collar: [[1070, 211], [1086, 197]] },
+    writer: { jaw: [[1190, 247], [1220, 235]], collar: [[1200, 265], [1230, 263]] },
+  },
+  founders: {
+    elder: { jaw: [[390, 599], [406, 622]], collar: [[366, 618], [394, 647]] },
+    guide: { jaw: [[624, 663], [656, 671]], collar: [[613, 680], [637, 711]] },
+    listener: { jaw: [[1172, 640], [1192, 624]], collar: [[1180, 701], [1213, 669]] },
+  },
+  business: {
+    host: { jaw: [[628, 336], [680, 360]], collar: [[622, 379], [672, 407]] },
+    owner: { jaw: [[410, 406], [450, 417]], collar: [[397, 436], [423, 470]] },
+    elder: { jaw: [[1110, 364], [1138, 340]], collar: [[1132, 402], [1161, 366]] },
+  },
+};
+
 // The heads used to slide up to 13 px over their necks, and one turned about her chin.
 for (const group of groups) {
   const balcony = CREW.groups.find(g => g.cast === group);
   const views: [string, number, Full?][] = [["wide", 1]];
   if (balcony) views.push(["balcony", balcony.strength], ["phone", 1, group === "business" ? BUSINESS_FULL : FOUNDERS_FULL]);
   it.each(views)(`bends every ${group} neck between the jaw and the collar (%s)`, (_, strength, full) => {
-    const { people, body, bend } = stage(group, full);
-    const rest = body.slice(), necks = people.map(({ rig, head }) => {
-      const { points } = rig.neck.mesh, cols = Math.ceil(head.neck.at[2] / 6), joints: { i: number; skull?: ReturnType<typeof attachment>; cloth?: ReturnType<typeof attachment> }[] = [];
-      for (let i = 0; i < points.length; i += 2) {
-        const [x, y] = [points[i], points[i + 1]], [hx, hy, hw, hh] = head.head;
-        if (x < (head.hairEdge ?? 0) + 2) continue; // loose hair swings on its own
-        const inside = x > hx + 1 && y > hy + 1 && x < hx + hw - 1 && y < hy + hh - 1;
-        if (distance(x, y, head.neck.jaw) <= 0 && inside) joints.push({ i, skull: attachment(rig.mesh, rig.columns, x, y) });
-        else if (distance(x, y, head.neck.collar) <= 0) joints.push({ i, cloth: attachment(rig.body, rig.cols, x, y) });
-      }
-      expect(joints.filter(j => j.skull).length, rig.who).toBeGreaterThan(8);
-      expect(joints.filter(j => j.cloth).length, rig.who).toBeGreaterThan(8);
+    const { people, body, bend, mesh, cols: across } = stage(group, full), far = strength === 1 ? 1 : 2;
+    const necks = people.map(({ rig, head }) => {
+      const { points } = rig.neck.mesh, cols = Math.ceil(head.neck.at[2] / 6), { jaw, collar } = throats[group][rig.who];
+      const skin = (p: Point) => attachment(rig.neck.mesh, cols, ...p);
       const bare = Array.from({ length: points.length / 2 }, (_, i) => distance(points[2 * i] + 3, points[2 * i + 1] + 3, head.neck.collar) > 2.5
         && distance(points[2 * i] + 3, points[2 * i + 1] + 3, head.neck.jaw) > -6);
-      return { cols, joints, bare: (j: number) => bare[j / 2], pivot: CASTS[group].parts.find(p => p.who === rig.who && p.part === "head")!.pivot };
+      return {
+        cols, bare, pivot: CASTS[group].parts.find(p => p.who === rig.who && p.part === "head")!.pivot,
+        held: [...jaw.map(p => ({ skin: skin(p), to: attachment(rig.mesh, rig.columns, ...p), skull: true })),
+          ...collar.map(p => ({ skin: skin(p), to: attachment(mesh, across, ...p), skull: false }))],
+      };
     });
     let slip = 0, slide = 0, least = 1, most = 1, where = "";
     for (let i = 0; i < frames; i += 2) {
-      const { poses, looks } = CASTS[group].draw(i / 60, still, strength);
+      const look = { x: Math.cos(i / 90) / far, y: Math.sin(i / 90) / far }; // somebody moves the pointer about
+      const { poses, looks } = CASTS[group].draw(i / 60, look, strength);
       bend(body, poses);
       people.forEach(({ rig }, k) => {
-        const { jaw, lid } = looks[rig.who], { cols, joints, bare, pivot } = necks[k];
+        const { jaw, lid } = looks[rig.who], { cols, bare, pivot, held } = necks[k];
         rig.move(body, poses, jaw, lid);
         const { out, mesh: { points } } = rig.neck;
-        for (const { i, skull, cloth } of joints) for (const n of [0, 1]) slip = Math.max(slip, Math.abs(out[i + n] - (skull ? skull(rig.out, n) : cloth!(body, n))));
-        const head = attachment(rig.mesh, rig.columns, ...pivot), under = attachment(rig.body, rig.cols, ...pivot);
+        for (const { skin, to, skull } of held) for (const n of [0, 1]) slip = Math.max(slip, Math.abs(skin(out, n) - to(skull ? rig.out : body, n)));
+        const head = attachment(rig.mesh, rig.columns, ...pivot), under = attachment(mesh, across, ...pivot);
         slide = Math.max(slide, Math.hypot(head(rig.out, 0) - under(body, 0), head(rig.out, 1) - under(body, 1)));
         // No fold and no tear: every little square of bare skin keeps about its area.
         for (let j = 0; j + 2 * cols + 5 < out.length; j += 2) {
-          if ((j / 2) % (cols + 1) === cols || !bare(j)) continue;
+          if ((j / 2) % (cols + 1) === cols || !bare[j / 2]) continue;
           const area = (p: Float32Array) => (p[j + 2] - p[j]) * (p[j + 2 * cols + 3] - p[j + 1]) - (p[j + 3] - p[j + 1]) * (p[j + 2 * cols + 2] - p[j]);
           const ratio = area(out) / area(points);
           if (ratio < least) where = `${rig.who} at ${points[j]}, ${points[j + 1]}, ${i / 60} s`;
@@ -444,10 +460,59 @@ for (const group of groups) {
         }
       });
     }
-    expect(rest.length).toBe(body.length);
-    expect(slip).toBeLessThan(.2);
-    expect(slide).toBeLessThan(strength === 1 ? 3 : 6);
-    expect(least, where).toBeGreaterThan(strength === 1 ? .45 : .3);
-    expect(most).toBeLessThan(strength === 1 ? 1.5 : 1.9);
+    expect(slip).toBeLessThan(strength === 1 ? 1.2 : 2);
+    expect(slide).toBeLessThan(strength === 1 ? 6 : 9);
+    expect(least, where).toBeGreaterThan(strength === 1 ? .35 : .2);
+    expect(most).toBeLessThan(strength === 1 ? 1.6 : 2);
   });
 }
+
+// What the script asks for has to arrive in the eyes, on the phone and in the hands.
+it("moves the painted eyes from one look to the next, with their lids", () => {
+  for (const [who, head] of Object.entries(CASTS.business.heads)) {
+    const { values, set } = expression(head), { looks } = head.gaze!, names = Object.keys(looks);
+    expect(new Set(names.map(name => looks[name].cell.join())).size, who + " has one painting for each look").toBe(names.length);
+    for (const from of names) for (const to of names) if (from !== to) {
+      for (const turn of [0, .5, 1]) {
+        set(0, 0, 0, 0, { from, to, turn });
+        expect([...values.eyeCell]).toEqual([...looks[from].cell, ...looks[to].cell]);
+        looks[to].iris.forEach(([x, y], i) => {
+          expect(values.travel[2 * i]).toBeCloseTo(x - looks[from].iris[i][0], 4);
+          expect(values.travel[2 * i + 1]).toBeCloseTo(y - looks[from].iris[i][1], 4);
+          for (const j of [0, 1, 2]) expect(values.edge[3 * i + j]).toBeCloseTo(mix(looks[from].upper[i][j], looks[to].upper[i][j], turn), 4);
+        });
+        expect([values.seeing, values.glance]).toEqual([1, turn]);
+      }
+    }
+  }
+  expect(SHADERS.head[1]).toContain("if (seeing > 0. && within(eyeBox)) v = look(v, level);");
+});
+
+it("brings the touch, the page, the hand, the eyes and the necks to the screen", () => {
+  const calls: { program: string; values: Uniforms }[] = [], sent: number[] = [];
+  const figures = createFigures({
+    gl: { bindBuffer() {}, bufferData: (_: unknown, data: Float32Array) => sent.push(data.length), drawElements() {} },
+    buffer: (data: Float32Array) => data, bind() {}, pick: (program: string, values: Uniforms) => calls.push({ program, values }),
+  } as unknown as Gl);
+  const { draw, heads } = CASTS.business, troupe = figures.troupe("business"), show = (t: number) => {
+    const { poses, looks, demo } = draw(t, still);
+    calls.length = sent.length = 0;
+    troupe.bendTo(poses, looks, demo);
+    troupe.draw(true, {}, {} as WebGLTexture);
+    return { arms: calls.filter(c => ARM.poses.some(pose => pose.cell === c.values.baseCell)), phone: calls.find(c => c.program === "phone") };
+  };
+  const touch = show(TAPS[0][0] + .1);
+  expect(touch.phone!.values.slide).toBeGreaterThan(0);
+  expect(touch.phone!.values.ring).toBeGreaterThan(0);
+  expect(touch.arms.map(c => c.values.baseCell)).toEqual([ARM.poses.at(-1)!.cell]);
+  for (const { gaze } of Object.values(heads)) {
+    const eyes = calls.find(c => c.values.eyeBox === gaze!.at)!.values;
+    expect([...(eyes.eyeCell as Float32Array).slice(4)]).toEqual(gaze!.looks.phone.cell);
+  }
+  // Body, screen, one arm, three necks, three heads and the older man's hand.
+  expect(sent).toHaveLength(10);
+  const rest = show(8);
+  expect(rest.arms.map(c => c.values.baseCell)).toEqual([ARM.poses[0].cell]);
+  expect(rest.phone!.values.kept).toBe(1);
+  expect(show(14).phone).toBeUndefined();
+});

@@ -90,6 +90,13 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
   const screens = drawScreens(), sketch = g.texture({ mip: true }), app = g.texture({ mip: true });
   const stock = g.texture({ mip: true }), reserved = g.texture({ mip: true }); // the app's other two pages
+  // They have words on them. Draw them again if the page's own letters come later.
+  if (document.fonts?.status === "loading") void document.fonts.ready.then(() => {
+    if (gone) return;
+    const again = drawScreens();
+    g.fill(stock, again.stock, { mip: true });
+    g.fill(reserved, again.reserved, { mip: true });
+  });
   g.fill(sketch, screens.sketch, { mip: true });
   g.fill(app, screens.app, { mip: true });
   g.fill(stock, screens.stock, { mip: true });
@@ -349,7 +356,7 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
     if (!layer.cast) { figures.show(figures.flat, false, values); return; }
     // Whoever arrives at the phone sees its story from the start.
     if (layer.cast === "business") {
-      if (turn - met > 1) began = now.held ? 0 : t - OPENING;
+      if (turn - met > 1) began = t - OPENING;
       met = turn;
     }
     drawPeople(layer.cast, where.full, layer.cast === "business" && !now.held ? t - began : t, pointer.near * enter, 1, values);
@@ -362,6 +369,8 @@ export function createEngine(canvas: HTMLCanvasElement, painting: HTMLCanvasElem
     const people = figures.troupe(name, full);
     if (!now.still) {
       const { poses, looks, demo } = CASTS[name].draw(time, { x: pointer.lookX * watch, y: pointer.lookY * watch }, strength);
+      // The founders' sketch becomes the app's first page, both ways. Any later one gives way to it.
+      if (demo && strength === 1) demo.fade = Math.max(demo.fade, 1 - smooth(ramp(now.p, [SCREEN[1], SCREEN[1] + .25])));
       people.bendTo(poses, looks, demo);
     }
     people.draw(!now.still, { ...values, stock, reserved }, picture(`${name}-heads`));

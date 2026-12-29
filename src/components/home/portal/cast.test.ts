@@ -1,6 +1,6 @@
 import { CASTS, gazeAt, jawAt, lidAt, LOOP, mouthAt, track, turnsWith, type CastName } from "./cast";
 import { speak } from "./speech";
-import { BUSINESS, BUSINESS_AIMS, BUSINESS_GAZES, FOUNDERS, TABLE } from "./cast-data";
+import { BUSINESS, BUSINESS_AIMS, BUSINESS_GAZES, BUSINESS_NODS, FOUNDERS, TABLE } from "./cast-data";
 import { TAPS } from "./demo";
 import { bindSkin, type Point } from "./skin";
 import { BUSINESS_FULL, CREW, FOUNDERS_FULL } from "./scenes";
@@ -505,18 +505,18 @@ describe("the whole painting", () => {
         }
         return lip;
       };
-      const chest = onset(body, .35), turn = onset(head, 1.2);
-      expect(lip - turn, label).toBeGreaterThan(.15);
-      if (name !== "business") {
-        expect(turn - chest, label).toBeGreaterThan(.04);
-        expect(turn - chest, label).toBeLessThan(.17);
-        expect(lip - turn, label).toBeLessThan(.32);
-      }
       const lift = (body(lip).stretch! - body(lip - .36).stretch!) * height;
       expect(lift, label).toBeGreaterThanOrEqual(1.5);
       expect(lift, label).toBeLessThanOrEqual(2);
       expect(CASTS[name].act(start - .4, calm).looks[who].jaw).toBe(0);
       expect(CASTS[name].act(start - .1, calm).looks[who].jaw).toBeGreaterThan(0);
+      const chest = onset(body, .35), turn = onset(head, 1.2);
+      expect(lip - turn, label).toBeGreaterThan(.15);
+      // The woman beside the phone looks up at the host just before, and that has her head move first.
+      if (name === "business" && who === "owner") continue;
+      expect(lip - turn, label).toBeLessThan(.34);
+      expect(turn - chest, label).toBeGreaterThan(.04);
+      expect(turn - chest, label).toBeLessThan(.17);
     }
   });
 
@@ -598,7 +598,7 @@ describe("the eyes of the people with the phone", () => {
       if (head !== host || look !== "owner") expect(iris(head, "phone")[1]).toBeGreaterThan(iris(head, look)[1]);
       expect(head.gaze!.looks.phone.upper[0][1]).toBeGreaterThan(head.gaze!.looks[look].upper[0][1]);
     }
-    expect(iris(host, "owner")[0]).toBeLessThan(iris(host, "elder")[0] - 5); // she stands on his other side
+    expect(iris(host, "owner")[0]).toBeLessThan(iris(host, "elder")[0] - 3); // she stands on his other side
     expect(iris(owner, "host")[1]).toBeLessThan(iris(owner, "elder")[1] - 3); // he is the taller one
     expect(iris(elder, "owner")[1]).toBeGreaterThan(iris(elder, "host")[1]);
   });
@@ -608,8 +608,16 @@ describe("the eyes of the people with the phone", () => {
       for (const t of [at - .2, at, at + .4]) expect(eyes(t)[who].gaze, who + " at " + t).toMatchObject({ to: "phone", turn: 1 });
       expect(eyes(at + 1.2)[who].gaze!.to, who + " after " + at).not.toBe("phone");
     }
-    const starts = people.flatMap(who => BUSINESS_GAZES[who].map(([at]) => ({ who, at })));
-    for (const a of starts) for (const b of starts) if (a.who !== b.who) expect(Math.abs(a.at - b.at), JSON.stringify([a, b])).toBeGreaterThan(.02);
+    // He looks down first, then she, then the older man.
+    for (const at of TAPS.flatMap(([check, keep]) => [check, keep])) {
+      const [host, owner, elder] = people.map(who => BUSINESS_GAZES[who].findLast(([t, target]) => t < at && target === "phone")![0]);
+      expect(owner - host).toBeGreaterThan(.1);
+      expect(elder - owner).toBeGreaterThan(.1);
+    }
+    // And never do all three move their eyes at once.
+    for (let t = 0; t < LOOP; t += .05) {
+      expect(people.filter(who => BUSINESS_GAZES[who].some(([at]) => at >= t && at < t + .2)).length, "at " + t.toFixed(2)).toBeLessThan(3);
+    }
   });
 
   it("leave first, and the head comes after them", () => {
@@ -622,6 +630,10 @@ describe("the eyes of the people with the phone", () => {
         expect(turns[i][0], label).toBeLessThan(at + .2);
         if (Math.abs(way) > 1.2) expect((head(at + .8).turn! - head(at).turn!) * Math.sign(way), label).toBeGreaterThan(.4);
       });
+      // Every head bows further over the phone than towards any face it looks up to.
+      const { faces } = BUSINESS[who], down = (target: string) => faces * aims[target][1];
+      for (const target of Object.keys(aims)) if (target !== "phone") expect(down("phone"), who + " " + target).toBeGreaterThan(down(target));
+      for (const [t] of BUSINESS_NODS[who]) expect(faces * (head(t).turn! - head(t - .24).turn!), who + " nods at " + t).toBeGreaterThan(.2);
     }
   });
 

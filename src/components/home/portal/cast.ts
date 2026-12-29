@@ -4,7 +4,7 @@ import {
   BLINKS, BUSINESS, BUSINESS_AIMS, BUSINESS_GAZES, BUSINESS_NODS, BUSINESS_PARTS, CREATOR_BREATHS, CREATORS_PARTS, FOUNDERS, FOUNDERS_PARTS,
   FOUNDERS_TURNS, HAND_BEATS, SHIFTS, TABLE, TABLE_PARTS, TABLE_TURNS, type Gaze, type PartData, type Role, type Span, type Turn,
 } from "./cast-data";
-import { demoAt, type Demo } from "./demo";
+import { demoAt, POINTS, pulse, type Demo } from "./demo";
 import { HEADS, type Head } from "./heads-data";
 import type { Point, Pose } from "./skin";
 import { LINES, phraseAt, speak, type Phoneme } from "./speech";
@@ -15,7 +15,7 @@ const TAU = Math.PI * 2;
 const limits: Record<string, number> = { body: 1.6, head: 4.5, hair: 2.5, earring: 2.5, phone: 3, tablet: 3 };
 const wrap = (t: number) => ((t % LOOP) + LOOP) % LOOP;
 type Phrase = { span: Span; sounds: Phoneme[] };
-type Voice = { phrases?: Phrase[]; laughs?: Span; blinks: number[]; chuckle?: number; clear?: number };
+type Voice = { phrases?: Phrase[]; laughs?: Span; blinks: number[]; chuckle?: number; clear?: number; narrow?: number };
 // The smaller the painted mouth, the more clearly it has to speak.
 const CLEAR: Record<string, number> = { "table-writer": 1.5, "table-lead": 1.15, "table-maker": 1.2, "founders-guide": 1.3, "founders-elder": 1.2 };
 type Look = { x: number; y: number };
@@ -56,8 +56,8 @@ export function lidAt(t: number, blinks: number[]) {
   return around(t, t => Math.max(0, ...blinks.map(at => smooth((t - at) / .09) * (1 - smooth((t - at - .13) / .19)))));
 }
 
-// Eyes jump. They arrive within five frames and rest until the next thing.
-const JUMP = .08;
+// Eyes jump. They arrive within four frames and rest until the next thing.
+const JUMP = .07;
 export function gazeAt(gazes: Gaze[], t: number): Glance {
   const i = gazes.findLastIndex(([at]) => at <= t), [at, to] = gazes.at(i)!, [, from] = gazes.at((i < 0 ? gazes.length - 1 : i) - 1)!;
   return { from, to, turn: smooth((t - at + (i < 0 ? LOOP : 0)) / JUMP) };
@@ -80,11 +80,11 @@ export function jawAt(t: number, seed: number) {
 
 // One smile that opens, shakes a little and closes again. Anything livelier
 // looks like words without their sound. The eyes narrow, but stay open.
-function laughAt(t: number, { laughs, chuckle }: Voice, seed: number) {
+function laughAt(t: number, { laughs, chuckle, narrow }: Voice, seed: number) {
   if (!laughs) return { jaw: 0, squint: 0 };
   const [from, to] = laughs, glee = smooth((t - from) / .42) * smooth((to + .25 - t) / .75);
   const shake = Math.sin(TAU * (3.6 + .25 * Math.abs(chuckle ?? 2)) * (t - from) + seed);
-  return { jaw: glee * (.33 + .035 * shake), squint: .17 * glee };
+  return { jaw: glee * (.33 + .035 * shake), squint: (narrow ?? .17) * glee };
 }
 
 export function mouthAt(t: number, voice: Voice, seed: number): Omit<Mouth, "lid"> {
@@ -144,9 +144,6 @@ function linesFor(roles: Record<string, Role>) {
     who, start, end, beats: accents([start, end], i + 1), reach: [1, .77, .92][j], turn: j,
   }))).sort((a, b) => a.start - b.start).map((line, order) => ({ ...line, order }));
 }
-
-const pulse = (t: number, at: number, rise: number, fall: number) =>
-  smooth(1 + (t - at) / rise) * smooth(1 - (t - at) / fall);
 
 // The first word cues the lean. Later stresses can fall well into the sentence.
 function gesture(t: number, { start, end, reach }: Line, release: number, hold = .14) {
@@ -216,7 +213,7 @@ function stage(picture: Point, data: PartData[], heads: Record<string, Head>, ro
   const lines = linesFor(roles);
   const script = roles === BUSINESS ? "business" : roles === TABLE ? "table" : "founders";
   const voices = Object.entries(roles).map(([who, { laughs, chuckle }]) => ({
-    who, laughs, chuckle, blinks: BLINKS[script][who], clear: CLEAR[`${script}-${who}`],
+    who, laughs, chuckle, blinks: BLINKS[script][who], clear: CLEAR[`${script}-${who}`], narrow: roles === BUSINESS ? .06 : .17,
     phrases: lines.filter(line => line.who === who).map(({ start, end, beats, turn }): Phrase =>
       ({ span: [start, end], sounds: speak(LINES[`${script}-${who}`][turn], [start, end], beats) })),
   }));
@@ -258,6 +255,7 @@ function stage(picture: Point, data: PartData[], heads: Record<string, Head>, ro
         // The owner's first stresses already fall on her opening move.
         if (who !== "owner") turn += role.faces * .88 * emphasis(t, line);
       }
+      if (who === "host") for (const at of POINTS) turn += .5 * pulse(t, at - .08, .25, .6);
       if (HAND_BEATS[who]) {
         for (const [at] of HAND_BEATS[who]) {
           turn += role.faces * .51 * pulse(t, at - .08, .25, .6);
@@ -266,7 +264,7 @@ function stage(picture: Point, data: PartData[], heads: Record<string, Head>, ro
       if (business) {
         if (who === "owner") for (const { start } of own) turn += .58 * pulse(t, start + .29, .22, .29);
         // Whoever is about to speak leans in.
-        for (const { start, end } of own) turn += .55 * role.faces * during(t, [start - .41, end + .1], .4);
+        for (const { start, end } of own) turn += .55 * role.faces * during(t, [start - .41, end - .06], .4);
         for (const [at, size] of BUSINESS_NODS[who]) turn += role.faces * size * pulse(t, at, .26, .42);
         return turn - role.faces * .23 * shake(t - .1);
       }
@@ -332,7 +330,7 @@ function stage(picture: Point, data: PartData[], heads: Record<string, Head>, ro
           const lower = around(t, at => smooth((at - 23) / .62) * smooth((25.13 - at) / .68));
           if (!phone) return { turn, x: lag(t, delay, d), y: 4 * lower };
           // Phone and finger come together, and the touch nudges it.
-          const { reach, touch } = demoAt(t, HAND_BEATS.host);
+          const { reach, touch } = demoAt(t);
           return { turn: turn * (1 - .75 * reach) - 1.5 * reach + .45 * touch, x: lag(t, delay, d) - 4 * reach + .9 * touch, y: 4 * lower + 2 * reach };
         }
         case "arm": case "hand": case "finger": {
@@ -410,7 +408,7 @@ function stage(picture: Point, data: PartData[], heads: Record<string, Head>, ro
       const excess = Math.abs(total) - 2.9;
       if (excess > 0) poses[elder].turn! -= Math.sign(total) * (excess - .6 * Math.tanh(excess / .6));
     }
-    return { poses, looks, demo: roles === BUSINESS ? demoAt(t, HAND_BEATS.host) : undefined };
+    return { poses, looks, demo: roles === BUSINESS ? demoAt(t) : undefined };
   }
   function draw(time: number, look: Look, strength = 1) {
     const frame = act(time, look, strength), t = wrap(time);

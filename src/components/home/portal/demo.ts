@@ -8,124 +8,145 @@ import { grid, type Point, type Pose } from "./skin";
 import { mix, smooth } from "./timeline";
 
 // He touches it on these words: "what your customer sees" and "that's all",
-// "run out of bread" and "in a second". Later the first page slides back.
-export const TAPS: readonly (readonly [check: number, keep: number, home: number])[] = [[2.21, 4.54, 11.4], [18.02, 20.24, 23.05]];
-const HOME = .55;
+// "run out of bread" and "in a second". Later the first page comes back. In
+// between he draws his finger back this far, so that the page can be read.
+type Tap = readonly [check: number, keep: number, home: number, back: number];
+export const TAPS: readonly Tap[] = [[2.21, 4.54, 11.4, 26], [18.02, 20.24, 23.05, 16]];
+export const POINTS = [3.65, 19.03]; // "button" and "gone": he points at it without touching
+const HOME = .8, HOVER = 25;
 export type Demo = {
-  reach: number; // 0 an open palm, 1 a finger at the button
+  reach: number; // 0 an open palm, 1 a finger at the phone
   away: number; // how far that finger is from the glass, in painting pixels
   touch: number;
   ring: number; // 0 to 1 while one spreads, else 0
   slide: number; // how much of the second page covers the first
   kept: number; // that page saying "reserved", and its tick being drawn
   tick: number;
+  fade: number; // that page fading away again
 };
 
-const touching = (t: number, at: number) => smooth((t - at + .17) / .17) * smooth((at + .36 - t) / .24);
+export const pulse = (t: number, at: number, rise: number, fall: number) => smooth(1 + (t - at) / rise) * smooth(1 - (t - at) / fall);
 
-export function demoAt(t: number, beats: Point[]): Demo {
-  const now: Demo = { reach: 0, away: 0, touch: 0, ring: 0, slide: 0, kept: 0, tick: 0 };
-  let rest = 0;
-  for (const [check, keep, home] of TAPS) {
-    now.reach = Math.max(now.reach, smooth((t - check + 1.02) / .72) * smooth((keep + 1.15 - t) / .74));
-    now.slide = Math.max(now.slide, smooth((t - check) / .42) * smooth((home + HOME - t) / HOME));
-    // Between the two he draws back a little, so that the page can be read.
-    rest = Math.max(rest, smooth((t - check - .28) / .55) * smooth((keep - .22 - t) / .5));
+export function demoAt(t: number): Demo {
+  const now: Demo = { reach: 0, away: HOVER, touch: 0, ring: 0, slide: 0, kept: 0, tick: 0, fade: 0 };
+  for (const [check, keep, home, back] of TAPS) {
+    now.reach = Math.max(now.reach, smooth((t - check + 1.08) / .8) * smooth((keep + 1.2 - t) / .8));
+    if (t > check && t < keep) now.away += back * smooth((t - check - .3) / .55) * smooth((keep - .28 - t) / .5);
+    if (t >= check && t < home + HOME) {
+      now.slide = smooth((t - check) / .42);
+      now.fade = smooth((t - home) / HOME);
+    }
     if (t >= keep && t < home + HOME) {
       now.kept = smooth((t - keep) / .28);
-      now.tick = smooth((t - keep - .05) / .5);
+      now.tick = smooth((t - keep - .08) / .5);
     }
     for (const at of [check, keep]) {
-      now.touch = Math.max(now.touch, touching(t, at));
+      now.touch = Math.max(now.touch, smooth((t - at + .18) / .18) * smooth((at + .34 - t) / .24));
       if (t > at && t < at + .6) now.ring = (t - at) / .6;
     }
   }
-  let point = 0;
-  for (const [at] of beats) point = Math.max(point, smooth(1 + (t - at) / .22) * smooth(1 - (t - at) / .4));
-  now.away = (1 - now.touch) * (15 + 20 * rest - 11 * point * rest);
+  for (const at of POINTS) now.away -= 14 * pulse(t, at, .24, .42);
+  now.away *= 1 - now.touch;
   return now;
 }
 
-// Three paintings of the same arm. Wrist and knuckle are where its bones bend.
-type Arm = { at: Box; cell: Box; wrist: Point; knuckle: Point };
+// Five paintings of the same arm, from the open palm to the touch: where wrist
+// and fingertip are in each, and the way they take, which is a little smoother.
+type Arm = { at: Box; cell: Box; wrist: Point; tip: Point };
 export const ARM = {
   elbow: [566, 668] as Point,
-  tip: [866.5, 423] as Point, // of the pointing finger, where it touches the painted button
-  press: [.406, 1.266] as Point, // the same place on the screen, in widths of it
+  // The button on the phone: where the finger touches it in the painting, and on
+  // the screen in widths of it. Then its middle and half its size.
+  press: [.406, 1.266] as Point,
+  button: [.5, 1.273, .43, .125],
   poses: [
-    { at: [480, 465.33, 376, 264.67], cell: [1088, 1279, 564, 397], wrist: [687, 576], knuckle: [764, 519] },
-    { at: [480, 450.67, 324, 268.67], cell: [596, 1279, 486, 403], wrist: [669, 554], knuckle: [741, 487] },
-    { at: [481.33, 415.33, 390.67, 301.33], cell: [4, 1279, 586, 452], wrist: [733, 539], knuckle: [796, 457] },
+    { at: [480, 465.33, 376, 263.33], cell: [4, 1737, 564, 395], wrist: [687, 576], tip: [842, 507] }, // open
+    { at: [480, 459.33, 333.33, 262], cell: [574, 1737, 500, 393], wrist: [678.6, 563], tip: [809.4, 488.7] }, // turn
+    { at: [480, 450.67, 324, 268.67], cell: [1096, 1279, 486, 403], wrist: [674.6, 555], tip: [798, 458] }, // mid
+    { at: [480, 445.33, 329.33, 276.67], cell: [596, 1279, 494, 415], wrist: [686.7, 553], tip: [804.5, 450.8] }, // near
+    { at: [481.33, 415.33, 390.67, 301.33], cell: [4, 1279, 586, 452], wrist: [733, 539], tip: [866.5, 423] }, // tap
   ] as Arm[],
+  way: {
+    wrist: [[687, 576], [683, 565], [686, 556], [706, 548], [733, 539]] as Point[],
+    tip: [[842, 507], [822, 489], [814, 463], [831, 443], [866.5, 423]] as Point[],
+  },
 };
-const HALF = .45; // the painting between the two shows him halfway
+const LAST = ARM.poses.length - 1;
 
+// How much of each painting shows. The next one comes in over the last before that goes.
+export function shares(reach: number) {
+  return ARM.poses.map((_, i) => {
+    const comes = i ? smooth((reach * LAST - i + .6) / .1) : 1, goes = i < LAST ? smooth((reach * LAST - i - .5) / .1) : 0;
+    return comes * (1 - goes);
+  });
+}
+
+// A curve through all five places.
+function along(places: Point[], reach: number): Point {
+  const at = reach * LAST, i = Math.min(LAST - 1, Math.floor(at)), u = at - i;
+  const [a, b, c, d] = [i - 1, i, i + 1, i + 2].map(k => places[Math.min(LAST, Math.max(0, k))]);
+  return [0, 1].map(n => b[n] + .5 * u * (c[n] - a[n] + u * (2 * a[n] - 5 * b[n] + 4 * c[n] - d[n] + u * (3 * (b[n] - c[n]) + d[n] - a[n])))) as Point;
+}
 const less = (a: Point, b: Point): Point => [a[0] - b[0], a[1] - b[1]];
 const about = (p: Point, centre: Point, angle: number): Point => {
   const c = Math.cos(angle), s = Math.sin(angle), [x, y] = less(p, centre);
   return [centre[0] + x * c - y * s, centre[1] + x * s + y * c];
 };
-const heading = (from: Point, to: Point) => Math.atan2(to[1] - from[1], to[0] - from[0]);
-
-// How much of each painting shows. The next one comes in over the last before that goes.
-export function shares(reach: number) {
-  return [1 - smooth((reach - .25) / .1), smooth((reach - .15) / .1) * (1 - smooth((reach - .74) / .11)), smooth((reach - .63) / .11)];
-}
 
 export function presenter(body: Grid, cols: number, palm: Point) {
   const on = (p: Point) => {
     const at = attachment(body, cols, ...p);
     return (points: Float32Array): Point => [at(points, 0), at(points, 1)];
   };
-  const { elbow, tip, poses } = ARM, joint = on(elbow), button = on(tip);
-  const arms = poses.map(({ at, cell, wrist, knuckle }) => {
+  const { elbow, poses, way } = ARM, joint = on(elbow), button = on(poses[LAST].tip);
+  const arms = poses.map(({ at, wrist, tip }) => {
     const mesh = grid(...at, Math.ceil(at[2] / 12), Math.ceil(at[3] / 12)), { points } = mesh;
-    const angle = heading(elbow, wrist), long = Math.hypot(...less(wrist, elbow)), c = Math.cos(angle), s = Math.sin(angle);
+    const [x, y] = less(wrist, elbow), long = Math.hypot(x, y), [hx, hy] = less(tip, wrist), reach = hx * hx + hy * hy;
     const vertices = Array.from({ length: points.length / 2 }, (_, i) => {
-      const p: Point = [points[2 * i], points[2 * i + 1]], [x, y] = less(p, elbow), along = (x * c + y * s) / long;
-      // The upper arm stays with the chest. The cloth takes up the turn at the elbow.
-      return { p, along, across: y * c - x * s, fore: smooth((p[0] - 566) / 80), hand: smooth((along - .86) / .22), at: on(p) };
+      const p: Point = [points[2 * i], points[2 * i + 1]], [u, v] = less(p, elbow), [a, b] = less(p, wrist), along = (u * x + v * y) / long ** 2;
+      return {
+        p, at: on(p), along, across: (v * x - u * y) / long,
+        out: (a * hx + b * hy) / reach, side: (b * hx - a * hy) / reach, // the same from the wrist, in lengths of the hand
+        // The upper arm stays with the chest. The cloth takes up the turn at the elbow.
+        fore: smooth((p[0] - 566) / 80), hand: smooth((along - .86) / .22),
+      };
     });
-    return { mesh, cell, wrist, turn: heading(wrist, knuckle), out: points.slice(), vertices };
+    return { mesh, out: points.slice(), vertices };
   });
-  const last = arms[2];
 
   function move(points: Float32Array, { reach, away }: Demo, pose: Pose, lean: number) {
     const start = joint(points), k = 1 - reach, turn = (pose.turn ?? 0) * k * Math.PI / 180;
-    // Through all three painted places, so each painting is itself when its turn comes.
-    const share = [(reach - HALF) * (reach - 1) / HALF, reach * (reach - 1) / (HALF * (HALF - 1)), reach * (reach - HALF) / (1 - HALF)];
-    const place = (part: "wrist" | "knuckle"): Point => {
-      const p = [0, 1].map(n => poses.reduce((sum, arm, i) => sum + share[i] * arm[part][n], 0)) as Point;
-      const [x, y] = about(less(about(p, palm, turn), elbow), [0, 0], lean);
+    const place = (places: Point[]): Point => {
+      const [x, y] = about(less(about(along(places, reach), palm, turn), elbow), [0, 0], lean);
       return [start[0] + x + (pose.x ?? 0) * k, start[1] + y + (pose.y ?? 0) * k];
     };
-    const wrist = place("wrist"), hand = heading(wrist, place("knuckle"));
     // The nearer he comes, the more the button leads the finger. At the touch it is exact.
-    const point = about([wrist[0] + tip[0] - last.wrist[0], wrist[1] + tip[1] - last.wrist[1]], wrist, hand - last.turn);
-    const aim = button(points), lead = smooth((reach - .5) / .5);
-    for (let n = 0; n < 2; n++) wrist[n] += lead * (aim[n] + away * [-.87, .49][n] - point[n]);
-    const fore = heading(start, wrist), long = Math.hypot(...less(wrist, start)), c = Math.cos(fore), s = Math.sin(fore);
-    shares(reach).forEach((amount, i) => {
-      if (!amount) return;
-      const arm = arms[i], bend = hand - arm.turn, ch = Math.cos(bend), sh = Math.sin(bend);
-      arm.vertices.forEach((v, j) => {
-        const base = v.fore < 1 ? v.at(points) : v.p, a = v.along * long, x = v.p[0] - arm.wrist[0], y = v.p[1] - arm.wrist[1];
-        const at = [start[0] + a * c - v.across * s, start[1] + a * s + v.across * c];
-        const far = [wrist[0] + x * ch - y * sh, wrist[1] + x * sh + y * ch];
-        for (let n = 0; n < 2; n++) arm.out[2 * j + n] = mix(mix(base[n], at[n], v.fore), far[n], v.hand);
+    const wrist = place(way.wrist), tip = place(way.tip), aim = button(points), lead = smooth((reach - .5) / .5);
+    for (let n = 0; n < 2; n++) {
+      const pull = lead * (aim[n] + away * [-.87, .49][n] - tip[n]);
+      wrist[n] += pull;
+      tip[n] += pull;
+    }
+    const [x, y] = less(wrist, start), long = Math.hypot(x, y), [hx, hy] = less(tip, wrist);
+    shares(reach).forEach((share, i) => {
+      if (share) arms[i].vertices.forEach((v, j) => {
+        const base = v.fore < 1 ? v.at(points) : v.p;
+        const fore = [start[0] + v.along * x - v.across * y / long, start[1] + v.along * y + v.across * x / long];
+        const hand = [wrist[0] + v.out * hx - v.side * hy, wrist[1] + v.out * hy + v.side * hx];
+        for (let n = 0; n < 2; n++) arms[i].out[2 * j + n] = mix(mix(base[n], fore[n], v.fore), hand[n], v.hand);
       });
     });
   }
 
   // The screen is a sheet of its own that lies on the phone's.
-  const sheet = grid(0, 0, 1, 1, 2, 4), uv = sheet.points.slice(), screen = sheet.points.slice();
-  for (let i = 0; i < uv.length; i += 2) for (let n = 0; n < 2; n++) {
-    const [a, b, c, d] = PHONE.map(corner => corner[n]);
-    sheet.points[i + n] = mix(mix(a, b, uv[i]), mix(d, c, uv[i]), uv[i + 1]);
+  const mesh = grid(0, 0, 1, 1, 2, 4), uv = mesh.points.slice(), out = mesh.points.slice(), [a, b, c, d] = PHONE;
+  for (let i = 0; i < uv.length; i++) {
+    const n = i % 2, u = uv[i - n], v = uv[i - n + 1];
+    mesh.points[i] = mix(mix(a[n], b[n], u), mix(d[n], c[n], u), v);
   }
-  const corners = Array.from({ length: uv.length / 2 }, (_, i) => on([sheet.points[2 * i], sheet.points[2 * i + 1]]));
+  const corners = Array.from({ length: uv.length / 2 }, (_, i) => on([mesh.points[2 * i], mesh.points[2 * i + 1]]));
   function lay(points: Float32Array) {
-    corners.forEach((corner, i) => screen.set(corner(points), 2 * i));
+    corners.forEach((corner, i) => out.set(corner(points), 2 * i));
   }
-  return { arms, move, screen: { mesh: sheet, uv, out: screen, lay } };
+  return { arms, move, screen: { mesh, uv, out, lay } };
 }

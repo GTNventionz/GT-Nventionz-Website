@@ -97,9 +97,9 @@ export function createFigures({ gl, pick, buffer, bind }: Gl) {
       // A piece that only moves, with nothing on it that changes.
       const plain = (sheet: Sheet, base: Box, baseCell: Box, share = 1) =>
         show(sheet, moved, { ...values, alpha: (values.alpha as number ?? 1) * share, tex, sheetSize, base, baseCell, lid: 0, speaking: 0, seeing: 0 }, "head");
-      if (screen && moved && shown && (shown.slide || shown.touch || shown.ring)) show(screen, true, { ...values, ...shown, button: ARM.press }, "phone");
+      if (screen && moved && shown && (shown.slide || shown.reach > .7)) show(screen, true, { ...values, ...shown, press: ARM.press, button: ARM.button }, "phone");
       const share = moved && shown ? shares(shown.reach) : [1];
-      arms.forEach(({ arm, sheet }, i) => { if (share[i]) plain(sheet, ARM.poses[i].at, arm.cell, share[i]); });
+      arms.forEach(({ sheet }, i) => { if (share[i]) plain(sheet, ARM.poses[i].at, ARM.poses[i].cell, share[i]); });
       for (const { rig, neck, skull, hand, head } of people) {
         if (!moved) rig.face.set(0, 0);
         plain(neck, head.neck.at, head.neck.cell);
