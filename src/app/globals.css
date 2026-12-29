@@ -52,6 +52,9 @@
 :root {
   color-scheme: light;
   --radius: 0.75rem;
+  --theme-transition-x: 50%;
+  --theme-transition-y: 50%;
+  --theme-transition-duration: 900ms;
   --background: #f4f7fb;
   --foreground: #071b33;
   --surface: #ffffff;
@@ -106,6 +109,52 @@ html[data-theme="dark"] {
   --success-foreground: #030b19;
   --warning: #ffc56d;
   --warning-foreground: #030b19;
+}
+
+html::view-transition {
+  pointer-events: none;
+}
+
+html::view-transition-group(root) {
+  animation-duration: var(--theme-transition-duration);
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html::view-transition-old(root) {
+  animation-name: theme-toggle-reveal-out;
+  animation-duration: var(--theme-transition-duration);
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  animation-fill-mode: both;
+  opacity: 1;
+}
+
+html::view-transition-new(root) {
+  animation-name: theme-toggle-reveal-in;
+  animation-duration: var(--theme-transition-duration);
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  animation-fill-mode: both;
+  clip-path: circle(0 at var(--theme-transition-x) var(--theme-transition-y));
+  opacity: 1;
+}
+
+@keyframes theme-toggle-reveal-out {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes theme-toggle-reveal-in {
+  from {
+    clip-path: circle(0 at var(--theme-transition-x) var(--theme-transition-y));
+  }
+
+  to {
+    clip-path: circle(200vmax at var(--theme-transition-x) var(--theme-transition-y));
+  }
 }
 
 * {
@@ -229,6 +278,15 @@ button:not(:disabled),
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  html::view-transition,
+  html::view-transition-group(root),
+  html::view-transition-old(root),
+  html::view-transition-new(root) {
+    animation: none !important;
+    clip-path: none !important;
+    opacity: 1 !important;
   }
 
   *,

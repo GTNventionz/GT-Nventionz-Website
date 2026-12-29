@@ -31,6 +31,7 @@ import PossibilitiesPage, {
 } from "./possibilities/page";
 import PrivacyPage, { metadata as privacyMetadata } from "./privacy/page";
 import TermsPage, { metadata as termsMetadata } from "./terms/page";
+import ApplyPage, { metadata as applyMetadata } from "./apply/page";
 
 const navigation = vi.hoisted(() => {
   const notFoundSentinel = { kind: "local-not-found-sentinel" };
@@ -78,6 +79,7 @@ describe("server-rendered narrative routes", () => {
     [ForBusinessesPage, audiences.business.headline],
     [HowWeCreatePage, "How We Create"],
     [AboutPage, "About GT Nventionz"],
+    [ApplyPage, "Apply with GT Nventionz"],
     [PrivacyPage, "Privacy"],
     [TermsPage, "Terms"],
     [AccessibilityPage, "Accessibility"],
@@ -96,6 +98,7 @@ describe("server-rendered narrative routes", () => {
       ForBusinessesPage,
       HowWeCreatePage,
       AboutPage,
+      ApplyPage,
       PrivacyPage,
       TermsPage,
       AccessibilityPage,
@@ -237,6 +240,32 @@ describe("server-rendered narrative routes", () => {
     expect(navigation.notFound).toHaveBeenCalledOnce();
   });
 
+  it("personalizes /apply for known audience query values", () => {
+    const { unmount } = renderRoute(
+      <ApplyPage searchParams={{ audience: "founder" }} />,
+    );
+
+    expect(
+      screen.getByText(/thanks for coming as a founder/i),
+    ).toBeInTheDocument();
+
+    unmount();
+
+    renderRoute(<ApplyPage searchParams={{ audience: "business" }} />);
+
+    expect(
+      screen.getByText(/thanks for coming as a business partner/i),
+    ).toBeInTheDocument();
+  });
+
+  it("falls back to neutral guidance for unknown audience query values", () => {
+    renderRoute(<ApplyPage searchParams={{ audience: "agency" }} />);
+
+    expect(
+      screen.getByText("no backend intake yet", { exact: false }),
+    ).toBeInTheDocument();
+  });
+
   it("renders a pure open Possibilities view from two injected verified fixtures", () => {
     const signals = [
       verifiedPossibility("first", "First verified possibility"),
@@ -282,6 +311,7 @@ describe("server-rendered narrative routes", () => {
       businessMetadata,
       processMetadata,
       aboutMetadata,
+      applyMetadata,
       possibilitiesMetadata,
       privacyMetadata,
       termsMetadata,
@@ -308,6 +338,11 @@ describe("server-rendered narrative routes", () => {
       {
         title: "About GT Nventionz",
         description: brand.purpose,
+      },
+      {
+        title: "Apply | GT Nventionz",
+        description:
+          "Start a selective GT Nventionz application with an audience-aware draft and clear next steps.",
       },
       {
         title: "Possibilities | GT Nventionz",

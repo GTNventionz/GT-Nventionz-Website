@@ -266,7 +266,7 @@ export function FinalApplicationCta() {
   return (
     <section
       data-testid="final-application-cta"
-      className="border-t border-border bg-foreground text-background"
+      className="border-t border-border bg-background text-foreground"
     >
       <ApplicationBoundary className={`${section} py-20 md:py-28`}>
         <h2 className="max-w-6xl [overflow-wrap:anywhere] text-4xl font-medium leading-[1.04] tracking-[-0.045em] max-[359px]:text-3xl sm:text-6xl xl:text-7xl">

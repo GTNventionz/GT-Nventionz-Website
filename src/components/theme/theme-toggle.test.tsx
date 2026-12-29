@@ -33,4 +33,29 @@ describe("ThemeToggle", () => {
     expect(document.cookie).toContain("gt-theme=dark");
     expect(toggle).toHaveAttribute("aria-pressed", "true");
   });
+
+  it("anchors the theme reveal to the center of the toggle", async () => {
+    const user = userEvent.setup();
+    render(<ThemeToggle initialTheme="light" />);
+
+    const toggle = screen.getByTestId("theme-toggle");
+    vi.spyOn(toggle, "getBoundingClientRect").mockReturnValue({
+      x: 960,
+      y: 24,
+      left: 960,
+      top: 24,
+      right: 1080,
+      bottom: 68,
+      width: 120,
+      height: 44,
+      toJSON: () => undefined,
+    });
+
+    await user.click(toggle);
+
+    expect(document.documentElement).toHaveStyle({
+      "--theme-transition-x": "1020px",
+      "--theme-transition-y": "46px",
+    });
+  });
 });
