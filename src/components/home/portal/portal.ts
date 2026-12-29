@@ -77,10 +77,9 @@ export function startPortal(parts: Parts) {
     engine?.resize(stage.width, stage.height, { x: glass.left - stage.left, y: glass.top - stage.top, size: glass.width });
   }
 
-  // The header goes light-on-picture; its `dark` class picks the white logo.
+  // The header turns see-through over the picture. It is always dark, so the gold logo stays.
   function wear(over: boolean) {
     header?.toggleAttribute("data-over-world", over);
-    header?.classList.toggle("dark", over);
     hero.toggleAttribute("data-in-world", over);
   }
   function words() {
