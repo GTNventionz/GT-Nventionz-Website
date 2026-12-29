@@ -7,3 +7,4 @@
 - Clear space: keep at least 25% of the rendered logo height free on every side
 - Preserve the 132:101 aspect ratio; do not crop, stretch, rotate, outline, or redraw the mark
 - The supplied PNG is reference-only and must not be used in production
+- Favicon exception: the browser and home-screen icons (`src/app/icon.svg`, `favicon.ico`, `apple-icon.png`) use the GT bulb alone, gold `#FFD21A` on a near-black `#0A0A0A` tile, below the 56 px minimum
