@@ -86,7 +86,7 @@ export function createFigures({ gl, pick, buffer, bind }: Gl) {
       for (const person of people) {
         const { rig, neck, skull, turned, hand } = person, { jaw, lid, rest, talking, round, gaze, turned: side = 0 } = looks[rig.who];
         person.facing = Math.round(side * turned.length);
-        rig.move(out, poses, jaw, lid, rest, talking, round, gaze, person.facing);
+        rig.move(out, poses, jaw, lid, rest, talking, round, gaze, side);
         if (person.facing) { upload(turned[person.facing - 1], rig.turned[person.facing - 1].out); continue; }
         upload(neck, rig.neck.out);
         upload(skull, rig.out);

@@ -577,7 +577,7 @@ describe("the whole painting", () => {
 // eyes were painted in one direction only.
 describe("the eyes of the people with the phone", () => {
   const people = Object.keys(BUSINESS), eyes = (t: number) => CASTS.business.act(t, calm).looks;
-  const talking = (t: number) => people.find(who => BUSINESS[who].talks.some(([a, b]) => t > a + .1 && t < b - .25));
+  const talking = (t: number) => people.find(who => BUSINESS[who].talks.some(([a, b]) => t > a + .1 && t < b - .45));
 
   it("always look at a person or at the phone, and at whoever is talking", () => {
     for (let t = 0; t < LOOP; t += .02) for (const who of people) {
@@ -640,7 +640,7 @@ describe("the eyes of the people with the phone", () => {
 
   it("meet the woman's while she talks, because the host turns his head to her with his mouth closed", () => {
     const steps = CASTS.business.heads.host.turned!.length, at = (t: number) => eyes(t).host;
-    for (const [from, to] of BUSINESS.owner.talks) for (let t = from + .25; t < to - .3; t += .05) expect(at(t).turned, String(t)).toBe(1);
+    for (const [from, to] of BUSINESS.owner.talks) for (let t = from + .35; t < to - .45; t += .05) expect(at(t).turned, String(t)).toBe(1);
     let before = 0;
     for (let i = 0; i < LOOP * 60; i++) {
       const { turned, jaw, talking } = at(i / 60), facing = Math.round(turned! * steps);

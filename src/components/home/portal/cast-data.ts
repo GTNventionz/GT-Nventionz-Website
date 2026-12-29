@@ -95,7 +95,7 @@ export const FOUNDERS_TURNS: Record<string, Turn[]> = {
 export type Gaze = [at: number, target: string];
 export const BUSINESS_GAZES: Record<string, Gaze[]> = {
   host: [
-    [1.55, "phone"], [2.72, "elder"], [3.42, "phone"], [5.2, "elder"], [7.5, "owner"], [8.95, "elder"], [11.85, "owner"],
+    [1.55, "phone"], [2.72, "elder"], [3.42, "phone"], [5.2, "elder"], [7.35, "owner"], [8.75, "elder"], [11.8, "owner"],
     [13.9, "elder"], [17.3, "phone"], [18.6, "elder"], [19.57, "phone"], [20.75, "elder"], [22.2, "phone"], [23.05, "elder"],
   ],
   owner: [

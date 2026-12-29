@@ -6,6 +6,7 @@ import { distance, grid, type Pose } from "./skin";
 import { clamp, mix, smooth } from "./timeline";
 
 const rad = Math.PI / 180;
+const STEP = 11; // how far the face moves from one painting of a turn to the next, px
 
 export function opening(head: Head, jaw: number) {
   // Ordinary speech reaches the talking painting at .48. A stress or a laugh
@@ -172,19 +173,21 @@ export function portrait(who: string, head: Head, parts: PartData[], body: Grid,
     if (weight) pins.push({ i, weight, at: attachment(body, cols, x, y) });
   }
 
-  function move(body: Float32Array, poses: Pose[], jaw: number, lid: number, rest = 0, talking = 0, round = 0, gaze?: Glance, facing = 0) {
+  function move(body: Float32Array, poses: Pose[], jaw: number, lid: number, rest = 0, talking = 0, round = 0, gaze?: Glance, side = 0) {
     face.set(jaw, lid, talking, round, gaze);
     const pose = poses[skull], turn = (pose.turn ?? 0) * rad;
     const lean = (poses[chest].turn ?? 0) * rad;
     const angle = turn + lean, c = Math.cos(angle), s = Math.sin(angle);
     const x = joint(body, 0) + (pose.x ?? 0), y = joint(body, 1) + (pose.y ?? 0);
-    const carry = (u: number, v: number): [number, number] => [x + (u - px) * c - (v - py) * s, y + (u - px) * s + (v - py) * c];
+    // Between two paintings of a turn the face slides on across the round head.
+    const facing = Math.round(side * turned.length), going = side * turned.length - facing;
+    const [left, , wide] = facing ? head.turned![facing - 1].at : head.head;
+    const slid = (u: number) => going ? u - STEP * going * Math.max(0, 1 - ((u - left) / wide * 2 - 1) ** 2) : u;
+    const carry = (u: number, v: number): [number, number] => [x + (slid(u) - px) * c - (v - py) * s, y + (slid(u) - px) * s + (v - py) * c];
     if (facing) { turned[facing - 1].move(body, carry); return; }
     neck.move(body, carry);
     for (let i = 0; i < points.length; i += 2) {
-      const a = points[i] - px, b = points[i + 1] - py;
-      out[i] = x + a * c - b * s;
-      out[i + 1] = y + a * s + b * c;
+      [out[i], out[i + 1]] = carry(points[i], points[i + 1]);
     }
     if (hair >= 0) {
       const lag = (poses[hair].turn ?? 0) * rad - turn;

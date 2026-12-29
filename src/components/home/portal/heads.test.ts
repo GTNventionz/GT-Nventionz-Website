@@ -20,7 +20,7 @@ const still = { x: 0, y: 0 };
 const approved = {
   table: "18b44aaf98bb726e2da4cf47104993a1692a9e6ee855e436e9adf91b77b2467a",
   founders: "18480573dc327afc58e014a4483810dff07932fc2469b2422cd12eb2a6edb25c",
-  business: "e07cf8b556d1576c399e514f86657820dc9b1711a927f015730cab86d30d2196",
+  business: "33c467bf27a41a418a9a0086116f4d48264579377cf675a6cbc78adc60e0bdb7",
 };
 
 it.each(groups)("keeps every %s gesture and head turn on its original frame", group => {

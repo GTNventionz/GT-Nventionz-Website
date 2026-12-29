@@ -64,7 +64,7 @@ export function gazeAt(gazes: Gaze[], t: number): Glance {
 }
 
 // A head that turns all the way to somebody, 0 to 1. Its paintings bring their own eyes.
-const FACING = .5;
+const FACING = .75;
 export function turnedTo(gazes: Gaze[], target: string, t: number) {
   const { from, to } = gazeAt(gazes, t), at = gazes.findLast(([start]) => start <= t)?.[0] ?? gazes.at(-1)![0] - LOOP, moved = smooth((t - at) / FACING);
   return to === target ? moved : from === target ? 1 - moved : 0;
