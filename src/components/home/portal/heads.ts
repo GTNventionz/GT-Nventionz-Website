@@ -140,7 +140,7 @@ function throat({ at, jaw, collar }: Head["neck"], body: Grid, cols: number) {
   const mesh = grid(...at, Math.ceil(at[2] / 6), Math.ceil(at[3] / 6)), { points } = mesh, out = points.slice();
   const skin = Array.from({ length: points.length / 2 }, (_, i) => {
     const x = points[2 * i], y = points[2 * i + 1], below = Math.max(0, distance(x, y, collar)), above = Math.max(0, distance(x, y, jaw));
-    return { x, y, carried: below ? smooth(below / (below + above)) : 0, at: attachment(body, cols, x, y) };
+    return { x, y, carried: above ? smooth(below / (below + above)) : 1, at: attachment(body, cols, x, y) };
   });
   function move(points: Float32Array, head: (x: number, y: number) => [number, number]) {
     skin.forEach(({ x, y, carried, at }, i) => head(x, y).forEach((v, n) => { out[2 * i + n] = mix(at(points, n), v, carried); }));
@@ -198,5 +198,5 @@ export function portrait(who: string, head: Head, parts: PartData[], body: Grid,
       out[i + 1] = mix(out[i + 1], at(body, 1), weight);
     }
   }
-  return { who, mesh, columns, uv: points, out, face, neck, hand, move };
+  return { who, mesh, columns, uv: points, out, face, neck, hand, body, cols, move };
 }

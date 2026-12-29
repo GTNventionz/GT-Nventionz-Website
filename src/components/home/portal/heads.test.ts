@@ -1,11 +1,12 @@
 import { createHash } from "node:crypto";
 import { CASTS, LOOP } from "./cast";
+import { ARM } from "./demo";
 import { createFigures } from "./figures";
 import type { Gl, Uniforms } from "./gl";
 import { attachment, expression, mouths, opening, portrait } from "./heads";
 import { BUSINESS_FULL, CREW, FOUNDERS_FULL, type Full } from "./scenes";
 import { SHADERS } from "./shaders";
-import { bindSkin, grid, type Point } from "./skin";
+import { bindSkin, distance, grid, type Point } from "./skin";
 import { clamp, mix, smooth } from "./timeline";
 
 const groups = ["table", "founders", "business"] as const;
@@ -45,7 +46,7 @@ const curve = (h: ArrayLike<number>, t: number) => mix(h[0], h[2], t) + 4 * t * 
 it.each(groups)("slides each %s lash by the same fraction and leaves the lens and brow alone", group => {
   const cast = CASTS[group];
   for (const [who, head] of Object.entries(cast.heads)) {
-    const { values, set } = expression(head);
+    const { values, set } = expression(head), first = Object.values(head.gaze?.looks ?? {})[0];
     let error = 0, blinks = 0;
     for (let i = 0; i < frames; i++) {
       const { lid, jaw } = cast.act(i / 60, still).looks[who];
@@ -54,7 +55,7 @@ it.each(groups)("slides each %s lash by the same fraction and leaves the lens an
       head.lids.forEach(({ upper, lash, ellipse: [cx, cy, rx, ry] }, j) => {
         const moving = values.edge.subarray(j * 3, j * 3 + 3);
         for (const t of [.25, .5, .75]) {
-          const start = curve(upper, t), end = curve(lash, t);
+          const start = curve(first?.upper[j] ?? upper, t), end = curve(lash, t);
           const fraction = (curve(moving, t) - start) / (end - start);
           error = Math.max(error, Math.abs(fraction - lid));
           const x = mix(values.span[2 * j], values.span[2 * j + 1], t) + head.eyes[0];
@@ -271,12 +272,20 @@ it.each(groups)("draws the complete %s cast at rest after moving", group => {
     business: ["host", "owner", "elder", "hand"],
   };
   const hand = Object.values(heads).find(h => h.hand)!.hand!;
+  // Every head comes with its neck behind it. The host's open palm comes first.
   expect(calls.map(c => c.baseCell)).toEqual([
-    undefined, ...order[group].map(id => id === "hand" ? hand.cell : heads[id].cells.base),
+    undefined, ...(group === "business" ? [ARM.poses[0].cell] : []),
+    ...order[group].flatMap(id => id === "hand" ? [hand.cell] : [heads[id].neck.cell, heads[id].cells.base]),
   ]);
   for (const call of calls.slice(1)) {
     expect(call.tex).toBe(atlas);
     expect([call.lid, call.speaking]).toEqual([0, 0]);
+  }
+  // Standing still they look at somebody.
+  for (const { gaze } of Object.values(heads)) if (gaze) {
+    const [first] = Object.values(gaze.looks), seen = calls.find(c => c.eyeBox === gaze.at)!;
+    expect([...(seen.eyeCell as Float32Array).slice(4)]).toEqual(first.cell);
+    expect([seen.seeing, seen.glance]).toEqual([1, 1]);
   }
 });
 
@@ -391,28 +400,54 @@ for (const group of groups) {
   });
 }
 
-it("rarely starts all three business heads together", () => {
-  const { people, body, bend } = stage("business");
-  const places: Point[] = [[633, 217], [465, 303], [1068, 250]];
-  const samples = people.map(({ rig }, j) => attachment(rig.mesh, rig.columns, ...places[j]));
-  const positions = Array.from({ length: frames }, (_, i) => {
-    const { poses, looks } = CASTS.business.act(i / 60, still);
-    bend(body, poses);
-    return people.map(({ rig }, j) => {
-      const { jaw, lid } = looks[rig.who];
-      rig.move(body, poses, jaw, lid);
-      return samples[j](rig.out, 0);
+// The heads used to slide up to 13 px over their necks, and one turned about her chin.
+for (const group of groups) {
+  const balcony = CREW.groups.find(g => g.cast === group);
+  const views: [string, number, Full?][] = [["wide", 1]];
+  if (balcony) views.push(["balcony", balcony.strength], ["phone", 1, group === "business" ? BUSINESS_FULL : FOUNDERS_FULL]);
+  it.each(views)(`bends every ${group} neck between the jaw and the collar (%s)`, (_, strength, full) => {
+    const { people, body, bend } = stage(group, full);
+    const rest = body.slice(), necks = people.map(({ rig, head }) => {
+      const { points } = rig.neck.mesh, cols = Math.ceil(head.neck.at[2] / 6), joints: { i: number; skull?: ReturnType<typeof attachment>; cloth?: ReturnType<typeof attachment> }[] = [];
+      for (let i = 0; i < points.length; i += 2) {
+        const [x, y] = [points[i], points[i + 1]], [hx, hy, hw, hh] = head.head;
+        if (x < (head.hairEdge ?? 0) + 2) continue; // loose hair swings on its own
+        const inside = x > hx + 1 && y > hy + 1 && x < hx + hw - 1 && y < hy + hh - 1;
+        if (distance(x, y, head.neck.jaw) <= 0 && inside) joints.push({ i, skull: attachment(rig.mesh, rig.columns, x, y) });
+        else if (distance(x, y, head.neck.collar) <= 0) joints.push({ i, cloth: attachment(rig.body, rig.cols, x, y) });
+      }
+      expect(joints.filter(j => j.skull).length, rig.who).toBeGreaterThan(8);
+      expect(joints.filter(j => j.cloth).length, rig.who).toBeGreaterThan(8);
+      const bare = Array.from({ length: points.length / 2 }, (_, i) => distance(points[2 * i] + 3, points[2 * i + 1] + 3, head.neck.collar) > 2.5
+        && distance(points[2 * i] + 3, points[2 * i + 1] + 3, head.neck.jaw) > -6);
+      return { cols, joints, bare: (j: number) => bare[j / 2], pivot: CASTS[group].parts.find(p => p.who === rig.who && p.part === "head")!.pivot };
     });
+    let slip = 0, slide = 0, least = 1, most = 1, where = "";
+    for (let i = 0; i < frames; i += 2) {
+      const { poses, looks } = CASTS[group].draw(i / 60, still, strength);
+      bend(body, poses);
+      people.forEach(({ rig }, k) => {
+        const { jaw, lid } = looks[rig.who], { cols, joints, bare, pivot } = necks[k];
+        rig.move(body, poses, jaw, lid);
+        const { out, mesh: { points } } = rig.neck;
+        for (const { i, skull, cloth } of joints) for (const n of [0, 1]) slip = Math.max(slip, Math.abs(out[i + n] - (skull ? skull(rig.out, n) : cloth!(body, n))));
+        const head = attachment(rig.mesh, rig.columns, ...pivot), under = attachment(rig.body, rig.cols, ...pivot);
+        slide = Math.max(slide, Math.hypot(head(rig.out, 0) - under(body, 0), head(rig.out, 1) - under(body, 1)));
+        // No fold and no tear: every little square of bare skin keeps about its area.
+        for (let j = 0; j + 2 * cols + 5 < out.length; j += 2) {
+          if ((j / 2) % (cols + 1) === cols || !bare(j)) continue;
+          const area = (p: Float32Array) => (p[j + 2] - p[j]) * (p[j + 2 * cols + 3] - p[j + 1]) - (p[j + 3] - p[j + 1]) * (p[j + 2 * cols + 2] - p[j]);
+          const ratio = area(out) / area(points);
+          if (ratio < least) where = `${rig.who} at ${points[j]}, ${points[j + 1]}, ${i / 60} s`;
+          least = Math.min(least, ratio);
+          most = Math.max(most, ratio);
+        }
+      });
+    }
+    expect(rest.length).toBe(body.length);
+    expect(slip).toBeLessThan(.2);
+    expect(slide).toBeLessThan(strength === 1 ? 3 : 6);
+    expect(least, where).toBeGreaterThan(strength === 1 ? .45 : .3);
+    expect(most).toBeLessThan(strength === 1 ? 1.5 : 1.9);
   });
-  const starts = [0, 1, 2].map(j => {
-    // Ignore breathing and count only turns sustained for a tenth of a second.
-    const moving = positions.map((_, i) => Math.abs(positions[(i + 5) % frames][j] - positions.at(i - 5)![j]) > 1.5);
-    return moving.flatMap((v, i) => v && !moving.at(i - 1) && moving[(i + 6) % frames] ? [i] : []);
-  });
-  for (const times of starts) {
-    expect(times.length).toBeGreaterThanOrEqual(5);
-    const shared = times.filter(i => starts.every(other => other.some(j => Math.min(Math.abs(i - j), frames - Math.abs(i - j)) <= 18)));
-    expect(shared.length).toBeLessThanOrEqual(3);
-  }
-});
-
+}

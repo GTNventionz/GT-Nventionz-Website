@@ -19,7 +19,7 @@ vi.mock("./gl", () => ({
   }),
 }));
 vi.mock("./outlines", () => ({ measureOutlines: () => ({ texture: {}, fromGlass: () => 0 }) }));
-vi.mock("./screens", () => ({ drawScreens: () => ({ sketch: {}, app: {} }) }));
+vi.mock("./screens", () => ({ drawScreens: () => ({ sketch: {}, app: {}, stock: {}, reserved: {} }) }));
 vi.mock("./lights", () => ({ createLights: () => new Proxy({ path }, { get: (target, key) => Reflect.get(target, key) ?? (() => {}) }) }));
 vi.mock("./figures", () => ({
   createFigures: () => ({

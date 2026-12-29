@@ -95,20 +95,20 @@ export type Gaze = [at: number, target: string];
 export const BUSINESS_GAZES: Record<string, Gaze[]> = {
   host: [
     [1.55, "phone"], [2.72, "elder"], [3.42, "phone"], [5.02, "elder"], [7.62, "owner"], [9.55, "elder"], [10.95, "owner"],
-    [14.02, "elder"], [17.3, "phone"], [18.6, "elder"], [19.5, "phone"], [20.75, "elder"], [21.9, "owner"], [23.3, "elder"],
+    [14.02, "elder"], [17.3, "phone"], [18.6, "elder"], [19.5, "phone"], [20.75, "elder"], [21.8, "owner"], [23.05, "elder"],
   ],
   owner: [
-    [1.72, "phone"], [2.95, "host"], [3.75, "phone"], [5.15, "elder"], [7.5, "host"], [8.62, "phone"], [9.72, "elder"], [11, "host"],
-    [14.12, "elder"], [16.75, "host"], [17.45, "phone"], [18.85, "host"], [19.65, "phone"], [21.1, "host"], [22.4, "elder"], [23.55, "host"],
+    [1.72, "phone"], [2.95, "host"], [3.75, "phone"], [5.15, "elder"], [7.22, "host"], [8.62, "phone"], [9.72, "elder"], [11, "host"],
+    [14.12, "elder"], [16.75, "host"], [17.45, "phone"], [18.85, "host"], [19.65, "phone"], [21.1, "host"], [22.05, "elder"], [22.93, "host"],
   ],
   elder: [
     [1.87, "phone"], [3.1, "host"], [3.9, "phone"], [5.05, "host"], [6.62, "owner"], [9.4, "host"], [11.15, "owner"], [13.9, "host"],
-    [15.1, "phone"], [15.97, "host"], [17.57, "phone"], [18.98, "host"], [19.78, "phone"], [21.25, "host"], [22.6, "owner"], [23.75, "host"],
+    [14.86, "phone"], [15.62, "host"], [17.57, "phone"], [18.98, "host"], [19.78, "phone"], [21.25, "host"], [22.35, "owner"], [23.13, "host"],
   ],
 };
 // How far the chest and the head go along with the eyes, in degrees.
 export const BUSINESS_AIMS: Record<string, Record<string, Point>> = {
-  host: { elder: [.62, .9], phone: [.95, 2.4], owner: [-.3, -.6] },
+  host: { elder: [.62, .8], phone: [.95, 1.85], owner: [-.3, -.6] },
   owner: { host: [.5, -1.1], elder: [.75, .5], phone: [.95, 2.1] },
   elder: { host: [-.5, -.1], owner: [-.72, -.9], phone: [-.9, -1.9] },
 };
@@ -123,7 +123,7 @@ export const BUSINESS_NODS: Record<string, Point[]> = {
 export const HAND_BEATS: Record<string, Point[]> = {
   lead: [[2.3, 1.8], [3.6, 1.2]],
   guide: [[2.27, 3.75], [3.64, 3.35], [19.08, 3.55], [20.3, 3.6]],
-  host: [[3.65, 1.5], [19.03, 1.5]],
+  host: [[3.65, 1], [19.03, 1]],
 };
 
 // Detached pieces have no skin outline: heads turn about the top of the neck.

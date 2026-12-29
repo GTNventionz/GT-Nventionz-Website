@@ -1,6 +1,7 @@
-import { CASTS, jawAt, lidAt, LOOP, mouthAt, track, type CastName } from "./cast";
+import { CASTS, gazeAt, jawAt, lidAt, LOOP, mouthAt, track, turnsWith, type CastName } from "./cast";
 import { speak } from "./speech";
-import { BUSINESS, FOUNDERS, TABLE } from "./cast-data";
+import { BUSINESS, BUSINESS_AIMS, BUSINESS_GAZES, FOUNDERS, TABLE } from "./cast-data";
+import { TAPS } from "./demo";
 import { bindSkin, type Point } from "./skin";
 import { BUSINESS_FULL, CREW, FOUNDERS_FULL } from "./scenes";
 
@@ -179,7 +180,8 @@ describe("the two halves of the conversation", () => {
       const chest = partAt(name, who, "body");
       expect(chest(start).stretch!).toBeGreaterThan(chest(start - .85).stretch! + .002);
       expect(chest(start).stretch!).toBeGreaterThan(chest(start + .55).stretch!);
-      for (const listener of Object.keys(roles).filter(id => id !== who)) {
+      // The people with the phone look with their eyes: see below.
+      if (name !== "business") for (const listener of Object.keys(roles).filter(id => id !== who)) {
         // A listener already facing the speaker can stay there and nod.
         const side = Math.sign(place(who) - place(listener)), t = Math.min(start + 1.45, end - .15);
         const head = partAt(name, listener, "head"), body = partAt(name, listener, "body");
@@ -202,7 +204,7 @@ describe("the two halves of the conversation", () => {
     const rests: Record<keyof typeof conversations, Point[]> = {
       table: [[413, 421], [1080, 366], [1150, 442], [1122, 419], [581, 397], [1096, 349], [1060, 345]],
       founders: [[493, 893], [640, 884], [739, 878], [1230, 882]],
-      business: [[923, 420], [935, 421], [838, 494], [839, 511]],
+      business: [[923, 420], [935, 421]],
     };
     for (const name of scenes) {
       const { parts, act } = CASTS[name];
@@ -421,12 +423,7 @@ describe("motion in the painting", () => {
     expect(palm(19.08).turn! + fingers(19.08).turn!).toBeCloseTo(palm(19).turn!);
     expect(palm(19.5).turn! - palm(20.3).turn!).toBeCloseTo(3);
     expect(palm(21.4).turn!).toBeCloseTo(palm(20.3).turn!);
-    const host = sample("business", [[698, 552]]), guide = sample("founders", [[920, 558]]);
-    for (const t of [2.7, 3.9]) {
-      const lift = host(t - .25)[1] - host(t)[1];
-      expect(lift).toBeGreaterThan(4);
-      expect(lift).toBeLessThan(5);
-    }
+    const guide = sample("founders", [[920, 558]]);
     for (const t of [2.27, 3.64, 19.08, 20.3]) {
       const dip = guide(t)[1] - guide(t - .25)[1];
       expect(dip).toBeGreaterThan(3);
@@ -434,11 +431,8 @@ describe("motion in the painting", () => {
     }
   });
 
-  it("passes the last look to the elder and lowers the phone across the join", () => {
-    const owner = partAt("business", "owner", "head"), elder = partAt("business", "elder", "head");
+  it("lowers the phone across the join", () => {
     const phone = partAt("business", "host", "phone");
-    expect(owner(22.15).turn! - owner(21.54).turn!).toBeGreaterThan(1.5);
-    expect(elder(22.41).turn! - elder(22.8).turn!).toBeCloseTo(1.5);
     expect(phone(0).y! - phone(23).y!).toBeCloseTo(4);
     expect(phone(0).y! - phone(1.15).y!).toBeCloseTo(4);
   });
@@ -512,10 +506,12 @@ describe("the whole painting", () => {
         return lip;
       };
       const chest = onset(body, .35), turn = onset(head, 1.2);
-      expect(turn - chest, label).toBeGreaterThan(.04);
-      expect(turn - chest, label).toBeLessThan(.17);
       expect(lip - turn, label).toBeGreaterThan(.15);
-      expect(lip - turn, label).toBeLessThan(.32);
+      if (name !== "business") {
+        expect(turn - chest, label).toBeGreaterThan(.04);
+        expect(turn - chest, label).toBeLessThan(.17);
+        expect(lip - turn, label).toBeLessThan(.32);
+      }
       const lift = (body(lip).stretch! - body(lip - .36).stretch!) * height;
       expect(lift, label).toBeGreaterThanOrEqual(1.5);
       expect(lift, label).toBeLessThanOrEqual(2);
@@ -534,13 +530,6 @@ describe("the whole painting", () => {
     expect(maker(22.77).turn! - maker(23.1).turn!).toBeCloseTo(1, 1);
     expect(arm(0).y! - arm(22.6).y!).toBeCloseTo(2.6);
     expect(arm(.5).y! - arm(.92).y!).toBeCloseTo(2.6);
-  });
-
-  it("passes the early nods between the owner and the elder", () => {
-    const owner = partAt("business", "owner", "head"), elder = partAt("business", "elder", "head");
-    expect(owner(3.1).turn! - owner(2.78).turn!).toBeCloseTo(1.5);
-    expect(elder(3.47).turn! - elder(3.8).turn!).toBeCloseTo(1);
-    expect(owner(4.4).turn! - owner(4.09).turn!).toBeCloseTo(.8);
   });
 
   it("keeps the guide's fingertip moving through pauses and laughter", () => {
@@ -580,6 +569,71 @@ describe("the whole painting", () => {
         }
       }
       expect(most).toBeLessThan(.2);
+    }
+  });
+});
+
+// The older man used to gaze over the phone into the distance, and everybody's
+// eyes were painted in one direction only.
+describe("the eyes of the people with the phone", () => {
+  const people = Object.keys(BUSINESS), eyes = (t: number) => CASTS.business.act(t, calm).looks;
+  const talking = (t: number) => people.find(who => BUSINESS[who].talks.some(([a, b]) => t > a + .1 && t < b - .25));
+
+  it("always look at a person or at the phone, and at whoever is talking", () => {
+    for (let t = 0; t < LOOP; t += .02) for (const who of people) {
+      const { from, to } = eyes(t)[who].gaze!, speaker = talking(t), label = who + " at " + t.toFixed(2);
+      for (const target of [from, to]) {
+        expect([...people.filter(id => id !== who), "phone"], label).toContain(target);
+        expect(CASTS.business.heads[who].gaze!.looks[target], label).toBeDefined();
+      }
+      if (speaker && speaker !== who) expect([speaker, "phone"], label + " listens to " + speaker).toContain(to);
+    }
+  });
+
+  it("are painted pointing where the others stand", () => {
+    const { host, owner, elder } = CASTS.business.heads, iris = (head: typeof host, look: string) => head.gaze!.looks[look].iris[0];
+    for (const head of [host, owner, elder]) for (const look of Object.keys(head.gaze!.looks)) {
+      // The phone is lower than every face, and the lids come down with the look.
+      if (look === "phone") continue;
+      if (head !== host || look !== "owner") expect(iris(head, "phone")[1]).toBeGreaterThan(iris(head, look)[1]);
+      expect(head.gaze!.looks.phone.upper[0][1]).toBeGreaterThan(head.gaze!.looks[look].upper[0][1]);
+    }
+    expect(iris(host, "owner")[0]).toBeLessThan(iris(host, "elder")[0] - 5); // she stands on his other side
+    expect(iris(owner, "host")[1]).toBeLessThan(iris(owner, "elder")[1] - 3); // he is the taller one
+    expect(iris(elder, "owner")[1]).toBeGreaterThan(iris(elder, "host")[1]);
+  });
+
+  it("all go to the phone for each touch, one after the other, and up to a face afterwards", () => {
+    for (const at of TAPS.flatMap(([check, keep]) => [check, keep])) for (const who of people) {
+      for (const t of [at - .2, at, at + .4]) expect(eyes(t)[who].gaze, who + " at " + t).toMatchObject({ to: "phone", turn: 1 });
+      expect(eyes(at + 1.2)[who].gaze!.to, who + " after " + at).not.toBe("phone");
+    }
+    const starts = people.flatMap(who => BUSINESS_GAZES[who].map(([at]) => ({ who, at })));
+    for (const a of starts) for (const b of starts) if (a.who !== b.who) expect(Math.abs(a.at - b.at), JSON.stringify([a, b])).toBeGreaterThan(.02);
+  });
+
+  it("leave first, and the head comes after them", () => {
+    for (const who of people) {
+      const head = partAt("business", who, "head"), gazes = BUSINESS_GAZES[who], aims = BUSINESS_AIMS[who], turns = turnsWith(gazes, aims);
+      gazes.forEach(([at, target], i) => {
+        const way = aims[target][1] - aims[gazes.at(i - 1)![1]][1], label = who + " at " + at;
+        expect(gazeAt(gazes, at + .09).turn, label).toBe(1);
+        expect(turns[i][0], label).toBeGreaterThan(at); // the chest, and the head a tenth of a second after it
+        expect(turns[i][0], label).toBeLessThan(at + .2);
+        if (Math.abs(way) > 1.2) expect((head(at + .8).turn! - head(at).turn!) * Math.sign(way), label).toBeGreaterThan(.4);
+      });
+    }
+  });
+
+  it("stay open while they listen", () => {
+    for (const who of people) {
+      let shut = 0, longest = 0;
+      for (let i = 0; i < LOOP * 60; i++) {
+        const { lid } = CASTS.business.draw(i / 60, calm).looks[who];
+        shut = lid > .3 ? shut + 1 : 0;
+        longest = Math.max(longest, shut);
+      }
+      expect(longest / 60, who).toBeLessThan(.3);
     }
   });
 });

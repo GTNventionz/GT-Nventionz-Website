@@ -265,6 +265,8 @@ function stage(picture: Point, data: PartData[], heads: Record<string, Head>, ro
       }
       if (business) {
         if (who === "owner") for (const { start } of own) turn += .58 * pulse(t, start + .29, .22, .29);
+        // Whoever is about to speak leans in.
+        for (const { start, end } of own) turn += .55 * role.faces * during(t, [start - .41, end + .1], .4);
         for (const [at, size] of BUSINESS_NODS[who]) turn += role.faces * size * pulse(t, at, .26, .42);
         return turn - role.faces * .23 * shake(t - .1);
       }
@@ -298,7 +300,7 @@ function stage(picture: Point, data: PartData[], heads: Record<string, Head>, ro
           const inhale = inhaleAt(t);
           let turn = turnAt(keys, t, false);
           if (business) {
-            for (const { start, end } of own) turn += .34 * role.faces * during(t, [start - .25, end + .45], .6);
+            for (const { start, end } of own) turn += .34 * role.faces * during(t, [start - .5, end + .12], .5);
             return { turn, stretch: rise * (inhale + .42 * shake(t)) };
           }
           if (who === "writer") turn += .9 * smooth((t - 10.4) / .5) * smooth((12.78 - t) / 1.2);
